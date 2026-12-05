@@ -1,0 +1,109 @@
+name: E2E
+
+# Real Supabase-backed Playwright suite. Requires repo secrets:
+# E2E_SUPABASE_URL, E2E_SUPABASE_ANON_KEY, E2E_SUPABASE_SERVICE_KEY,
+# E2E_DATA_WRITE_SECRET (current Vercel value). Without them the setup step
+# fails with the exact missing input instead of silently passing.
+# The full suite has one expected-red test (cloud delivery of a UI write)
+# until the current DATA_WRITE_SECRET is supplied — see docs/e2e/README.md.
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'api/**'
+      - 'e2e/**'
+      - 'playwright.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/e2e.yml'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Suite to run'
+        type: choice
+        options: [smoke, full]
+        default: full
+      traces:
+        description: 'Retain all traces (first validation / release evidence)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Build preview (Supabase vars baked in at build time)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          VITE_DATA_WRITE_SECRET: ${{ secrets.E2E_DATA_WRITE_SECRET }}
+        run: npm run build
+      - name: Smoke (real Supabase)
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_SUPABASE_SERVICE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_KEY }}
+          E2E_DATA_WRITE_SECRET: ${{ secrets.E2E_DATA_WRITE_SECRET }}
+        run: npm run test:e2e:smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-smoke
+          path: playwright-report/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-test-results-smoke
+          path: test-results/
+          retention-days: 7
+
+  full:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Build preview (Supabase vars baked in at build time)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          VITE_DATA_WRITE_SECRET: ${{ secrets.E2E_DATA_WRITE_SECRET }}
+        run: npm run build
+      - name: Full suite (real Supabase)
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          E2E_SUPABASE_SERVICE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_KEY }}
+          E2E_DATA_WRITE_SECRET: ${{ secrets.E2E_DATA_WRITE_SECRET }}
+          TRACE_MODE: ${{ inputs.traces && 'all' || '' }}
+        run: npm run test:e2e:${{ inputs.suite }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-full
+          path: playwright-report/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-test-results-full
+          path: test-results/
+          retention-days: 14
