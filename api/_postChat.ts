@@ -25,7 +25,8 @@
 import { parseBody, ChatBodySchema } from './_schemas.js';
 import { json } from './_responseHelpers.js';
 import { checkRateLimit } from './_rateLimit.js';
-import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier } from './_db.js';
+import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbSetHermesModelTier } from './_db.js';
+import { isOpusAllowedRole, matchOpusCommand, OPUS_ENABLED_TEXT, OPUS_FORBIDDEN_TEXT } from './_opusCommand.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { resolveHermesModel } from './_hermesRouting.js';
@@ -105,6 +106,22 @@ export async function resolveChatInput(req: Request): Promise<ChatResolution> {
   const messages: Array<{ role: string; content: string }> =
     (msgArray || [{ role: 'user', content: prompt || '' }]).map(m => ({ role: m.role || 'user', content: m.content || '' }));
   const tokens = maxTokens || 512;
+
+  // Hidden secret-phrase command (parity with chat.ts): enables the opus
+  // tier household-wide. The phrase lives only as an env SHA-256 digest.
+  const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+  if (surface !== 'kids-monster' && await matchOpusCommand(lastUserText)) {
+    if (!isOpusAllowedRole(caller?.role) || requestedRole === 'child') {
+      return { kind: 'error', status: 403, body: { error: OPUS_FORBIDDEN_TEXT } };
+    }
+    try {
+      await dbSetHermesModelTier(householdId, 'opus');
+    } catch (e) {
+      console.error('Opus enable failed:', e);
+      return { kind: 'error', status: 500, body: { error: 'Could not enable Opus. Please try again.' } };
+    }
+    return { kind: 'error', status: 200, body: { text: OPUS_ENABLED_TEXT, actions: [] } };
+  }
 
   const tier = await dbGetHermesModelTier(householdId).catch(() => 'haiku' as const);
   const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user')?.content || prompt || '';

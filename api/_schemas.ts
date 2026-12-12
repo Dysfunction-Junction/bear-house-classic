@@ -120,6 +120,8 @@ export const VoiceUnlockBodySchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });
 
+// 'opus' is deliberately absent: the hidden tier is selectable only via
+// the /opus chat command (api/_opusCommand.ts), never through this endpoint.
 export const HermesModelTierBodySchema = z.object({
   tier: z.enum(['haiku', 'sonnet', 'gemini-flash', 'gemini-pro']),
 });

@@ -13,6 +13,7 @@ import { HERMES_TIER_MODELS } from '../src/lib/hermesModels.js';
 export {
   GEMINI_FLASH_MODEL as GEMINI_MODEL,
   GEMINI_PRO_MODEL,
+  OPUS_MODEL,
   HERMES_TIER_MODELS,
   parseHermesModelTier,
   type HermesModelTier,
@@ -21,6 +22,7 @@ export {
 export const CLAUDE_MODELS = {
   haiku: HERMES_TIER_MODELS.haiku,
   sonnet: HERMES_TIER_MODELS.sonnet,
+  opus: HERMES_TIER_MODELS.opus,
 } as const;
 
 export type ClaudeModelTier = keyof typeof CLAUDE_MODELS;

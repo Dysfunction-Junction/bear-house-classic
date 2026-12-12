@@ -367,6 +367,93 @@ describe('executeChatTool replay', () => {
   });
 });
 
+describe('executeChatTool stale step recovery', () => {
+  const staleStartedAt = new Date(Date.parse(NOW) - 6 * 60_000).toISOString();
+  const pending = { pendingItemId: 'item-1', duplicate: false, changed: true, previousItem: null };
+
+  it('adopts the outcome when the planned item landed before the process died', async () => {
+    deps.storage.set('house-a:household_tasks', [{ id: 'item-1', text: 'Take out trash' }]);
+    deps.getStepByIdempotency.mockResolvedValue(step({ status: 'executing', started_at: staleStartedAt, result: pending }));
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({
+      decision: 'executed', ok: true, verified: true, actionId: 'action-1', stepId: 'step-1', targetItemId: 'item-1',
+    });
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+    expect(deps.insertAction).toHaveBeenCalledWith(expect.objectContaining({
+      decision: 'auto', verified: true,
+      undo_payload: { targetKey: 'household_tasks', itemId: 'item-1', mode: 'remove', previousItem: null },
+    }));
+    expect(deps.updateStep).toHaveBeenCalledWith('house-a', 'step-1', expect.objectContaining({ status: 'verified' }));
+  });
+
+  it('fails closed when the planned item never landed, and never re-runs', async () => {
+    deps.getStepByIdempotency.mockResolvedValue(step({ status: 'executing', started_at: staleStartedAt, result: pending }));
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({
+      decision: 'failed', ok: false, errorCode: 'stale_execution', stepId: 'step-1',
+    });
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+    expect(deps.insertAction).not.toHaveBeenCalled();
+    expect(deps.updateStep).toHaveBeenCalledWith('house-a', 'step-1', expect.objectContaining({
+      status: 'failed', error_code: 'stale_execution',
+    }));
+  });
+
+  it('fails a stale step claimed before pending ids were stored', async () => {
+    deps.getStepByIdempotency.mockResolvedValue(step({ status: 'executing', started_at: staleStartedAt, result: null }));
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ errorCode: 'stale_execution' });
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('executeChatTool near-duplicate merge', () => {
+  it('patches an existing open task instead of adding a second one', async () => {
+    deps.storage.set('house-a:household_tasks', [
+      { id: 'task-9', text: 'Take out trash', person: 'Sam', priority: 'Low', completed: false, dueDate: null },
+    ]);
+    expect(await run('addTask', { text: 'Take out trash', priority: 'High' })).toMatchObject({
+      ok: true, targetItemId: 'task-9', result: { changed: true, duplicate: true },
+    });
+    const tasks = deps.storage.get('house-a:household_tasks') ?? [];
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ id: 'task-9', priority: 'High', person: 'Sam' });
+    expect(deps.insertAction).toHaveBeenCalledWith(expect.objectContaining({
+      undo_payload: {
+        targetKey: 'household_tasks', itemId: 'task-9', mode: 'restore',
+        previousItem: expect.objectContaining({ id: 'task-9', priority: 'Low' }),
+      },
+    }));
+  });
+
+  it('reports an unchanged duplicate without writing', async () => {
+    deps.storage.set('house-a:household_tasks', [
+      { id: 'task-9', text: 'Take out trash', person: 'Sam', priority: 'Low', completed: false, dueDate: null },
+    ]);
+    expect(await run('addTask', { text: 'Take out trash', priority: 'Low' })).toMatchObject({
+      ok: true, targetItemId: 'task-9', result: { changed: false, duplicate: true },
+    });
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+    expect(deps.storage.get('house-a:household_tasks')).toHaveLength(1);
+  });
+
+  it('does not merge against a completed task', async () => {
+    deps.storage.set('house-a:household_tasks', [
+      { id: 'task-9', text: 'Take out trash', person: 'Sam', priority: 'Low', completed: true },
+    ]);
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ ok: true, targetItemId: 'item-1' });
+    expect(deps.storage.get('house-a:household_tasks')).toHaveLength(2);
+  });
+
+  it('restores the previous item when a merged write cannot be recorded', async () => {
+    deps.storage.set('house-a:household_tasks', [
+      { id: 'task-9', text: 'Take out trash', person: 'Sam', priority: 'Low', completed: false, dueDate: null },
+    ]);
+    deps.insertAction.mockRejectedValue(new Error('database unavailable'));
+    expect(await run('addTask', { text: 'Take out trash', priority: 'High' })).toMatchObject({ errorCode: 'execution_failed' });
+    expect(deps.storage.get('house-a:household_tasks')).toEqual([
+      expect.objectContaining({ id: 'task-9', priority: 'Low' }),
+    ]);
+  });
+});
+
 describe('executeChatTool run checks', () => {
   it.each(['waiting', 'completed', 'failed', 'cancelled'] as const)('does not write for a run that is %s', async (status) => {
     deps.getRun.mockResolvedValue(chatRun({ status }));
@@ -442,6 +529,28 @@ describe('executeChatTool failures', () => {
   it('refuses a tool that has not been moved to the server yet', async () => {
     expect(await run('queryHousehold', { domain: 'tasks' })).toMatchObject({ ok: false, errorCode: 'unsupported_server_tool' });
     expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('executeChatTool private-turn hold-back', () => {
+  const runPrivateTurn = (name: string, input: Record<string, unknown>) =>
+    executeChatTool(admin, { name, input }, { ...options, privateTurn: true }, deps);
+
+  it('holds back a shared write in a private turn before touching anything', async () => {
+    expect(await runPrivateTurn('addTask', { text: 'Buy milk' })).toMatchObject({ ok: false, errorCode: 'private_turn_holdback' });
+    expect(deps.getStepByIdempotency).not.toHaveBeenCalled();
+    expect(deps.insertStep).not.toHaveBeenCalled();
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a private write itself (private routes elsewhere)', async () => {
+    expect(await runPrivateTurn('addTask', { text: 'Buy the ring', private: true })).toMatchObject({ ok: false, errorCode: 'private_not_supported_yet' });
+    expect(deps.insertStep).not.toHaveBeenCalled();
+  });
+
+  it('lets a safe read proceed in a private turn', async () => {
+    const result = await runPrivateTurn('queryHousehold', { domain: 'tasks' });
+    expect(result.errorCode).not.toBe('private_turn_holdback');
   });
 });
 

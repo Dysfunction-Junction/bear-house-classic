@@ -18,6 +18,11 @@ describe('Hermes model routing', () => {
     expect(resolveHermesModel('What is for dinner?', CLAUDE_MODELS.haiku, 'sonnet')).toBe(CLAUDE_MODELS.haiku);
   });
 
+  it('hidden opus tier wins over the client-selected model', () => {
+    expect(resolveHermesModel('What is for dinner?', 'gemini-3.8-flash', 'opus')).toBe('claude-opus-5-5');
+    expect(resolveHermesModel('Who are you?', CLAUDE_MODELS.haiku, 'opus')).toBe('claude-opus-5-5');
+  });
+
   it('keeps a selected Gemini model, including on identity questions', () => {
     expect(resolveHermesModel('Who are you?', 'gemini-3.8-flash', 'haiku')).toBe('gemini-3.8-flash');
     expect(resolveHermesModel('What is for dinner?', undefined, 'gemini-flash')).toBe('gemini-3.6-flash');

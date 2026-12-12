@@ -17,6 +17,7 @@ const migration = readFileSync(resolve(root, 'supabase/migrations/20261208120000
 const upsertValidationMigration = readFileSync(resolve(root, 'supabase/migrations/20261208130000_hermes_phase1_upsert_validation.sql'), 'utf8');
 const sourceCursorUpsertMigration = readFileSync(resolve(root, 'supabase/migrations/20261208150000_hermes_source_cursor_upsert.sql'), 'utf8');
 const chatRunsMigration = readFileSync(resolve(root, 'supabase/migrations/20261210190000_hermes_chat_runs.sql'), 'utf8');
+const prependMigration = readFileSync(resolve(root, 'supabase/migrations/20261212120000_hermes_upsert_prepend_new_items.sql'), 'utf8');
 const rlsScript = readFileSync(resolve(root, 'supabase/tests/hermes_phase1_rls.sql'), 'utf8');
 
 const prelude = `
@@ -66,6 +67,7 @@ describe('Hermes phase 1 migration', () => {
     await db.exec(migration);
     await db.exec(upsertValidationMigration);
     await db.exec(sourceCursorUpsertMigration);
+    await db.exec(prependMigration);
     await db.exec(rlsScript);
     const actions = await db.query<{ n: number }>('select count(*)::int as n from public.hermes_actions');
     expect(actions.rows[0].n).toBe(4);
