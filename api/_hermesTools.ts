@@ -474,13 +474,13 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'queryHousehold',
-    description: 'Read one household list in full when the live-data summary is not enough. Use this before naming items you have not seen.',
+    description: 'Read one household list in full when the live-data summary is not enough. Use this before naming items you have not seen. Domain "private" reads only this person\'s private Hermes items — never offer it for shared lists.',
     input_schema: {
       type: 'object',
       properties: {
         domain: {
           type: 'string',
-          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework'],
+          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework', 'private'],
         },
       },
       required: ['domain'],

@@ -142,6 +142,27 @@ describe('buildHermesContext', () => {
     expect(promiseLine).toBe('OPEN PROMISES (1 total, showing 1): Dad: "Fix the fence"');
   });
 
+  it('reads the admin viewer\'s own private items back, even with a client snapshot', async () => {
+    dbGet.mockImplementation(async (key: string) => (
+      key === 'household_tasks:owner:member-1'
+        ? [{ id: 'p1', text: 'Buy the ring', visibility: 'owner', ownerMemberId: 'member-1' }]
+        : null
+    ));
+    const context = await buildHermesContext({ ...base, viewerMemberId: 'member-1', clientSnapshot: 'LIVE DATA\nshopping: apples' });
+    expect(context.system).toContain('THIS PERSON\'S PRIVATE ITEMS');
+    expect(context.system).toContain('Buy the ring');
+    expect(dbGet).toHaveBeenCalledWith('household_tasks:owner:member-1', 'house-1');
+    const requestedKeys = dbGet.mock.calls.map((call) => String(call[0]));
+    expect(requestedKeys.filter((key) => key.includes(':owner:')).every((key) => key.endsWith(':owner:member-1'))).toBe(true);
+  });
+
+  it('never loads private items for a child viewer', async () => {
+    const context = await buildHermesContext({ ...base, callerRole: 'child', viewerMemberId: 'member-1', clientSnapshot: 'LIVE DATA' });
+    expect(context.system).not.toContain('PRIVATE ITEMS');
+    const requestedKeys = dbGet.mock.calls.map((call) => String(call[0]));
+    expect(requestedKeys.some((key) => key.includes(':owner:'))).toBe(false);
+  });
+
   it('loads members, memory, and the server snapshot when no client snapshot is supplied', async () => {
     const context = await buildHermesContext({ ...base, clientSnapshot: undefined });
     expect(context.system).toContain('Lucy (pet)');

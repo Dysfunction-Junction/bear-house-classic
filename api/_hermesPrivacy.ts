@@ -11,6 +11,19 @@ export function isOwnerPrivateKey(key: string): boolean {
   return key.includes(':owner:');
 }
 
+/**
+ * The lists that can hold private Hermes items (mirrors PRIVATE_LISTS in
+ * src/lib/hermesPrivate.ts). Used to read the viewer's own private items
+ * back into their chat context.
+ */
+export const PRIVATE_CONTEXT_LISTS: { key: string; label: string }[] = [
+  { key: 'household_tasks', label: 'private task' },
+  { key: 'familyos_shopping', label: 'private shopping item' },
+  { key: 'familyos_appointments', label: 'private appointment' },
+  { key: 'family_promises', label: 'private promise' },
+  { key: 'emotion_logs', label: 'private mood' },
+];
+
 export function filterVisibleFamilyItems<T>(items: T[], viewerMemberId: string | null): T[] {
   if (!Array.isArray(items)) return items;
   return items.filter((item) => {

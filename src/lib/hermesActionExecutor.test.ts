@@ -125,6 +125,29 @@ describe('executeAction', () => {
     expect(saved).not.toHaveProperty('note');
   });
 
+  it('reads back the signed-in adult\'s private items via queryHousehold private', async () => {
+    localStorage.setItem('household_tasks:owner:member-1', JSON.stringify([
+      { id: 'p1', text: 'Buy the ring' },
+      { id: 'p2', text: 'Done thing', completed: true },
+    ]));
+    const admins = [{ id: 'member-1', name: 'Robin', role: 'admin' }];
+    await expect(executeAction({ type: 'queryHousehold', params: { domain: 'private' } }, 'Robin', admins, 'member-1'))
+      .resolves.toMatchObject({ ok: true, kind: 'read' });
+    const result = await executeAction({ type: 'queryHousehold', params: { domain: 'private' } }, 'Robin', admins, 'member-1');
+    expect(result.result).toContain('Buy the ring');
+    expect(result.result).not.toContain('Done thing');
+  });
+
+  it('refuses private read-back to children and to callers with no member', async () => {
+    localStorage.setItem('household_tasks:owner:member-1', JSON.stringify([{ id: 'p1', text: 'Buy the ring' }]));
+    const child = [{ id: 'member-1', name: 'Robin', role: 'child' }];
+    await expect(executeAction({ type: 'queryHousehold', params: { domain: 'private' } }, 'Robin', child, 'member-1'))
+      .resolves.toMatchObject({ ok: false });
+    const admins = [{ id: 'member-1', name: 'Robin', role: 'admin' }];
+    await expect(executeAction({ type: 'queryHousehold', params: { domain: 'private' } }, 'Robin', admins, undefined))
+      .resolves.toMatchObject({ ok: false });
+  });
+
   it('sends a targeted notification only for a matching household member', async () => {
     await expect(run('notifyPerson', { person: 'Unknown' })).resolves.toMatchObject({ ok: false });
     expect(fetchMock).not.toHaveBeenCalled();

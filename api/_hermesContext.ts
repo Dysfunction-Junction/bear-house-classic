@@ -1,5 +1,5 @@
 import { dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
-import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
+import { PRIVATE_CONTEXT_LISTS, filterVisibleFamilyItems, ownerPrivateKey } from './_hermesPrivacy.js';
 import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
@@ -89,6 +89,41 @@ async function loadServerSnapshot(householdId: string, includeMoney: boolean, vi
   });
 }
 
+const PRIVATE_CONTEXT_CAP = 20;
+
+/**
+ * The viewer's own private Hermes items, read back from their per-member
+ * rows. The key is built from the verified viewer id, so another member's
+ * private items are never requested. Loaded independently of the shared
+ * snapshot so fresh clients and client-snapshot clients both see them.
+ */
+async function loadPrivateContextBlock(householdId: string, viewerMemberId: string): Promise<string> {
+  const perList = await Promise.all(PRIVATE_CONTEXT_LISTS.map(async ({ key, label }) => {
+    const value = await dbGet(ownerPrivateKey(key, viewerMemberId), householdId).catch(() => null);
+    if (!Array.isArray(value)) return [] as string[];
+    return value
+      .filter((row) => row && typeof row === 'object' && !(row as { completed?: unknown }).completed && !(row as { deletedAt?: unknown }).deletedAt)
+      .slice(0, PRIVATE_CONTEXT_CAP)
+      .map((row) => {
+        const item = row as Record<string, unknown>;
+        const text = String(item.text || item.title || item.name || item.feeling || item.context || '(no text)');
+        const sharedNote = typeof item.sharedWithName === 'string' && item.sharedWithName
+          ? ` (also shared with ${item.sharedWithName})`
+          : typeof item.sharedByName === 'string' && item.sharedByName && item.sharedBy !== viewerMemberId
+            ? ` (shared with you by ${item.sharedByName})`
+            : '';
+        return `- ${label}: "${text}"${sharedNote}`;
+      });
+  }));
+  const lines = perList.flat();
+  if (!lines.length) return '';
+  return [
+    '═══ THIS PERSON\'S PRIVATE ITEMS (only they can see these) ═══',
+    ...lines,
+    'Discuss these only with this person. Never copy private content into a shared list, a shared tool call (saveHouseholdBatch, genericAction, updateMemory), or a message anyone else can see. When they ask what is private, use only this list.',
+  ].join('\n');
+}
+
 export async function buildHermesContext(input: HermesContextInput): Promise<HermesContext> {
   // The route validates this sealed surface and its memberId before calling us.
   // It intentionally performs no household reads and returns no tools.
@@ -105,10 +140,14 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     })
     : [];
 
-  const [members, memories, serverSnapshot] = await Promise.all([
+  const [members, memories, serverSnapshot, privateBlock] = await Promise.all([
     dbGetHouseholdMembersByHouseholdId(input.householdId).catch(() => []),
     isAdmin ? dbGetHouseholdMemory(input.householdId).catch(() => []) : Promise.resolve([]),
     input.clientSnapshot ? Promise.resolve('') : loadServerSnapshot(input.householdId, isAdmin, input.viewerMemberId ?? null).catch(() => ''),
+    // Private items exist only for adults (api/hermes-private.ts).
+    isAdmin && input.viewerMemberId
+      ? loadPrivateContextBlock(input.householdId, input.viewerMemberId).catch(() => '')
+      : Promise.resolve(''),
   ]);
   const memberBlock = members.length
     ? `HOUSEHOLD MEMBERS (name and role): ${members.map((member) => `${member.name} (${member.role})`).join(', ')}`
@@ -136,7 +175,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
     'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
     'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
-    'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing.',
+    'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing. Their existing private items, when listed in context or asked about, may be discussed with them only: use queryHousehold with domain "private" to read them.',
     'A list of several items goes in one saveHouseholdBatch call so none are dropped, unless the user asked to keep them private. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
     'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
     'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
@@ -156,6 +195,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
       selfBlock,
       memberBlock,
       safeSnapshot,
+      privateBlock,
       memoryBlock,
       truthRules,
       buildCapabilityManifest(tools),

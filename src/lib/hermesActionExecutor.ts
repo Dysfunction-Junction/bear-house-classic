@@ -12,7 +12,7 @@ import { formatLiveHouseholdData } from '@/lib/hermesLiveData';
 import { loadRoutines } from '@/lib/routines';
 import { inferDateFromText, parseHouseholdDate, upcomingWeekdays } from '@/lib/householdDates';
 import { isDayName, isMealType, planMealShopping } from '@/lib/mealShopping';
-import { PRIVATE_TOOLS, addPrivate } from '@/lib/hermesPrivate';
+import { PRIVATE_TOOLS, addPrivate, loadPrivateItems } from '@/lib/hermesPrivate';
 
 /** Noon in America/Chicago on the calendar day the model named. */
 export function toDueTimestamp(value: unknown, now = Date.now()): number | null {
@@ -458,6 +458,26 @@ export async function executeAction(
 
     if (action.type === 'queryHousehold') {
       const domain = String(p.domain || '');
+      // Private read-back: only the signed-in adult's own cached copies
+      // (loadPrivateItems reads their `<list>:owner:<memberId>` keys).
+      if (domain === 'private') {
+        const member = householdMembers.find((m) => m.id === currentMemberId);
+        if (!currentMemberId || !member || !['admin', 'superadmin'].includes(member.role)) {
+          return { result: 'Private items are not available to this account', ok: false };
+        }
+        const items = loadPrivateItems(currentMemberId).filter((entry) => !entry.item.completed);
+        if (!items.length) return { result: 'No private items saved for you.', ok: true, kind: 'read' };
+        const lines = items.map(({ label, item }) => {
+          const text = item.text || item.title || item.name || item.feeling || '(no text)';
+          const note = item.sharedWithName
+            ? ` (also shared with ${item.sharedWithName})`
+            : item.sharedByName && item.sharedBy !== currentMemberId
+              ? ` (shared with you by ${item.sharedByName})`
+              : '';
+          return `- private ${label.toLowerCase()}: "${text}"${note}`;
+        });
+        return { result: lines.join('\n'), ok: true, kind: 'read' };
+      }
       const money = allowMoney;
       const text = formatLiveHouseholdData({
         tasks: domain === 'tasks' ? loadJSON(KEYS.tasks, []) : undefined,
