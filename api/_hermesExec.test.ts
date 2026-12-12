@@ -532,6 +532,28 @@ describe('executeChatTool failures', () => {
   });
 });
 
+describe('executeChatTool private-turn hold-back', () => {
+  const runPrivateTurn = (name: string, input: Record<string, unknown>) =>
+    executeChatTool(admin, { name, input }, { ...options, privateTurn: true }, deps);
+
+  it('holds back a shared write in a private turn before touching anything', async () => {
+    expect(await runPrivateTurn('addTask', { text: 'Buy milk' })).toMatchObject({ ok: false, errorCode: 'private_turn_holdback' });
+    expect(deps.getStepByIdempotency).not.toHaveBeenCalled();
+    expect(deps.insertStep).not.toHaveBeenCalled();
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a private write itself (private routes elsewhere)', async () => {
+    expect(await runPrivateTurn('addTask', { text: 'Buy the ring', private: true })).toMatchObject({ ok: false, errorCode: 'private_not_supported_yet' });
+    expect(deps.insertStep).not.toHaveBeenCalled();
+  });
+
+  it('lets a safe read proceed in a private turn', async () => {
+    const result = await runPrivateTurn('queryHousehold', { domain: 'tasks' });
+    expect(result.errorCode).not.toBe('private_turn_holdback');
+  });
+});
+
 describe('executeChatTool private requests', () => {
   it.each([[{ private: true }], [{ shareWith: 'Sam' }]])(
     'refuses %o instead of saving it to the shared list',

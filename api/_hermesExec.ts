@@ -91,7 +91,19 @@ export interface ExecuteChatToolOptions {
   stepIndex: number;
   idempotencyKey: string;
   now?: () => number;
+  /**
+   * The caller sets this when the user asked for privacy or any action in
+   * the batch is private (the browser computes it via hasPrivateRequest).
+   * Non-safe writes are then held back with 'private_turn_holdback' so a
+   * private reply cannot copy private words into shared lists. Mirrors
+   * SAFE_WITH_PRIVATE / the privateTurn guard in the browser executor
+   * (src/lib/hermesActionExecutor.ts).
+   */
+  privateTurn?: boolean;
 }
+
+/** Tools that may still run in a private turn. Mirrors the browser list. */
+export const SAFE_WITH_PRIVATE_TOOLS = new Set(['queryHousehold', 'controlDevice', 'discoverSmartHome']);
 
 export interface HermesExecDeps {
   getKey?: (key: string, householdId: string) => Promise<unknown>;
@@ -405,8 +417,13 @@ export async function executeChatTool(
   }
   const input = sanitizeToolParams(request.name, request.input);
   // This path writes to the shared lists. Private items go through
-  // api/hermes-private.ts until this executor learns the same rule.
+  // api/hermes-private.ts until this executor learns to save them itself;
+  // routing private calls there (and setting privateTurn for the rest of
+  // the batch) is the wiring contract for whoever calls this from chat.
   if (input.private || input.shareWith) return fail('private_not_supported_yet');
+  if (options.privateTurn && !SAFE_WITH_PRIVATE_TOOLS.has(request.name)) {
+    return fail('private_turn_holdback');
+  }
   const auth = authorizeChatTool(caller, request.name, input);
   if (!auth.allowed) return fail(auth.reason ?? 'not_authorized');
 
