@@ -233,7 +233,8 @@ begin
   if jsonb_array_length(v) <> 2 then
     raise exception 'upsert did not keep both items: %', v;
   end if;
-  if v->0->>'title' <> 'TEST Soccer practice moved' or v->1->>'title' <> 'TEST Dentist' then
+  -- New items prepend (t2 first); updating t1 replaces it in place.
+  if v->0->>'title' <> 'TEST Dentist' or v->1->>'title' <> 'TEST Soccer practice moved' then
     raise exception 'upsert merge mismatch: %', v;
   end if;
 end $$;

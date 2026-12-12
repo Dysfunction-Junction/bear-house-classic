@@ -373,17 +373,20 @@ export async function executeAction(
     }
 
     // ── Emotions ───────────────────────────────────────────────────────────
+    // The mood screen reads feeling/context on a 1-10 scale; the tool takes 1-5.
+    // (Same shape as the server executor's makeItem in api/_hermesExec.ts.)
     if (action.type === 'logEmotion') {
       const emotions = loadJSON<any[]>(KEYS.emotions, []);
+      const strength = Math.min(5, Math.max(1, Number.parseInt(p.intensity) || 3));
       const entry = {
         id: uid(), createdAt: Date.now(), source: 'hermes',
         person: p.person || defaultPerson,
-        emotion: p.emotion || 'neutral',
-        intensity: Math.min(5, Math.max(1, Number.parseInt(p.intensity) || 3)),
-        note: p.note || '',
+        feeling: p.emotion || 'neutral',
+        context: p.note || '',
+        intensity: strength * 2,
       };
       saveJSON(KEYS.emotions, [entry, ...emotions]);
-      return { result: `Logged ${entry.emotion} (${entry.intensity}/5) for ${entry.person}`, ok: true };
+      return { result: `Logged ${entry.feeling} (${entry.intensity}/10) for ${entry.person}`, ok: true };
     }
 
     // ── Meals ──────────────────────────────────────────────────────────────

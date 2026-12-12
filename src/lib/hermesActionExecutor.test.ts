@@ -108,11 +108,21 @@ describe('executeAction', () => {
     ]);
   });
 
-  it.each([['7', 5], ['-4', 1], ['unknown', 3]])('stores intensity %s as %i', async (intensity, expected) => {
+  it.each([['7', 10], ['-4', 2], ['unknown', 6]])('stores intensity %s as %i on the 1-10 scale', async (intensity, expected) => {
     await expect(run('logEmotion', { emotion: 'calm', intensity })).resolves.toMatchObject({ ok: true });
     expect(loadJSON(KEYS.emotions, [])).toEqual([
-      expect.objectContaining({ emotion: 'calm', person: 'Robin', intensity: expected }),
+      expect.objectContaining({ feeling: 'calm', person: 'Robin', intensity: expected }),
     ]);
+  });
+
+  it('saves a mood with the field names the screen reads', async () => {
+    await run('logEmotion', { emotion: 'happy', intensity: 4, note: 'Good day' });
+    expect(loadJSON(KEYS.emotions, [])).toEqual([
+      expect.objectContaining({ feeling: 'happy', context: 'Good day', intensity: 8 }),
+    ]);
+    const [saved] = loadJSON<any[]>(KEYS.emotions, []);
+    expect(saved).not.toHaveProperty('emotion');
+    expect(saved).not.toHaveProperty('note');
   });
 
   it('sends a targeted notification only for a matching household member', async () => {
