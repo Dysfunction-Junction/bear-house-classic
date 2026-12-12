@@ -11,6 +11,7 @@ vi.mock('./_db.js', () => ({
   resolveHouseholdId: vi.fn(),
   resolveCallerMember: vi.fn(),
   dbGetHermesModelTier: vi.fn(),
+  dbSetHermesModelTier: vi.fn(),
   // buildHermesContext (real module) reads these when a surface is set.
   dbGet: vi.fn(),
   dbGetHouseholdMembersByHouseholdId: vi.fn(),
@@ -37,7 +38,11 @@ vi.mock('./_aiModels.js', () => ({
 }));
 
 import { resolveChatInput } from './_postChat.js';
-import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
+import { OPUS_PHRASE_ENV, secretCommandHash } from './_opusCommand.js';
+import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbSetHermesModelTier, dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
+
+// Dummy stand-in phrase for tests only. The real one is never in the repo.
+const DUMMY_PHRASE = 'open sesame friend';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 
@@ -131,6 +136,41 @@ describe('server/postChat.resolveChatInput', () => {
 
     const res = await resolveChatInput(req({ prompt: 'hi' }));
     expect((res as any).input.chosenModel).toBe('claude-haiku-5-5');
+  });
+
+  it('secret phrase from an admin enables the hidden opus tier without a model call', async () => {
+    process.env[OPUS_PHRASE_ENV] = await secretCommandHash(DUMMY_PHRASE);
+    try {
+      vi.mocked(resolveCallerMember).mockResolvedValue({ householdId: 'household-1', memberId: 'm-admin', role: 'admin', canControlDevices: true } as any);
+      const res = await resolveChatInput(req({ prompt: DUMMY_PHRASE }));
+      expect(res).toMatchObject({ kind: 'error', status: 200 });
+      expect((res as any).body.text).toContain('Opus enabled');
+      expect(dbSetHermesModelTier).toHaveBeenCalledWith('household-1', 'opus');
+      expect(resolveAiKeys).not.toHaveBeenCalled();
+    } finally {
+      delete process.env[OPUS_PHRASE_ENV];
+    }
+  });
+
+  it('secret phrase from a non-admin is forbidden and writes nothing', async () => {
+    process.env[OPUS_PHRASE_ENV] = await secretCommandHash(DUMMY_PHRASE);
+    try {
+      vi.mocked(resolveCallerMember).mockResolvedValue({ householdId: 'household-1', memberId: 'm-child', role: 'child', canControlDevices: false } as any);
+      const res = await resolveChatInput(req({ prompt: DUMMY_PHRASE }));
+      expect(res).toMatchObject({ kind: 'error', status: 403 });
+      expect(dbSetHermesModelTier).not.toHaveBeenCalled();
+    } finally {
+      delete process.env[OPUS_PHRASE_ENV];
+    }
+  });
+
+  it('hidden opus tier wins over an explicit client model', async () => {
+    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+    vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: 'sk-ant-1', geminiKey: undefined });
+    vi.mocked(dbGetHermesModelTier).mockResolvedValue('opus' as any);
+
+    const res = await resolveChatInput(req({ prompt: 'hi', model: 'gemini-3.8-flash' }));
+    expect((res as any).input.chosenModel).toBe('claude-opus-5-5');
   });
 
   it('lets an explicit model param override the household tier', async () => {

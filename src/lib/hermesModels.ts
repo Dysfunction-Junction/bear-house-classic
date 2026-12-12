@@ -12,8 +12,9 @@
 
 export const GEMINI_FLASH_MODEL = 'gemini-3.6-flash';
 export const GEMINI_PRO_MODEL = 'gemini-3.8-flash';
+export const OPUS_MODEL = 'claude-opus-5-5';
 
-export const HERMES_MODEL_TIERS = ['haiku', 'sonnet', 'gemini-flash', 'gemini-pro'] as const;
+export const HERMES_MODEL_TIERS = ['haiku', 'sonnet', 'gemini-flash', 'gemini-pro', 'opus'] as const;
 export type HermesModelTier = (typeof HERMES_MODEL_TIERS)[number];
 
 export const HERMES_TIER_MODELS: Record<HermesModelTier, string> = {
@@ -21,6 +22,10 @@ export const HERMES_TIER_MODELS: Record<HermesModelTier, string> = {
   sonnet: 'claude-sonnet-5-5',
   'gemini-flash': GEMINI_FLASH_MODEL,
   'gemini-pro': GEMINI_PRO_MODEL,
+  // Hidden tier: deliberately absent from the picker (HermesModelPanel
+  // OPTIONS) and from HermesModelTierBodySchema. Only the /opus chat
+  // command (api/_opusCommand.ts) can select it.
+  opus: OPUS_MODEL,
 };
 
 export function parseHermesModelTier(value: unknown): HermesModelTier {

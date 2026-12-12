@@ -1,7 +1,8 @@
 export const config = { runtime: 'edge' };
 
 import { anthropicTarget } from './_anthropicEndpoint.js';
-import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbLogHermesRepair } from './_db.js';
+import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbSetHermesModelTier, dbLogHermesRepair } from './_db.js';
+import { isOpusAllowedRole, matchOpusCommand, OPUS_ENABLED_TEXT, OPUS_FORBIDDEN_TEXT } from './_opusCommand.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, ChatBodySchema } from './_schemas.js';
@@ -387,6 +388,23 @@ export default async function handler(req: Request): Promise<Response> {
   const isChild = callerRole === 'child' || requestedRole === 'child';
   const effectiveIsAdmin = isAdmin && !isChild;
   const effectiveCanControl = canControlDevices && !isChild;
+
+  // Hidden secret-phrase command: enables the opus tier household-wide.
+  // The phrase lives only as a SHA-256 env digest (api/_opusCommand.ts).
+  // Never on the sealed kids surface.
+  const lastUserText = [...messages].reverse().find(m => m.role === 'user')?.content || '';
+  if (surface !== 'kids-monster' && await matchOpusCommand(lastUserText)) {
+    if (!effectiveIsAdmin || !isOpusAllowedRole(callerRole)) {
+      return j({ error: OPUS_FORBIDDEN_TEXT }, 403);
+    }
+    try {
+      await dbSetHermesModelTier(householdId, 'opus');
+    } catch (e) {
+      console.error('Opus enable failed:', e);
+      return j({ error: 'Could not enable Opus. Please try again.' }, 500);
+    }
+    return j({ text: OPUS_ENABLED_TEXT, actions: [] });
+  }
 
   let scopedTools = tools?.filter((t) => {
     if (t.name === 'controlDevice' || t.name === 'discoverSmartHome') return effectiveCanControl;

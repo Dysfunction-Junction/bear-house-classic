@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('./_db.js', () => ({
-  resolveHouseholdId: vi.fn(), resolveCallerMember: vi.fn(), dbGetHermesModelTier: vi.fn(), dbLogHermesRepair: vi.fn(),
+  resolveHouseholdId: vi.fn(), resolveCallerMember: vi.fn(), dbGetHermesModelTier: vi.fn(), dbSetHermesModelTier: vi.fn(), dbLogHermesRepair: vi.fn(),
   // buildHermesContext (real module) reads these when a surface is set.
   dbGet: vi.fn(), dbGetHouseholdMembersByHouseholdId: vi.fn(), dbGetHouseholdMemory: vi.fn(),
 }));
