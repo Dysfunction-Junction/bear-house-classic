@@ -256,7 +256,7 @@ export function AppMockupShowcase() {
               </div>
 
               {/* Render Selected Tab inside Phone */}
-              <div className="flex-1 p-4 pb-20 space-y-4">
+              <div className="flex-1 p-4 pb-6 space-y-4">
                 {activeTab === 'focus' && (
                   <FocusMockupContent
                     currentChore={currentChore}
@@ -301,24 +301,24 @@ export function AppMockupShowcase() {
               </div>
 
               {/* Realistic Floating Island Navigation Dock at Bottom of Phone */}
-              <div className="absolute bottom-3 left-4 right-4 z-30">
+              <div className="sticky bottom-3 mx-4 mb-3 shrink-0 z-30">
                 <div className="bg-slate-900/90 backdrop-blur-xl border border-white/15 rounded-2xl px-3 py-2 flex items-center justify-around shadow-2xl">
-                  <button onClick={() => setActiveTab('focus')} className={`p-1.5 rounded-xl transition ${activeTab === 'focus' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
+                  <button onClick={() => setActiveTab('focus')} aria-label="ADHD Focus Hero" aria-pressed={activeTab === 'focus'} className={`p-1.5 rounded-xl transition ${activeTab === 'focus' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
                     <Zap className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setActiveTab('kidroom')} className={`p-1.5 rounded-xl transition ${activeTab === 'kidroom' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
+                  <button onClick={() => setActiveTab('kidroom')} aria-label="Kids World & Den" aria-pressed={activeTab === 'kidroom'} className={`p-1.5 rounded-xl transition ${activeTab === 'kidroom' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
                     <DoorOpen className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setActiveTab('scanner')} className={`p-1.5 rounded-xl transition ${activeTab === 'scanner' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
+                  <button onClick={() => setActiveTab('scanner')} aria-label="Room Scanner" aria-pressed={activeTab === 'scanner'} className={`p-1.5 rounded-xl transition ${activeTab === 'scanner' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
                     <Camera className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setActiveTab('biff')} className={`p-1.5 rounded-xl transition ${activeTab === 'biff' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
+                  <button onClick={() => setActiveTab('biff')} aria-label="BIFF Tone Check" aria-pressed={activeTab === 'biff'} className={`p-1.5 rounded-xl transition ${activeTab === 'biff' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
                     <HeartHandshake className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setActiveTab('dashboard')} className={`p-1.5 rounded-xl transition ${activeTab === 'dashboard' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
+                  <button onClick={() => setActiveTab('dashboard')} aria-label="Bento Dashboard" aria-pressed={activeTab === 'dashboard'} className={`p-1.5 rounded-xl transition ${activeTab === 'dashboard' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
                     <LayoutDashboard className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setActiveTab('hermes')} className={`p-1.5 rounded-xl transition ${activeTab === 'hermes' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
+                  <button onClick={() => setActiveTab('hermes')} aria-label="Hermes Copilot" aria-pressed={activeTab === 'hermes'} className={`p-1.5 rounded-xl transition ${activeTab === 'hermes' ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400'}`}>
                     <Bot className="w-4 h-4" />
                   </button>
                 </div>
