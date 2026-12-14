@@ -127,116 +127,119 @@ export async function approveChatProposal(
     }
   }
 
+  const revertToWaiting = async () => {
+    if (transitionedToActive && run) {
+      await transitionRun({
+        caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
+        runId: run.id,
+        status: 'waiting',
+        waitReason: 'approval',
+        blocker: run.blocker,
+      }).catch(() => {});
+    }
+  };
+
   let targetKey = '';
   let targetItemId = '';
   let undoPayload: Record<string, unknown> = {};
+  let updated: HermesActionRow | null = null;
 
-  if (action.action_type === 'addBill') {
-    targetKey = 'familyos_bills';
-    const rawBills = await dbGetKey(targetKey, caller.householdId);
-    const bills = Array.isArray(rawBills) ? (rawBills as Record<string, unknown>[]) : [];
-    const name = String(payload.name || 'Unnamed bill');
-    const parsedAmount = typeof payload.amount === 'number'
-      ? payload.amount
-      : Number.parseFloat(String(payload.amount ?? ''));
-    const amount = Number.isFinite(parsedAmount) ? parsedAmount : 0;
-    const due = parseHouseholdDate(typeof payload.dueDate === 'string' ? payload.dueDate : undefined)
-      ?? inferDateFromText(name);
-    const open = bills.filter((b) => b && typeof b === 'object' && !b.paid && !b.deletedAt);
-    const existing = findNearMatch(open, name, (b) => String(b.name || ''));
+  try {
+    if (action.action_type === 'addBill') {
+      targetKey = 'familyos_bills';
+      const rawBills = await dbGetKey(targetKey, caller.householdId);
+      const bills = Array.isArray(rawBills) ? (rawBills as Record<string, unknown>[]) : [];
+      const name = String(payload.name || 'Unnamed bill');
+      const parsedAmount = typeof payload.amount === 'number'
+        ? payload.amount
+        : Number.parseFloat(String(payload.amount ?? ''));
+      const amount = Number.isFinite(parsedAmount) ? parsedAmount : 0;
+      const due = parseHouseholdDate(typeof payload.dueDate === 'string' ? payload.dueDate : undefined)
+        ?? inferDateFromText(name);
+      const open = bills.filter((b) => b && typeof b === 'object' && !b.paid && !b.deletedAt);
+      const existing = findNearMatch(open, name, (b) => String(b.name || ''));
 
-    let item: Record<string, unknown>;
-    let previousItem: Record<string, unknown> | null = null;
-    let duplicate = false;
+      let item: Record<string, unknown>;
+      let previousItem: Record<string, unknown> | null = null;
+      let duplicate = false;
 
-    if (existing && typeof existing.id === 'string') {
-      duplicate = true;
-      previousItem = existing;
-      const patch = changedFields(existing, {
-        amount,
-        ...(due ? { dueDate: due.noonTs } : {}),
-        ...(typeof payload.recurring === 'boolean' ? { recurring: payload.recurring } : {}),
-      });
-      item = Object.keys(patch).length > 0 ? { ...existing, ...patch } : existing;
-    } else {
-      item = {
-        id: generateId(),
-        createdAt: nowMs,
-        paid: false,
-        source: 'hermes',
-        name,
-        amount,
-        dueDate: due?.noonTs ?? null,
-        recurring: Boolean(payload.recurring),
-        category: String(payload.category || 'General'),
-      };
-    }
-
-    targetItemId = String(item.id);
-    await upsertItem(caller.householdId, targetKey, item, null);
-    const after = await dbGetKey(targetKey, caller.householdId);
-    const verified = Array.isArray(after) && after.some((r) => r && typeof r === 'object' && (r as { id?: unknown }).id === targetItemId);
-    if (!verified) {
-      if (duplicate && previousItem) {
-        await upsertItem(caller.householdId, targetKey, previousItem, null).catch(() => {});
+      if (existing && typeof existing.id === 'string') {
+        duplicate = true;
+        previousItem = existing;
+        const patch = changedFields(existing, {
+          amount,
+          ...(due ? { dueDate: due.noonTs } : {}),
+          ...(typeof payload.recurring === 'boolean' ? { recurring: payload.recurring } : {}),
+        });
+        item = Object.keys(patch).length > 0 ? { ...existing, ...patch } : existing;
       } else {
-        await removeItem(caller.householdId, targetKey, targetItemId).catch(() => {});
+        item = {
+          id: generateId(),
+          createdAt: nowMs,
+          paid: false,
+          source: 'hermes',
+          name,
+          amount,
+          dueDate: due?.noonTs ?? null,
+          recurring: Boolean(payload.recurring),
+          category: String(payload.category || 'General'),
+        };
       }
-      if (transitionedToActive && run) {
-        await transitionRun({
-          caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
-          runId: run.id,
-          status: 'waiting',
-          waitReason: 'approval',
-          blocker: run.blocker,
-        }).catch(() => {});
+
+      targetItemId = String(item.id);
+      await upsertItem(caller.householdId, targetKey, item, null);
+      const after = await dbGetKey(targetKey, caller.householdId);
+      const verified = Array.isArray(after) && after.some((r) => r && typeof r === 'object' && (r as { id?: unknown }).id === targetItemId);
+      if (!verified) {
+        if (duplicate && previousItem) {
+          await upsertItem(caller.householdId, targetKey, previousItem, null).catch(() => {});
+        } else {
+          await removeItem(caller.householdId, targetKey, targetItemId).catch(() => {});
+        }
+        await revertToWaiting();
+        return { status: 500, error: 'Could not verify saved bill' };
       }
-      return { status: 500, error: 'Could not verify saved bill' };
+
+      undoPayload = duplicate
+        ? { targetKey, itemId: targetItemId, mode: 'restore', previousItem }
+        : { targetKey, itemId: targetItemId, mode: 'remove', previousItem: null };
+    } else if (action.action_type === 'deleteTask') {
+      targetKey = 'household_tasks';
+      const rawTasks = await dbGetKey(targetKey, caller.householdId);
+      const tasks = Array.isArray(rawTasks) ? (rawTasks as Record<string, unknown>[]) : [];
+      const matchText = typeof payload.match === 'string' ? payload.match.toLowerCase() : '';
+      const targetId = typeof payload.id === 'string' ? payload.id : '';
+      const matched = tasks.find((t) => {
+        if (!t || typeof t !== 'object' || t.deletedAt) return false;
+        if (targetId && t.id === targetId) return true;
+        return Boolean(matchText && typeof t.text === 'string' && t.text.toLowerCase().includes(matchText));
+      });
+      if (!matched || typeof matched.id !== 'string') {
+        await revertToWaiting();
+        return { status: 409, error: 'Matching task was not found' };
+      }
+      targetItemId = matched.id;
+      await removeItem(caller.householdId, targetKey, targetItemId);
+      const after = await dbGetKey(targetKey, caller.householdId);
+      const stillPresent = Array.isArray(after) && after.some((r) => r && typeof r === 'object' && (r as { id?: unknown }).id === targetItemId);
+      if (stillPresent) {
+        await revertToWaiting();
+        return { status: 500, error: 'Could not verify task removal' };
+      }
+      undoPayload = { targetKey, itemId: targetItemId, mode: 'restore', previousItem: matched };
     }
 
-    undoPayload = duplicate
-      ? { targetKey, itemId: targetItemId, mode: 'restore', previousItem }
-      : { targetKey, itemId: targetItemId, mode: 'remove', previousItem: null };
-  } else if (action.action_type === 'deleteTask') {
-    targetKey = 'household_tasks';
-    const rawTasks = await dbGetKey(targetKey, caller.householdId);
-    const tasks = Array.isArray(rawTasks) ? (rawTasks as Record<string, unknown>[]) : [];
-    const matchText = typeof payload.match === 'string' ? payload.match.toLowerCase() : '';
-    const targetId = typeof payload.id === 'string' ? payload.id : '';
-    const matched = tasks.find((t) => {
-      if (!t || typeof t !== 'object' || t.deletedAt) return false;
-      if (targetId && t.id === targetId) return true;
-      return Boolean(matchText && typeof t.text === 'string' && t.text.toLowerCase().includes(matchText));
+    updated = await updateAction(action.id, {
+      decision: 'approved',
+      verified: true,
+      target_key: targetKey,
+      target_item_id: targetItemId,
+      undo_payload: undoPayload,
     });
-    if (!matched || typeof matched.id !== 'string') {
-      if (transitionedToActive && run) {
-        await transitionRun({
-          caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
-          runId: run.id,
-          status: 'waiting',
-          waitReason: 'approval',
-          blocker: run.blocker,
-        }).catch(() => {});
-      }
-      return { status: 409, error: 'Matching task was not found' };
-    }
-    targetItemId = matched.id;
-    await removeItem(caller.householdId, targetKey, targetItemId);
-    const after = await dbGetKey(targetKey, caller.householdId);
-    const stillPresent = Array.isArray(after) && after.some((r) => r && typeof r === 'object' && (r as { id?: unknown }).id === targetItemId);
-    if (stillPresent) {
-      return { status: 500, error: 'Could not verify task removal' };
-    }
-    undoPayload = { targetKey, itemId: targetItemId, mode: 'restore', previousItem: matched };
+  } catch {
+    await revertToWaiting();
+    return { status: 500, error: 'Could not apply approved action' };
   }
-
-  const updated = await updateAction(action.id, {
-    decision: 'approved',
-    verified: true,
-    target_key: targetKey,
-    target_item_id: targetItemId,
-    undo_payload: undoPayload,
-  });
   const finalAction: HermesActionRow = updated ?? {
     ...action,
     decision: 'approved',
@@ -317,18 +320,21 @@ export async function rejectChatProposal(
 
     if (step.run_id) {
       const run = await getChatRun(caller.householdId, step.run_id).catch(() => null);
-      if (run && run.status === 'waiting') {
+      if (run && (run.status === 'waiting' || run.status === 'active')) {
         const allSteps = await listRunSteps(caller.householdId, [step.run_id]).catch(() => []);
         const remaining = allSteps.filter((s) => s.id !== step.id && s.status === 'awaiting_approval');
         if (remaining.length === 0) {
           const hasVerified = allSteps.some((s) => s.id !== step.id && s.status === 'verified');
           if (hasVerified) {
-            await transitionRun({
-              caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
-              runId: run.id,
-              status: 'active',
-              blocker: null,
-            })
+            const activate = run.status === 'waiting'
+              ? transitionRun({
+                  caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
+                  runId: run.id,
+                  status: 'active',
+                  blocker: null,
+                })
+              : Promise.resolve(run);
+            await activate
               .then(() =>
                 transitionRun({
                   caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },

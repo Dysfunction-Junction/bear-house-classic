@@ -275,4 +275,26 @@ describe('approveChatProposal & rejectChatProposal (Increment 5)', () => {
     expect(r2.status).toBe(200);
     expect(run.status).toBe('completed');
   });
+
+  it('reverts run back to waiting when upsertItem throws mid-approval', async () => {
+    let run = makeRun();
+    const step = makeStep();
+    const res = await approveChatProposal(
+      { caller: adminCaller, actorName: 'Alex', action: makeProposal() },
+      {
+        dbGetKey: async () => [],
+        upsertItem: async () => {
+          throw new Error('DB write failed');
+        },
+        getStepByActionId: async () => step,
+        getChatRun: async () => run,
+        transitionRun: async ({ status, blocker }) => {
+          run = { ...run, status, blocker: blocker ?? null };
+          return run;
+        },
+      },
+    );
+    expect(res.status).toBe(500);
+    expect(run.status).toBe('waiting');
+  });
 });
