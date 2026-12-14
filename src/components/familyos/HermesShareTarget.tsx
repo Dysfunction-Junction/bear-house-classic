@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react';
+import { authedFetch } from '@/lib/householdAuth';
+import {
+  stripShareLocation,
+  type IncomingShare,
+} from '@/lib/hermesShareTarget';
+
+interface NativePayload {
+  title: string;
+  text: string;
+  imageBase64?: string;
+  mediaType?: string;
+}
+
+interface Props {
+  incoming: IncomingShare | null;
+  nativePayload?: NativePayload | null;
+  onDone?: () => void;
+}
+
+/**
+ * Lands a share-sheet item or a photo. The text is sent to our API.
+ * The picture is sent once to be read, then dropped. Location is not collected.
+ */
+export default function HermesShareTarget({ incoming, nativePayload, onDone }: Props) {
+  const [status, setStatus] = useState('Saving…');
+  const [title, setTitle] = useState(nativePayload?.title || incoming?.title || '');
+  const [text, setText] = useState(nativePayload?.text || incoming?.text || '');
+
+  useEffect(() => {
+    stripShareLocation();
+    let cancelled = false;
+    void (async () => {
+      const native = nativePayload;
+      if (cancelled) return;
+      if (native?.imageBase64) {
+        const res = await authedFetch('/api/hermes-capture', {
+          method: 'POST',
+          body: JSON.stringify({
+            kind: 'photo',
+            imageBase64: native.imageBase64,
+            mediaType: native.mediaType || 'image/jpeg',
+          }),
+        });
+        if (!cancelled) setStatus(res.ok ? 'Saved for tomorrow morning.' : 'Could not read that photo.');
+        return;
+      }
+      const nextText = native?.text || incoming?.text || '';
+      const nextTitle = native?.title || incoming?.title || '';
+      if (native?.text) {
+        setText(nextText);
+        setTitle(nextTitle);
+      }
+      if (!nextText && !incoming?.url) {
+        if (!cancelled) setStatus('');
+        return;
+      }
+      const res = await authedFetch('/api/hermes-capture', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'share',
+          title: nextTitle,
+          text: nextText,
+          url: incoming?.url || '',
+        }),
+      });
+      if (!cancelled) setStatus(res.ok ? 'Saved for tomorrow morning.' : 'Could not save that share.');
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [incoming, nativePayload]);
+
+  const sendTyped = async () => {
+    setStatus('Saving…');
+    const res = await authedFetch('/api/hermes-capture', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'share', title, text, url: '' }),
+    });
+    setStatus(res.ok ? 'Saved for tomorrow morning.' : 'Could not save that note.');
+  };
+
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 2_500_000) {
+      setStatus('That photo is too big. Try a smaller one.');
+      return;
+    }
+    const dataUrl = await file.arrayBuffer();
+    const bytes = new Uint8Array(dataUrl);
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    const imageBase64 = btoa(binary);
+    setStatus('Reading…');
+    const res = await authedFetch('/api/hermes-capture', {
+      method: 'POST',
+      body: JSON.stringify({
+        kind: 'photo',
+        imageBase64,
+        mediaType: file.type === 'image/png' || file.type === 'image/webp' ? file.type : 'image/jpeg',
+      }),
+    });
+    setStatus(res.ok ? 'Saved for tomorrow morning. The photo was not kept.' : 'Could not read that photo.');
+  };
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 max-w-lg mx-auto space-y-4">
+      <h1 className="text-lg font-semibold">Send to Hermes</h1>
+      <p className="text-sm text-slate-400">
+        A text or a photo of a flyer lands on tomorrow&apos;s morning card. Photos are read and not saved.
+        This screen does not use your location.
+      </p>
+      {status && <p className="text-sm text-amber-200">{status}</p>}
+      <label className="block text-sm space-y-1">
+        <span>Title</span>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2" />
+      </label>
+      <label className="block text-sm space-y-1">
+        <span>Note or link</span>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void sendTyped()} className="px-3 py-2 rounded bg-amber-600 text-sm">
+          Save note
+        </button>
+        <label className="px-3 py-2 rounded border border-slate-600 text-sm cursor-pointer">
+          Photo of a flyer
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => void onPhoto(e.target.files?.[0])}
+          />
+        </label>
+        {onDone && (
+          <button type="button" onClick={onDone} className="px-3 py-2 rounded border border-slate-600 text-sm">
+            Back
+          </button>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -176,3 +176,25 @@ export function classifyInboundEmail(input: ClassifyEmailInput): ClassifiedEmail
 
   return [];
 }
+
+/** Used when a share or a photo does not match a mail rule. The quote is the only text kept. */
+export function unclassifiedCapture(title: string, text: string, link: string | null = null): ClassifiedEmail | null {
+  const quote = clipQuote(text || title);
+  if (quote.length < 3) return null;
+  const safeTitle = clipQuote(title || quote, 120);
+  return {
+    kind: 'addTask',
+    title: safeTitle,
+    body: quote,
+    link,
+    hint: {
+      action_type: 'addTask',
+      title: safeTitle,
+      quote,
+      confidence: 0.9,
+      amount: null,
+      category: 'Captured',
+      notes: null,
+    },
+  };
+}

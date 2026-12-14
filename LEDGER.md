@@ -131,3 +131,7 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 31 files
 - Added a signed inbound-email webhook and an admin-only forwarding address. Classifiers turn bills, renewals, grocery receipts, packages, invites, and similar mail into owner-only observations. Raw mail is not stored. The nightly pass reads the queue, with a per-source time budget and the existing circuit breaker. Setup steps: `docs/hermes-sources/01-forwarding-email.md`. Migration `20261214130000_hermes_inbound.sql` is not applied by this agent.
 - New env vars (docs and `.env.example` only): `HERMES_INBOUND_EMAIL_SECRET`, `HERMES_INBOUND_EMAIL_DOMAIN`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Share sheet and flyer photos
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 16 files
+- Android share target and a `/share-target` page queue texts, links, and flyer photos for the nightly pass. Photos are read with the existing Gemini vision path and the image bytes are not stored. Photo reading is refused when the household turns cloud scanning off. No location is collected. See `docs/hermes-sources/02-share-and-photo.md`.
