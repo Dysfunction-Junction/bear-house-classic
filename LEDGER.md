@@ -126,3 +126,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 3 files
 - Correction to the 2026-12-10 and 2026-12-12 entries: `20261210190000_hermes_chat_runs` and `20261212120000_hermes_upsert_prepend_new_items` are applied in production as of 2026-12-14. Those entries said they were not applied. That is no longer true.
 - Added idempotent migration `20261214120000_hermes_model_tier_opus.sql`. It matches the check production already has: `hermes_model_tier` may be `haiku`, `sonnet`, `gemini-flash`, `gemini-pro`, or `opus`. Safe to re-run. This agent did not apply it. See `docs/hermes-sources/00-opus-tier.md`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Hermes forwarding inbox
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 31 files
+- Added a signed inbound-email webhook and an admin-only forwarding address. Classifiers turn bills, renewals, grocery receipts, packages, invites, and similar mail into owner-only observations. Raw mail is not stored. The nightly pass reads the queue, with a per-source time budget and the existing circuit breaker. Setup steps: `docs/hermes-sources/01-forwarding-email.md`. Migration `20261214130000_hermes_inbound.sql` is not applied by this agent.
+- New env vars (docs and `.env.example` only): `HERMES_INBOUND_EMAIL_SECRET`, `HERMES_INBOUND_EMAIL_DOMAIN`.

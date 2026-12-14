@@ -18,6 +18,7 @@ import { HermesModelPanel } from './HermesModelPanel';
 import { MemoryReviewList } from './MemoryReviewList';
 import { WebhookTokenControl } from './WebhookTokenControl';
 import { GmailIntegrationPanel } from './GmailIntegrationPanel';
+import { HermesInboxPanel } from './HermesInboxPanel';
 import { ClassroomPanel } from './ClassroomPanel';
 import { GoogleHomeCard } from './GoogleHomeCard';
 import { ThemeToggle } from './ThemeToggle';
@@ -493,6 +494,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               {isAdmin && <HouseholdAiKeysPanel />}
 
               {isAdmin && <GmailIntegrationPanel />}
+              {isAdmin && <HermesInboxPanel />}
               {isAdmin && <GoogleHomeCard />}
 
               {/* AI toggle — big and obvious */}

@@ -42,6 +42,7 @@ export async function ingestObservation(
     body: input.body,
     link: input.link,
     observed_at: input.observedAt,
+    extract_hint: input.extractHint ?? null,
   });
 
   return {

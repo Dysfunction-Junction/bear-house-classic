@@ -20,6 +20,7 @@ import {
   type MaskSession,
 } from './_privacy/egress.js';
 import { classifyObservationLane, routeModelCall, type RouterDeps } from './_router/index.js';
+import { candidateFromHint, type AppliedActionType } from './_sources/hints.js';
 
 export const EXTRACT_BATCH_SIZE = 10;
 
@@ -78,7 +79,7 @@ export interface ExtractedCandidate {
   observationId: string;
   ownerMemberId: string;
   visibility: HermesObservationRow['visibility'];
-  actionType: ExtractActionType;
+  actionType: AppliedActionType;
   decision: 'auto' | 'proposal';
   confidence: number;
   payload: {
@@ -172,7 +173,25 @@ export async function extractHermesActions(
   let stoppedReason: string | undefined;
 
   for (let i = 0; i < input.observations.length; i += EXTRACT_BATCH_SIZE) {
-    const batch = input.observations.slice(i, i + EXTRACT_BATCH_SIZE);
+    const slice = input.observations.slice(i, i + EXTRACT_BATCH_SIZE);
+    const batch: HermesObservationRow[] = [];
+    for (const obs of slice) {
+      const hinted = candidateFromHint(obs, tz, nowMs);
+      if (!hinted) {
+        batch.push(obs);
+        continue;
+      }
+      if (!mayAutoWrite(input.householdSettings)) hinted.decision = 'proposal';
+      if (!findNearMatch(seenLabels, hinted.payload.title, (l) => l)) {
+        candidates.push(hinted);
+        seenLabels.push(hinted.payload.title);
+      }
+      const retention = input.memberSettingsById.get(obs.owner_member_id)?.rawEmailRetention ?? 'purge_after_extract';
+      if (retention === 'purge_after_extract' && !obs.raw_purged_at) {
+        await purgeRaw(obs.id);
+        purgedObservationIds.push(obs.id);
+      }
+    }
     const sessions = new Map<string, MaskSession | null>();
     const promptEntries: Array<{ id: string; sourceKey: string; title: string; body: string }> = [];
     const allowedBatchObs: HermesObservationRow[] = [];
