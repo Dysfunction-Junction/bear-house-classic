@@ -211,6 +211,10 @@ interface PendingStepResult {
   duplicate?: boolean;
   changed?: boolean;
   previousItem?: Record<string, unknown> | null;
+  /** The exact item the claim planned to write; stale recovery compares the
+   * stored row against it so a duplicate merge whose patch never landed is
+   * not adopted as verified. Absent on steps claimed before this was stored. */
+  plannedItem?: Record<string, unknown> | null;
 }
 
 function isStaleExecuting(step: HermesRunStepRow, nowMs: number): boolean {
@@ -467,8 +471,16 @@ export async function executeChatTool(
     }
     try {
       const current = await getKey(targetKeyForTool, caller.householdId);
-      const landed = Array.isArray(current) && current.some((row) => row?.id === pendingItemId);
-      if (!landed) {
+      const stored = Array.isArray(current)
+        ? current.find((row) => row?.id === pendingItemId)
+        : undefined;
+      // A near-duplicate merge patches a row that already existed, so the
+      // row merely existing proves nothing: the stored row must match the
+      // planned patched item exactly. A legacy step with no planned item
+      // stored fails closed rather than guessing the patch landed.
+      const patchLanded = !(pending.duplicate === true && pending.changed === true)
+        || (pending.plannedItem != null && canonical(stored) === canonical(pending.plannedItem));
+      if (!stored || !patchLanded) {
         return markStepFailed(step.id, 'stale_execution', 'Step abandoned while executing; retry with a new idempotency key');
       }
       const run = await getRun(caller.householdId, options.runId);
@@ -561,6 +573,7 @@ export async function executeChatTool(
         duplicate: plannedDuplicate,
         changed: plannedChanged,
         previousItem: plannedPreviousItem,
+        plannedItem,
       } satisfies PendingStepResult,
       error_code: null,
       error_message: null,
