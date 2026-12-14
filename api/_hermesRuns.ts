@@ -7,10 +7,14 @@ import {
   dbInsertHermesChatRun,
   dbUpdateHermesChatRun,
 } from './_hermesDb.js';
+import { canMemberSeeAction } from './_hermesDigest.js';
+import type { HermesMemberSettings } from './_hermesSettings.js';
 import type {
+  HermesActionRow,
   HermesChatRunRow,
   HermesChatRunStatus,
   HermesChatRunWaitReason,
+  HermesRunStepRow,
   HermesVisibility,
 } from './_hermesTypes.js';
 
@@ -120,4 +124,107 @@ export async function transitionHermesChatRun(
   );
   if (!updated) throw new Error('Hermes chat run transition updated no row');
   return updated;
+}
+
+export function canMemberSeeChatRun(
+  viewer: { id: string; role: string },
+  run: Pick<HermesChatRunRow, 'owner_member_id' | 'visibility'>,
+): boolean {
+  if (run.owner_member_id === viewer.id) return true;
+  if (run.visibility === 'owner') return false;
+  if (run.visibility === 'parents') return viewer.role === 'admin' || viewer.role === 'superadmin';
+  if (run.visibility === 'household') return true;
+  return false;
+}
+
+export interface HermesChatRunStepSummary {
+  id: string;
+  stepIndex: number;
+  toolName: string | null;
+  status: HermesRunStepRow['status'];
+  actionId: string | null;
+  targetKey: string | null;
+  targetItemId: string | null;
+  undoable: boolean;
+  errorCode: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface HermesChatRunSummary {
+  id: string;
+  goal: string;
+  status: HermesChatRunStatus;
+  waitReason: HermesChatRunWaitReason | null;
+  currentStep: number;
+  iterationCount: number;
+  toolCallCount: number;
+  lastError: string | null;
+  visibility: HermesVisibility;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  steps: HermesChatRunStepSummary[];
+}
+
+export function buildChatRunSummaries(
+  runs: HermesChatRunRow[],
+  steps: HermesRunStepRow[],
+  actionsById: Map<string, HermesActionRow>,
+  viewer: { id: string; role: string },
+  memberSettings: HermesMemberSettings,
+): HermesChatRunSummary[] {
+  const stepsByRun = new Map<string, HermesRunStepRow[]>();
+  for (const step of steps) {
+    const list = stepsByRun.get(step.run_id);
+    if (list) list.push(step);
+    else stepsByRun.set(step.run_id, [step]);
+  }
+
+  return runs
+    .filter((run) => canMemberSeeChatRun(viewer, run))
+    .map((run) => {
+      const runSteps = (stepsByRun.get(run.id) ?? [])
+        .slice()
+        .sort((a, b) => a.step_index - b.step_index)
+        .map((step): HermesChatRunStepSummary => {
+          const action = step.action_id ? actionsById.get(step.action_id) : undefined;
+          const undoable = !!(
+            action &&
+            canMemberSeeAction(viewer, memberSettings, action) &&
+            action.verified === true &&
+            action.decision === 'auto' &&
+            action.undo_payload !== null
+          );
+          return {
+            id: step.id,
+            stepIndex: step.step_index,
+            toolName: step.tool_name,
+            status: step.status,
+            actionId: step.action_id,
+            targetKey: action?.target_key ?? null,
+            targetItemId: action?.target_item_id ?? null,
+            undoable,
+            errorCode: step.error_code,
+            startedAt: step.started_at,
+            finishedAt: step.finished_at,
+          };
+        });
+
+      return {
+        id: run.id,
+        goal: run.goal,
+        status: run.status,
+        waitReason: run.wait_reason,
+        currentStep: run.current_step,
+        iterationCount: run.iteration_count,
+        toolCallCount: run.tool_call_count,
+        lastError: run.last_error,
+        visibility: run.visibility,
+        createdAt: run.created_at,
+        updatedAt: run.updated_at,
+        completedAt: run.completed_at,
+        steps: runSteps,
+      };
+    });
 }

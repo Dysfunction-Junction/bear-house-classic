@@ -19,9 +19,12 @@ import {
   dbGetHermesSettings,
   dbInsertHermesSharedList,
   dbListHermesActions,
+  dbListHermesChatRuns,
+  dbListHermesRunStepsForRuns,
   dbMarkHermesDigestPushed,
   dbUpdateHermesAction,
 } from './_hermesDb.js';
+import { buildChatRunSummaries, canMemberSeeChatRun } from './_hermesRuns.js';
 import {
   buildMemberDigest,
   canMemberSeeAction,
@@ -67,6 +70,8 @@ export interface HermesActionsDeps {
   getMemberSettings?: typeof dbGetHermesMemberSettings;
   getMemberById?: typeof dbGetHouseholdMemberById;
   listActions?: typeof dbListHermesActions;
+  listChatRuns?: typeof dbListHermesChatRuns;
+  listRunSteps?: typeof dbListHermesRunStepsForRuns;
   getActionById?: typeof dbGetHermesActionById;
   getDigest?: typeof dbGetHermesDigest;
   markDigestPushed?: typeof dbMarkHermesDigestPushed;
@@ -87,6 +92,8 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
   const getMemberSettings = deps.getMemberSettings ?? dbGetHermesMemberSettings;
   const getMemberById = deps.getMemberById ?? dbGetHouseholdMemberById;
   const listActions = deps.listActions ?? dbListHermesActions;
+  const listChatRuns = deps.listChatRuns ?? dbListHermesChatRuns;
+  const listRunSteps = deps.listRunSteps ?? dbListHermesRunStepsForRuns;
   const getActionById = deps.getActionById ?? dbGetHermesActionById;
   const getDigest = deps.getDigest ?? dbGetHermesDigest;
   const markDigestPushed = deps.markDigestPushed ?? dbMarkHermesDigestPushed;
@@ -150,13 +157,26 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
     const localDay = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 
     if (req.method === 'GET') {
-      const allActions = await listActions(caller.householdId, 50);
+      const [allActions, rawChatRuns] = await Promise.all([
+        listActions(caller.householdId, 50),
+        listChatRuns(caller.householdId, 25).catch(() => []),
+      ]);
       // This feeds the overnight pickups card. Chat records have no pickup
       // title and cannot be approved there.
       const visibleActions = allActions.filter((a) =>
         a.evidence?.origin !== HERMES_CHAT_ORIGIN
         && canMemberSeeAction({ id: caller.memberId, role: caller.role }, memberSettings, a),
       );
+
+      const viewer = { id: caller.memberId, role: caller.role };
+      const visibleRunIds = rawChatRuns
+        .filter((r) => canMemberSeeChatRun(viewer, r))
+        .map((r) => r.id);
+      const runSteps = visibleRunIds.length > 0
+        ? await listRunSteps(caller.householdId, visibleRunIds).catch(() => [])
+        : [];
+      const actionsById = new Map(allActions.map((a) => [a.id, a]));
+      const chatRuns = buildChatRunSummaries(rawChatRuns, runSteps, actionsById, viewer, memberSettings);
 
       let digest: (Omit<HermesDigestRow, 'id' | 'created_at'> & { id?: string }) | null =
         await getDigest(caller.memberId, localDay);
@@ -189,7 +209,7 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
         await markDigestPushed(digest.id, (digest.push_attempts ?? 0) + 1, new Date(nowMs).toISOString());
       }
 
-      return j({ digest, actions: visibleActions, pushDue });
+      return j({ digest, actions: visibleActions, chatRuns, pushDue });
     }
 
     // POST: undo | approve | reject | share

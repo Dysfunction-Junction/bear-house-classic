@@ -121,3 +121,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesLoop.ts` (`runHermesAgentLoop`, `HERMES_LOOP_LIMITS`) with hard bounds (`maxIterations: 4`, `maxToolCalls: 24`, `maxIdenticalRepeats: 2`, `maxConsecutiveFailures: 2`, `maxDroppedActions: 6`, `wallClockBudgetMs: 25_000`), sticky `privateTurn`, single-turn fast path, and `finally` run-transition guarantee.
 - Wired `runHermesAgentLoop` into `api/chat.ts` on both Claude and Gemini paths when `serverExec === true` (preserving legacy single-shot behavior when omitted).
 - Added `api/_hermesQuery.test.ts` (6 tests) and `api/_hermesLoop.test.ts` (6 tests); verified `typecheck`, `lint`, `check:api`, `build`, and 7 Vitest suites (192 tests) green.
+
+## 2026-12-14 — Antigravity — Increment 8: Chat-run inspectability & undoable summaries (`feat/hermes-inspectability-api`)
+- Added `dbListHermesChatRuns` and `dbListHermesRunStepsForRuns` to `api/_hermesDb.ts`.
+- Added `canMemberSeeChatRun` and `buildChatRunSummaries` to `api/_hermesRuns.ts` (facts-only summaries, `owner` runs hidden from other members including `superadmin`, `undoable` computed from verified auto actions with `undo_payload`).
+- Wired `chatRuns` into `GET /api/hermes-actions` (`api/hermes-actions.ts`) while keeping `actions` strictly pickups-only.
+- Added visibility and `undoable` tests in `api/_hermesRuns.test.ts`; verified `typecheck`, `lint`, `check:api`, `build`, and 21 Vitest tests green.
