@@ -26,6 +26,7 @@ export default function HermesShareTarget({ incoming, nativePayload, onDone }: P
   const [status, setStatus] = useState('Saving…');
   const [title, setTitle] = useState(nativePayload?.title || incoming?.title || '');
   const [text, setText] = useState(nativePayload?.text || incoming?.text || '');
+  const [barcode, setBarcode] = useState('');
 
   useEffect(() => {
     stripShareLocation();
@@ -80,6 +81,34 @@ export default function HermesShareTarget({ incoming, nativePayload, onDone }: P
     setStatus(res.ok ? 'Saved for tomorrow morning.' : 'Could not save that note.');
   };
 
+  const onAudio = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 2_500_000) {
+      setStatus('That recording is too big.');
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    setStatus('Transcribing…');
+    const mediaType = ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/wav'].includes(file.type) ? file.type : 'audio/webm';
+    const res = await authedFetch('/api/hermes-capture', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'voice', audioBase64: btoa(binary), mediaType }),
+    });
+    setStatus(res.ok ? 'Saved for tomorrow morning. The recording was not kept.' : 'Could not transcribe that recording.');
+  };
+
+  const onBarcode = async () => {
+    setStatus('Looking up…');
+    const res = await authedFetch('/api/hermes-barcode', {
+      method: 'POST',
+      body: JSON.stringify({ code: barcode }),
+    });
+    const data = await res.json().catch(() => ({})) as { name?: string; error?: string };
+    setStatus(res.ok ? `Added ${data.name} to the pantry.` : (data.error || 'No product found.'));
+  };
+
   const onPhoto = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 2_500_000) {
@@ -119,10 +148,23 @@ export default function HermesShareTarget({ incoming, nativePayload, onDone }: P
         <span>Note or link</span>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2" />
       </label>
+      <div className="flex gap-2">
+        <input value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Barcode" className="flex-1 rounded bg-slate-900 border border-slate-700 px-3 py-2" />
+        <button type="button" onClick={() => void onBarcode()} className="px-3 py-2 rounded border border-slate-600 text-sm">Add to pantry</button>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void sendTyped()} className="px-3 py-2 rounded bg-amber-600 text-sm">
           Save note
         </button>
+        <label className="px-3 py-2 rounded border border-slate-600 text-sm cursor-pointer">
+          Voice memo
+          <input
+            type="file"
+            accept="audio/*"
+            className="sr-only"
+            onChange={(e) => void onAudio(e.target.files?.[0])}
+          />
+        </label>
         <label className="px-3 py-2 rounded border border-slate-600 text-sm cursor-pointer">
           Photo of a flyer
           <input

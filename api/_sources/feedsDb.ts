@@ -16,6 +16,7 @@ export interface HermesScheduleRow {
   owner_member_id: string;
   title: string;
   source_key?: string;
+  cadence?: string;
   weekday: number;
   interval_weeks: number;
   anchor_date: string;

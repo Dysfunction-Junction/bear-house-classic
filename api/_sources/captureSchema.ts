@@ -12,4 +12,9 @@ export const CaptureBodySchema = z.discriminatedUnion('kind', [
     imageBase64: z.string().min(20).max(3_500_000),
     mediaType: z.enum(['image/jpeg', 'image/png', 'image/webp']).default('image/jpeg'),
   }),
+  z.object({
+    kind: z.literal('voice'),
+    audioBase64: z.string().min(20).max(3_500_000),
+    mediaType: z.enum(['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/wav']).default('audio/webm'),
+  }),
 ]);

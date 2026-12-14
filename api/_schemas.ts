@@ -215,6 +215,7 @@ export const HaWebhookBodySchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('package_delivered'), token: z.string().optional() }),
   z.object({ event: z.literal('door_left_open'), area: z.string().optional(), token: z.string().optional() }),
   z.object({ event: z.literal('low_battery'), device: z.string().optional(), token: z.string().optional() }),
+  z.object({ event: z.literal('leak'), area: z.string().optional(), device: z.string().optional(), token: z.string().optional() }),
   z.object({ event: z.literal('motion_detected'), area: z.string().optional(), device: z.string().optional(), token: z.string().optional() }),
   z.object({ event: z.literal('wyze_alert'), alert_type: z.string().optional(), token: z.string().optional() }),
   z.object({
