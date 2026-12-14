@@ -53,6 +53,18 @@ export interface HermesSourceCursorRow {
   updated_at: string;
 }
 
+/** Server-built action hint. Never taken from raw email text. */
+export interface HermesExtractHint {
+  action_type: 'addTask' | 'addShopping' | 'addAppointment' | 'addBill' | 'updateBill' | 'addPantry';
+  title: string;
+  quote: string;
+  confidence: number;
+  amount?: number | null;
+  category?: string | null;
+  person?: string | null;
+  notes?: string | null;
+}
+
 export interface HermesObservationRow {
   id: string;
   household_id: string;
@@ -66,6 +78,30 @@ export interface HermesObservationRow {
   observed_at: string;
   raw_purged_at: string | null;
   created_at: string;
+  extract_hint?: HermesExtractHint | null;
+}
+
+export interface HermesInboxRow {
+  household_id: string;
+  owner_member_id: string;
+  local_part: string;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface HermesPendingRow {
+  id: string;
+  household_id: string;
+  owner_member_id: string;
+  source_key: string;
+  external_id: string;
+  title: string | null;
+  body: string | null;
+  link: string | null;
+  visibility: 'owner' | 'household' | 'parents';
+  extract_hint: HermesExtractHint | null;
+  observed_at: string;
+  consumed_at: string | null;
 }
 
 export interface HermesRunRow {

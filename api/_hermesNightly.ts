@@ -2,12 +2,16 @@ import { zonedParts } from '../src/lib/householdDates.js';
 import { dbGetHouseholdMembersByHouseholdId } from './_db.js';
 import { applyHermesAction, type ApplyDeps } from './_hermesApply.js';
 import {
+  dbGetHermesCircuit,
   dbGetHermesRun,
   dbGetHermesSettings,
+  dbGetHermesSourceCursor,
   dbGetHouseholdMemberSettings,
+  dbUpsertHermesCircuit,
   dbUpsertHermesDigest,
   dbUpsertHermesRun,
   dbUpsertHermesSource,
+  dbUpsertHermesSourceCursor,
 } from './_hermesDb.js';
 import { buildMemberDigest } from './_hermesDigest.js';
 import { extractHermesActions, type ExtractDeps } from './_hermesExtract.js';
@@ -33,6 +37,9 @@ import {
   type SourcePlugin,
 } from './_sources/index.js';
 import type { IngestDeps } from './_sources/ingest.js';
+import { CIRCUIT_OPEN_MS } from './_router/index.js';
+
+const DEFAULT_SOURCE_BUDGET_MS = 2_000;
 
 export interface NightlyPassResult {
   householdId: string;
@@ -53,6 +60,10 @@ export interface NightlyDeps {
   upsertSource?: typeof dbUpsertHermesSource;
   upsertDigest?: typeof dbUpsertHermesDigest;
   plugins?: readonly SourcePlugin[];
+  getCursor?: typeof dbGetHermesSourceCursor;
+  upsertCursor?: typeof dbUpsertHermesSourceCursor;
+  getSourceCircuit?: typeof dbGetHermesCircuit;
+  upsertSourceCircuit?: typeof dbUpsertHermesCircuit;
   ingestDeps?: IngestDeps;
   extractDeps?: ExtractDeps;
   applyDeps?: ApplyDeps;
@@ -129,6 +140,10 @@ export async function runHermesNightlyPass(
   const upsertSource = deps.upsertSource ?? dbUpsertHermesSource;
   const upsertDigest = deps.upsertDigest ?? dbUpsertHermesDigest;
   const plugins = deps.plugins ?? SOURCE_PLUGINS;
+  const getCursor = deps.getCursor ?? dbGetHermesSourceCursor;
+  const upsertCursor = deps.upsertCursor ?? dbUpsertHermesSourceCursor;
+  const getSourceCircuit = deps.getSourceCircuit ?? dbGetHermesCircuit;
+  const upsertSourceCircuit = deps.upsertSourceCircuit ?? dbUpsertHermesCircuit;
 
   const settingsRow = await getSettings(householdId);
   const householdSettings = toHouseholdSettings(settingsRow);
@@ -206,19 +221,84 @@ export async function runHermesNightlyPass(
         partial = true;
         break;
       }
-      const pollResults = await plugin.poll({
-        householdId,
-        localDay,
-        members,
-        memberSettingsById: new Map(
-          members.map((m) => {
-            const ms = memberSettingsById.get(m.id)!;
-            return [m.id, { email_visibility: ms.emailVisibility, private_mode: ms.privateMode }];
-          }),
-        ),
-        cursors: new Map(),
-        dailyBrainResult: opts.dailyBrain,
-      });
+      const sourceScope = `source:${plugin.key}`;
+      let priorStrikes = 0;
+      try {
+        const circuit = await getSourceCircuit(householdId, sourceScope);
+        priorStrikes = circuit?.strikes ?? 0;
+        if (circuit?.open_until && Date.parse(circuit.open_until) > nowFn()) {
+          partial = true;
+          continue;
+        }
+      } catch {
+        // A circuit lookup failure still lets this source try, inside its budget.
+      }
+
+      const pluginBudget = plugin.timeBudgetMs ?? DEFAULT_SOURCE_BUDGET_MS;
+      const budgetMs = Math.max(0, Math.min(pluginBudget, deadline - nowFn()));
+      const pluginDeadline = nowFn() + budgetMs;
+      const cursors = new Map<string, string>();
+      if (plugin.usesCursor) {
+        try {
+          if (plugin.perMember) {
+            for (const member of members) {
+              const row = await getCursor(householdId, plugin.key, member.id);
+              if (row?.cursor) cursors.set(member.id, row.cursor);
+            }
+          } else {
+            const row = await getCursor(householdId, plugin.key, null);
+            if (row?.cursor) cursors.set('', row.cursor);
+          }
+        } catch {
+          // Missing cursors re-read the feed. Ingest dedupes by external id.
+        }
+      }
+
+      let pollResults;
+      try {
+        pollResults = await plugin.poll({
+          householdId,
+          localDay,
+          members,
+          memberSettingsById: new Map(
+            members.map((m) => {
+              const ms = memberSettingsById.get(m.id)!;
+              return [m.id, { email_visibility: ms.emailVisibility, private_mode: ms.privateMode }];
+            }),
+          ),
+          cursors,
+          dailyBrainResult: opts.dailyBrain,
+          budgetMs,
+        });
+      } catch {
+        partial = true;
+        try {
+          await upsertSourceCircuit({
+            household_id: householdId,
+            scope: sourceScope,
+            strikes: priorStrikes + 1,
+            open_until: new Date(nowFn() + CIRCUIT_OPEN_MS).toISOString(),
+            last_status: 'error',
+          });
+        } catch {
+          // The pass still continues with the next source.
+        }
+        continue;
+      }
+
+      if (priorStrikes > 0) {
+        try {
+          await upsertSourceCircuit({
+            household_id: householdId,
+            scope: sourceScope,
+            strikes: 0,
+            open_until: null,
+            last_status: 'ok',
+          });
+        } catch {
+          // A failed reset leaves the breaker open until it expires.
+        }
+      }
 
       for (const res of pollResults) {
         if (res.status === 'needs_reconnect' && res.ownerMemberId) {
@@ -235,13 +315,27 @@ export async function runHermesNightlyPass(
           });
           continue;
         }
+        if (plugin.usesCursor && res.nextCursor !== undefined) {
+          try {
+            await upsertCursor(householdId, plugin.key, res.ownerMemberId, res.nextCursor);
+          } catch {
+            partial = true;
+          }
+        }
         for (const obsInput of res.observations) {
-          if (nowFn() >= deadline) {
+          if (nowFn() >= deadline || nowFn() >= pluginDeadline) {
             partial = true;
             break;
           }
           const ing = await ingestObservation(obsInput, deps.ingestDeps);
           if (ing.created) ingestedObs.push(ing.observation);
+          if (plugin.ack) {
+            try {
+              await plugin.ack(obsInput.externalId, householdId);
+            } catch {
+              partial = true;
+            }
+          }
         }
       }
     }

@@ -1,5 +1,6 @@
 import { emailSourcePlugin } from './email.js';
 import { houseChecksSourcePlugin } from './houseChecks.js';
+import { inboxSourcePlugin } from './inbox.js';
 import type { SourceDescriptor, SourcePlugin } from './types.js';
 
 /**
@@ -7,6 +8,7 @@ import type { SourceDescriptor, SourcePlugin } from './types.js';
  * plus one entry in SOURCE_PLUGINS below.
  */
 export const SOURCE_PLUGINS: SourcePlugin[] = [
+  inboxSourcePlugin,
   emailSourcePlugin,
   houseChecksSourcePlugin,
 ];

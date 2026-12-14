@@ -19,7 +19,12 @@ const BASE_KEY_BY_ACTION: Record<string, string> = {
   addAppointment: 'familyos_appointments',
   addBill: 'familyos_bills',
   updateBill: 'familyos_bills',
+  addPantry: 'familyos_pantry',
 };
+
+const PANTRY_CATEGORIES = new Set([
+  'produce', 'meat', 'dairy', 'bakery', 'pantry', 'frozen', 'beverages', 'household', 'personal-care', 'other',
+]);
 
 const SHARED_LIST_NAME_BY_KEY: Record<string, HermesSharedListRow['list_key']> = {
   familyos_shopping: 'shopping',
@@ -223,6 +228,19 @@ function buildTargetItem(
     ownerMemberId: candidate.ownerMemberId,
     ...(promoteSharedList ? { addedBy: 'added by Hermes' } : {}),
   };
+
+  if (candidate.actionType === 'addPantry') {
+    const category = PANTRY_CATEGORIES.has(p.category ?? '') ? p.category : 'pantry';
+    return {
+      id: makeItemId(),
+      name: p.title,
+      quantity: 1,
+      unit: '',
+      category,
+      updatedAt: nowMs,
+      ...baseMeta,
+    };
+  }
 
   if (candidate.actionType === 'addShopping') {
     return {

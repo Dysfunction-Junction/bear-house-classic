@@ -1,4 +1,4 @@
-import type { HermesMemberSettingsRow } from '../_hermesTypes.js';
+import type { HermesExtractHint, HermesMemberSettingsRow } from '../_hermesTypes.js';
 
 export type SourceRiskCeiling = 'micro' | 'standard' | 'careful' | 'deep_risky';
 export type ObservationVisibility = 'owner' | 'household' | 'parents';
@@ -14,6 +14,8 @@ export interface RawObservationInput {
   observedAt?: string;
   visibility?: ObservationVisibility;
   sourceType?: 'email' | 'house_checks' | 'other';
+  /** Set only by our own classifiers. Ingest copies it onto the observation row. */
+  extractHint?: HermesExtractHint | null;
 }
 
 export interface SourcePollResult {
@@ -45,6 +47,8 @@ export interface SourcePollContext {
   cursors: Map<string, string>;
   dailyBrainResult?: DailyBrainSummary | { error: string };
   dryRun?: boolean;
+  /** Milliseconds this plugin may spend before the pass moves on. */
+  budgetMs?: number;
 }
 
 export interface SourceDescriptor {
@@ -56,5 +60,11 @@ export interface SourceDescriptor {
 }
 
 export interface SourcePlugin extends SourceDescriptor {
+  /** Slice of the nightly household budget. Default 2000ms. */
+  timeBudgetMs?: number;
+  /** When true, the pass loads and saves hermes_source_cursors for this plugin. */
+  usesCursor?: boolean;
   poll(ctx: SourcePollContext): Promise<SourcePollResult[]>;
+  /** Called after an observation from this plugin is ingested. */
+  ack?(externalId: string, householdId: string): Promise<void>;
 }
