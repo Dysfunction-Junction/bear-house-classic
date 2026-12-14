@@ -135,3 +135,7 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 ## 2026-12-14 — Grok 4.7 (Cursor cloud) — Share sheet and flyer photos
 **Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 16 files
 - Android share target and a `/share-target` page queue texts, links, and flyer photos for the nightly pass. Photos are read with the existing Gemini vision path and the image bytes are not stored. Photo reading is refused when the household turns cloud scanning off. No location is collected. See `docs/hermes-sources/02-share-and-photo.md`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — ICS, closures, weather, recalls, trash
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 14 files
+- Nightly pass now reads household ICS links, a school-closure RSS feed, NWS severe alerts for a saved home point, FDA/USDA recalls matched to the pantry, and a weekday trash reminder. Feed fetches are https-only and do not follow redirects. No new cron. Migration `20261214140000_hermes_feeds.sql` is not applied by this agent. See `docs/hermes-sources/03-feeds.md`.

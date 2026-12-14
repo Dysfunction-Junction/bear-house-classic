@@ -3,6 +3,13 @@ import { houseChecksSourcePlugin } from './houseChecks.js';
 import { inboxSourcePlugin } from './inbox.js';
 import { photoSourcePlugin } from './photo.js';
 import { shareSourcePlugin } from './share.js';
+import {
+  closureSourcePlugin,
+  icsSourcePlugin,
+  nwsSourcePlugin,
+  recallsSourcePlugin,
+  trashSourcePlugin,
+} from './feedSources.js';
 import type { SourceDescriptor, SourcePlugin } from './types.js';
 
 /**
@@ -13,6 +20,11 @@ export const SOURCE_PLUGINS: SourcePlugin[] = [
   inboxSourcePlugin,
   shareSourcePlugin,
   photoSourcePlugin,
+  icsSourcePlugin,
+  closureSourcePlugin,
+  nwsSourcePlugin,
+  recallsSourcePlugin,
+  trashSourcePlugin,
   emailSourcePlugin,
   houseChecksSourcePlugin,
 ];
