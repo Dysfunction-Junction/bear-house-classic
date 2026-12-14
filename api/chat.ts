@@ -1,7 +1,8 @@
 export const config = { runtime: 'edge' };
 
 import { anthropicTarget } from './_anthropicEndpoint.js';
-import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbSetHermesModelTier, dbLogHermesRepair } from './_db.js';
+import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbSetHermesModelTier, dbLogHermesRepair, dbGetHouseholdMembersByHouseholdId } from './_db.js';
+import { executeHermesChatTurn, type ExecuteHermesChatTurnResult } from './_hermesChatTurn.js';
 import { isOpusAllowedRole, matchOpusCommand, OPUS_ENABLED_TEXT, OPUS_FORBIDDEN_TEXT } from './_opusCommand.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -357,7 +358,7 @@ export default async function handler(req: Request): Promise<Response> {
   const rawBody = await req.json().catch(() => ({}));
   const parsed = parseBody(ChatBodySchema, rawBody);
   if (!parsed.ok) return j({ error: parsed.error }, 400);
-  const { prompt, messages: msgArray, system, clientSnapshot, surface, currentModule, maxTokens, model, format, outputSchema, enableTools, neutralMode, role: requestedRole, memberId } = parsed.data;
+  const { prompt, messages: msgArray, system, clientSnapshot, surface, currentModule, maxTokens, model, format, outputSchema, enableTools, neutralMode, role: requestedRole, memberId, serverExec, clientRequestId } = parsed.data;
 
   if (surface === 'kids-monster' && (
     callerRole !== 'child' || !caller || !memberId || memberId !== caller.memberId || requestedRole !== 'child'
@@ -477,6 +478,26 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   const { anthropicKey, geminiKey } = await resolveAiKeys(householdId);
   if (!anthropicKey && !geminiKey) return serverError('API key not configured.', 'chat');
 
+  const runServerTurn = async (turnActions: HermesActionPayload[]): Promise<ExecuteHermesChatTurnResult | null> => {
+    if (!useTools || serverExec !== true || !caller || turnActions.length === 0) {
+      return null;
+    }
+    const members = await dbGetHouseholdMembersByHouseholdId(householdId).catch(() => []);
+    const memberName = members.find((m) => m.id === caller.memberId)?.name;
+    return executeHermesChatTurn({
+      caller: {
+        householdId,
+        memberId: caller.memberId,
+        memberName,
+        role: callerRole,
+        canControlDevices: effectiveCanControl,
+      },
+      userText: lastUserText,
+      actions: turnActions,
+      clientRequestId,
+    });
+  };
+
   const wantsGemini = isGeminiModel(chosenModel);
   if (wantsGemini && !geminiKey) return j({ error: GEMINI_KEY_MISSING }, 503);
 
@@ -527,10 +548,19 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       });
       const guardedC = guardUnbackedSuccess(answered, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: actions.length, droppedActions });
       if (guardedC.guarded) console.warn('[chat] reply claimed success with no action; replaced');
+      const serverTurnC = await runServerTurn(actions);
       return j({
         text: guardedC.text,
         hermesMeta: { ...hermesMeta, ...(guardedC.guarded ? { unbackedClaim: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
-        ...(useTools ? { actions } : (actions.length > 0 ? { actions } : {})),
+        ...(serverTurnC
+          ? {
+              actions: serverTurnC.remainingActions,
+              serverExecutedActions: serverTurnC.serverExecutedActions,
+              updatedLists: serverTurnC.updatedLists,
+              ...(serverTurnC.runId ? { runId: serverTurnC.runId } : {}),
+              ...(serverTurnC.serverExecSkipped ? { serverExecSkipped: true } : {}),
+            }
+          : (useTools ? { actions } : (actions.length > 0 ? { actions } : {}))),
         model: chosenModel,
         ...(wantJson ? { format: 'json' } : {}),
         ...(truncated ? { truncated: true } : {}),
@@ -599,10 +629,19 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     });
     const guardedG = guardUnbackedSuccess(answeredG, { toolsOffered: !!(scopedTools && scopedTools.length) && !toolsDegraded, actionCount: actions.length, droppedActions });
     if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
+    const serverTurnG = await runServerTurn(actions);
     return j({
       text: guardedG.text,
       hermesMeta: { ...hermesMeta, ...(guardedG.guarded ? { unbackedClaim: true } : {}), model: geminiModel, ...(toolsDegraded ? { toolsDegraded: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
-      ...(useTools ? { actions } : (actions.length > 0 ? { actions } : {})),
+      ...(serverTurnG
+        ? {
+            actions: serverTurnG.remainingActions,
+            serverExecutedActions: serverTurnG.serverExecutedActions,
+            updatedLists: serverTurnG.updatedLists,
+            ...(serverTurnG.runId ? { runId: serverTurnG.runId } : {}),
+            ...(serverTurnG.serverExecSkipped ? { serverExecSkipped: true } : {}),
+          }
+        : (useTools ? { actions } : (actions.length > 0 ? { actions } : {}))),
       ...(fallbackNotice ? { notice: fallbackNotice } : {}),
       model: geminiModel,
       ...(wantJson ? { format: 'json' } : {}),

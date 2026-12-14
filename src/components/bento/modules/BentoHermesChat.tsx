@@ -3,6 +3,7 @@ import { Bot, Send, Trash2, Zap, Loader2, Sparkles, AlertCircle } from 'lucide-r
 import { useAppContext } from '@/contexts/AppContext';
 import HermesPrivateCard from '@/components/familyos/HermesPrivateCard';
 import { hasPrivateRequest } from '@/lib/hermesPrivate';
+import { applyServerUpdatedLists } from '@/lib/sync';
 import { getAccessToken } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
 import { executeAction, type Action } from '@/lib/hermesActionExecutor';
@@ -139,6 +140,9 @@ export const BentoHermesChatExpanded: React.FC = () => {
     try {
       const token = await getAccessToken();
       const systemPrompt = buildSystemPrompt(householdMembers, currentUser?.name, currentRole);
+      const clientRequestId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const payload = {
         messages: nextList.map((m) => ({ role: m.role, content: m.text })),
         system: systemPrompt, // Backward-compatible until the server context builder consumes clientSnapshot.
@@ -146,11 +150,19 @@ export const BentoHermesChatExpanded: React.FC = () => {
         currentModule: expandedModule || 'hermes-chat',
         clientSnapshot: extractClientSnapshot(systemPrompt),
         enableTools: true,
+        serverExec: true,
+        clientRequestId,
         maxTokens: 4096,
         model: hermesModelIdForTier(hermesModelTier),
       };
 
-      const result = await executeTriadJsonPipeline<{ text?: string; actions?: Action[]; notice?: string }>(
+      const result = await executeTriadJsonPipeline<{
+        text?: string;
+        actions?: Action[];
+        serverExecutedActions?: ActionOutcome[];
+        updatedLists?: Record<string, unknown[]>;
+        notice?: string;
+      }>(
         apiUrl('/api/chat'),
         payload,
         {
@@ -164,7 +176,8 @@ export const BentoHermesChatExpanded: React.FC = () => {
         throw new Error(result.error || 'Failed to communicate with Hermes');
       }
 
-      const outcomes: ActionOutcome[] = [];
+      applyServerUpdatedLists(result.data?.updatedLists);
+      const outcomes: ActionOutcome[] = [...(result.data?.serverExecutedActions || [])];
       const isAdult = currentRole === 'admin' || currentRole === 'superadmin';
       const canControlDevices = currentUser?.canControlDevices ?? isAdult;
       const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';

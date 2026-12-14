@@ -31,6 +31,8 @@ export const ChatBodySchema = z.object({
   surface: z.enum(['floating-chat', 'bento-copilot', 'kids-monster', 'api']).optional(),
   currentModule: z.string().max(60).optional(),
   clientSnapshot: z.string().max(MAX_SYSTEM_CHARS).optional(),
+  serverExec: z.boolean().optional(),
+  clientRequestId: z.string().trim().min(1).max(120).optional(),
 }).refine(d => !!(d.prompt || d.messages), { message: 'Missing prompt or messages' });
 
 export const VisionBodySchema = z.object({

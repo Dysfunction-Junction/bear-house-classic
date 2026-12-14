@@ -703,4 +703,25 @@ export function subscribeToRealtime(householdId: string): () => void {
   };
 }
 
+export function applyServerUpdatedLists(lists: Record<string, unknown[]> | undefined): void {
+  if (!lists || typeof lists !== 'object') return;
+  for (const [key, rows] of Object.entries(lists)) {
+    if (!Array.isArray(rows)) continue;
+    if (key.includes(':owner:')) {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(rows));
+        globalThis.window?.dispatchEvent(new Event('hermes-private-changed'));
+      } catch { /* storage unavailable */ }
+      continue;
+    }
+    if (isQueued(key, currentHouseholdId)) continue;
+    const safeValue = stripForeignOwnerItems(rows, currentMemberId);
+    try {
+      globalThis.localStorage?.setItem(key, JSON.stringify(safeValue));
+      rememberArrayBase(currentHouseholdId, key, safeValue);
+      notifyListeners(key);
+    } catch { /* storage unavailable */ }
+  }
+}
+
 export function isSyncEnabled() { return syncEnabled; }

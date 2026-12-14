@@ -35,6 +35,7 @@ vi.mock('@/lib/householdAuth', () => ({ getAccessToken: deps.getToken }));
 vi.mock('@/lib/api', () => ({ apiUrl: (p: string) => p }));
 vi.mock('@/lib/hermesPrompt', () => ({ buildSystemPrompt: () => 'system prompt', extractClientSnapshot: () => ({}) }));
 vi.mock('@/lib/hermesActionExecutor', () => ({ executeAction: deps.executeAction }));
+vi.mock('@/lib/sync', () => ({ applyServerUpdatedLists: vi.fn() }));
 vi.mock('@/lib/triadFusion', () => ({
   hydrateScopedChat: () => deps.hydrate,
   persistScopedChat: deps.persist,
