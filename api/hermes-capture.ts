@@ -15,7 +15,7 @@ import { json as j, methodNotAllowed, rateLimitExceeded, serverError, unauthoriz
 import { parseBody } from './_schemas.js';
 import { classifyInboundEmail, unclassifiedCapture, type ClassifiedEmail } from './_sources/classifiers.js';
 import { CaptureBodySchema } from './_sources/captureSchema.js';
-import { readCaptureImage } from './_sources/captureRead.js';
+import { readCaptureAudio, readCaptureImage } from './_sources/captureRead.js';
 import { sha256Hex } from './_secureCompare.js';
 
 function safeLink(url: string): string | null {
@@ -38,6 +38,7 @@ export interface CaptureDeps {
   getMemberSettings?: typeof dbGetHermesMemberSettings;
   insertPending?: typeof dbInsertHermesPending;
   readImage?: typeof readCaptureImage;
+  readAudio?: typeof readCaptureAudio;
   getGeminiKey?: (householdId: string) => Promise<string | undefined>;
 }
 
@@ -68,9 +69,9 @@ export async function handleHermesCapture(req: Request, deps: CaptureDeps = {}):
   let title = '';
   let text = '';
   let link: string | null = null;
-  const sourceKey = parsed.data.kind === 'photo' ? 'photo' : 'share';
+  const sourceKey = parsed.data.kind === 'share' ? 'share' : parsed.data.kind;
 
-  if (parsed.data.kind === 'photo') {
+  if (parsed.data.kind === 'photo' || parsed.data.kind === 'voice') {
     const getSettings = deps.getSettings ?? dbGetHermesSettings;
     const settings = await getSettings(caller.householdId).catch(() => null);
     if (settings && settings.minors_cloud !== 'masked') {
@@ -79,9 +80,15 @@ export async function handleHermesCapture(req: Request, deps: CaptureDeps = {}):
     const getGeminiKey = deps.getGeminiKey ?? (async (householdId: string) => (await resolveAiKeys(householdId)).geminiKey);
     const geminiKey = await getGeminiKey(caller.householdId);
     if (!geminiKey) return j({ error: 'Photo reading needs a Gemini key in household settings.' }, 503);
-    const readImage = deps.readImage ?? readCaptureImage;
-    text = (await readImage(parsed.data.imageBase64, parsed.data.mediaType, geminiKey)).slice(0, 8_000);
-    title = 'Photo note';
+    if (parsed.data.kind === 'photo') {
+      const readImage = deps.readImage ?? readCaptureImage;
+      text = (await readImage(parsed.data.imageBase64, parsed.data.mediaType, geminiKey)).slice(0, 8_000);
+      title = 'Photo note';
+    } else {
+      const readAudio = deps.readAudio ?? readCaptureAudio;
+      text = (await readAudio(parsed.data.audioBase64, parsed.data.mediaType, geminiKey)).slice(0, 8_000);
+      title = 'Voice note';
+    }
   } else {
     title = parsed.data.title;
     text = parsed.data.text;

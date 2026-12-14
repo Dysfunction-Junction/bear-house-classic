@@ -39,6 +39,8 @@ const FeedBody = z.discriminatedUnion('action', [
     weekday: z.number().int().min(0).max(6),
     intervalWeeks: z.number().int().min(1).max(12).optional().default(1),
     anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    sourceKey: z.enum(['trash', 'medication', 'maintenance', 'payday']).optional().default('trash'),
+    cadence: z.enum(['weekly', 'daily']).optional().default('weekly'),
   }),
   z.object({ action: z.literal('removeSchedule'), id: z.string().uuid() }),
   z.object({
@@ -111,6 +113,8 @@ export async function handleHermesFeeds(req: Request, deps: FeedsRouteDeps = {})
       weekday: body.weekday,
       interval_weeks: body.intervalWeeks,
       anchor_date: body.anchorDate,
+      source_key: body.sourceKey,
+      cadence: body.cadence,
     });
     return j({ schedule });
   }

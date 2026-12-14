@@ -3,6 +3,7 @@ import { houseChecksSourcePlugin } from './houseChecks.js';
 import { inboxSourcePlugin } from './inbox.js';
 import { photoSourcePlugin } from './photo.js';
 import { shareSourcePlugin } from './share.js';
+import { calendarSourcePlugin } from './calendarSync.js';
 import {
   closureSourcePlugin,
   icsSourcePlugin,
@@ -10,7 +11,30 @@ import {
   recallsSourcePlugin,
   trashSourcePlugin,
 } from './feedSources.js';
+import { createPendingSource } from './pendingSource.js';
+import { routinesSourcePlugin } from './routines.js';
 import type { SourceDescriptor, SourcePlugin } from './types.js';
+
+const voiceSourcePlugin = createPendingSource({
+  key: 'voice',
+  label: 'Voice notes',
+  blurb: 'A voice memo is transcribed once. The audio is not kept.',
+  riskCeiling: 'standard',
+});
+
+const barcodeSourcePlugin = createPendingSource({
+  key: 'barcode',
+  label: 'Barcode scans',
+  blurb: 'Products you scan into the pantry.',
+  riskCeiling: 'micro',
+});
+
+const haSourcePlugin = createPendingSource({
+  key: 'ha',
+  label: 'Home Assistant',
+  blurb: 'Battery, door, and leak alerts from Home Assistant.',
+  riskCeiling: 'micro',
+});
 
 /**
  * Source plugin registry. Adding a new source takes one file in api/_sources/
@@ -20,6 +44,11 @@ export const SOURCE_PLUGINS: SourcePlugin[] = [
   inboxSourcePlugin,
   shareSourcePlugin,
   photoSourcePlugin,
+  voiceSourcePlugin,
+  barcodeSourcePlugin,
+  haSourcePlugin,
+  calendarSourcePlugin,
+  routinesSourcePlugin,
   icsSourcePlugin,
   closureSourcePlugin,
   nwsSourcePlugin,

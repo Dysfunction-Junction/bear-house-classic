@@ -13,6 +13,7 @@ import GoogleHomeLinkPage from "@/pages/GoogleHomeLink";
 import { readPendingLink, stashLinkParams } from "@/lib/googleHomeLink";
 import { consumeNativeShare, readShareFromLocation } from "@/lib/hermesShareTarget";
 import HermesShareTarget from "@/components/familyos/HermesShareTarget";
+import { HermesDeviceWatch } from "@/components/familyos/HermesDeviceWatch";
 import LoginPage from "@/pages/Login";
 import SetupPage from "@/pages/Setup";
 import BillingLockedPage from "@/pages/BillingLocked";
@@ -57,7 +58,12 @@ const AuthedApp: React.FC = () => {
     return <BillingLockedPage />;
   }
 
-  return <Index />;
+  return (
+    <>
+      <HermesDeviceWatch />
+      <Index />
+    </>
+  );
 };
 
 const App = () => {

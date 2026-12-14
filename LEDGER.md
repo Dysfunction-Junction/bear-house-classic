@@ -139,3 +139,11 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 ## 2026-12-14 — Grok 4.7 (Cursor cloud) — ICS, closures, weather, recalls, trash
 **Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 14 files
 - Nightly pass now reads household ICS links, a school-closure RSS feed, NWS severe alerts for a saved home point, FDA/USDA recalls matched to the pantry, and a weekday trash reminder. Feed fetches are https-only and do not follow redirects. No new cron. Migration `20261214140000_hermes_feeds.sql` is not applied by this agent. See `docs/hermes-sources/03-feeds.md`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Calendars, voice, barcode, house alerts, routines
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 27 files
+- Read-only Google and Outlook calendar connect, voice transcription, barcode pantry adds, Home Assistant leak/battery/door queueing, and medication/maintenance/payday routines. Place reminders stay on the phone and are not uploaded. Migration `20261214150000_hermes_oauth_and_routines.sql` is not applied by this agent. See `docs/hermes-sources/04-the-rest.md`. New env vars in `.env.example`: `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `OUTLOOK_CLIENT_ID`, `OUTLOOK_CLIENT_SECRET`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — On-phone place reminder banner
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 3 files
+- While the app is open, a saved place shows its note on the phone. The coordinates are not uploaded. The banner does not run after the app is closed.

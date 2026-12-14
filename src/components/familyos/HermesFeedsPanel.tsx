@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { useAppContext } from '@/contexts/AppContext';
-import { authedFetch } from '@/lib/householdAuth';
+import { apiUrl } from '@/lib/api';
+import { authedFetch, getAccessToken } from '@/lib/householdAuth';
 
 interface FeedRow { id: string; kind: string; label: string; url: string }
 interface ScheduleRow { id: string; title: string; weekday: number }
@@ -33,6 +34,15 @@ export function HermesFeedsPanel() {
 
   if (!isAdmin) return null;
 
+  const connect = async (provider: string) => {
+    const token = await getAccessToken();
+    if (!token) {
+      setError('Sign in again to connect a calendar.');
+      return;
+    }
+    window.location.href = apiUrl(`/api/calendar-oauth-start?provider=${provider}&token=${encodeURIComponent(token)}`);
+  };
+
   const addFeed = async () => {
     setError('');
     const res = await authedFetch('/api/hermes-feeds', {
@@ -56,7 +66,11 @@ export function HermesFeedsPanel() {
         <span className="font-semibold text-white text-sm">Calendars, closures, and alerts</span>
       </div>
       <div className="p-4 space-y-3 text-sm text-slate-300">
-        <p>Paste a public https calendar or school-closure link. Hermes checks it overnight.</p>
+        <p>Paste a public https calendar or school-closure link. Hermes checks it overnight. Google and Outlook are read-only.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="px-3 py-1 rounded border border-slate-600 text-xs" onClick={() => void connect('google_calendar')}>Connect Google</button>
+          <button type="button" className="px-3 py-1 rounded border border-slate-600 text-xs" onClick={() => void connect('outlook_calendar')}>Connect Outlook</button>
+        </div>
         <div className="flex flex-wrap gap-2">
           <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="rounded bg-slate-900 border border-slate-700 px-2 py-1">
             <option value="ics">Calendar (ICS)</option>
