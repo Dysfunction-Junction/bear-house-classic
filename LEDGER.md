@@ -153,3 +153,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `canMemberSeeChatRun` and `buildChatRunSummaries` to `api/_hermesRuns.ts` (facts-only summaries, `owner` runs hidden from other members including `superadmin`, `undoable` computed from verified auto actions with `undo_payload`).
 - Wired `chatRuns` into `GET /api/hermes-actions` (`api/hermes-actions.ts`) while keeping `actions` strictly pickups-only.
 - Added visibility and `undoable` tests in `api/_hermesRuns.test.ts`; verified `typecheck`, `lint`, `check:api`, `build`, and 21 Vitest tests green.
+
+## 2026-12-14 — Antigravity — Increment 5 & Activity UI: Pause/Approve/Resume + Recent Hermes Activity (`feat/hermes-pause-resume-activity`)
+- Added `dbGetHermesRunStepByActionId` (`api/_hermesDb.ts`) and fixed `undoHermesAction` (`api/_hermesApply.ts`) so shared-key undos pass `ownerMemberId = null`.
+- Added `api/_hermesResume.ts` (`approveChatProposal`, `rejectChatProposal`, `formatChatProposalLabel`) supporting `addBill` and `deleteTask` chat proposals with approval-time re-authorization, re-read verification, step/run state transitions (`waiting -> active -> completed` / `cancelled`), and wired into `api/hermes-actions.ts`.
+- Wired `addBill` and `deleteTask` proposals into `api/_hermesChatTurn.ts` and `api/_hermesLoop.ts` (pausing with `loopStopReason: 'awaiting_approval'` and `waitReason: 'approval'`), and added step `label` + `approved` undoable support to `api/_hermesRuns.ts`.
+- Added `src/components/familyos/HermesChatActivityList.tsx` and wired it into `HermesPickupsCard.tsx` and `HermesChat.tsx` (with `Approve`, `Not now`, and `Undo` buttons).
+- Verified `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm run build`, and 7/7 Hermes Vitest suites (127/127 tests) green.

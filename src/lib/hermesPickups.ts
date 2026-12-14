@@ -25,9 +25,41 @@ export interface HermesPickupDigest {
   pushed_at: string | null;
 }
 
+export interface HermesChatRunStepSummary {
+  id: string;
+  stepIndex: number;
+  toolName: string | null;
+  label: string | null;
+  status: 'planned' | 'awaiting_approval' | 'executing' | 'verified' | 'rejected' | 'failed' | 'skipped';
+  actionId: string | null;
+  targetKey: string | null;
+  targetItemId: string | null;
+  undoable: boolean;
+  errorCode: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface HermesChatRunSummary {
+  id: string;
+  goal: string;
+  status: 'active' | 'waiting' | 'completed' | 'failed' | 'cancelled';
+  waitReason: string | null;
+  currentStep: number;
+  iterationCount: number;
+  toolCallCount: number;
+  lastError: string | null;
+  visibility: 'owner' | 'household' | 'parents';
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  steps: HermesChatRunStepSummary[];
+}
+
 export interface HermesPickupsResponse {
   digest: HermesPickupDigest | null;
   actions: unknown[];
+  chatRuns?: HermesChatRunSummary[];
   pushDue: boolean;
 }
 

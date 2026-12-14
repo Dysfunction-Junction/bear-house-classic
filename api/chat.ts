@@ -482,7 +482,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     if (!useTools || serverExec !== true || !caller) return null;
     const members = await dbGetHouseholdMembersByHouseholdId(householdId).catch((err) => {
       console.warn('[chat] member lookup failed:', err);
-      return [];
+      return [] as Awaited<ReturnType<typeof dbGetHouseholdMembersByHouseholdId>>;
     });
     const memberName = members.find((m) => m.id === caller.memberId)?.name;
     return {

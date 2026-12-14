@@ -141,6 +141,7 @@ export interface HermesChatRunStepSummary {
   id: string;
   stepIndex: number;
   toolName: string | null;
+  label: string | null;
   status: HermesRunStepRow['status'];
   actionId: string | null;
   targetKey: string | null;
@@ -165,6 +166,29 @@ export interface HermesChatRunSummary {
   updatedAt: string;
   completedAt: string | null;
   steps: HermesChatRunStepSummary[];
+}
+
+function buildStepLabel(
+  toolName: string | null,
+  input: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!input || typeof input !== 'object') return null;
+  if (toolName === 'addTask') return typeof input.text === 'string' ? input.text : null;
+  if (toolName === 'addShopping') return typeof input.name === 'string' ? input.name : null;
+  if (toolName === 'addAppointment') return typeof input.title === 'string' ? input.title : null;
+  if (toolName === 'addPromise') return typeof input.text === 'string' ? input.text : null;
+  if (toolName === 'logEmotion') return typeof input.emotion === 'string' ? `Mood: ${input.emotion}` : null;
+  if (toolName === 'addBill') {
+    const name = typeof input.name === 'string' ? input.name : null;
+    if (!name) return null;
+    const amount = typeof input.amount === 'number' ? input.amount : Number.parseFloat(String(input.amount ?? ''));
+    return Number.isFinite(amount) ? `${name} ($${amount})` : name;
+  }
+  if (toolName === 'deleteTask') {
+    const target = typeof input.match === 'string' ? input.match : (typeof input.id === 'string' ? input.id : null);
+    return target ? `Remove "${target}"` : null;
+  }
+  return null;
 }
 
 export function buildChatRunSummaries(
@@ -193,13 +217,18 @@ export function buildChatRunSummaries(
             action &&
             canMemberSeeAction(viewer, memberSettings, action) &&
             action.verified === true &&
-            action.decision === 'auto' &&
+            (action.decision === 'auto' || action.decision === 'approved') &&
             action.undo_payload !== null
+          );
+          const label = buildStepLabel(
+            step.tool_name,
+            (action?.payload as Record<string, unknown> | undefined) ?? step.tool_input,
           );
           return {
             id: step.id,
             stepIndex: step.step_index,
             toolName: step.tool_name,
+            label,
             status: step.status,
             actionId: step.action_id,
             targetKey: action?.target_key ?? null,

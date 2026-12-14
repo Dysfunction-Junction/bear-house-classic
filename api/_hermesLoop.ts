@@ -10,6 +10,7 @@ import {
   type ServerExecutedAction,
 } from './_hermesChatTurn.js';
 import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
+import { SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
@@ -24,6 +25,7 @@ export const HERMES_LOOP_LIMITS = {
 
 export type HermesLoopStopReason =
   | 'completed'
+  | 'awaiting_approval'
   | 'client_handoff'
   | 'max_iterations'
   | 'max_tool_calls'
@@ -69,7 +71,7 @@ export interface RunHermesAgentLoopResult {
   notice?: string;
 }
 
-const SERVER_SHARED_TOOLS = new Set(Object.keys(KEY_BY_TOOL));
+const SERVER_SHARED_TOOLS = new Set([...Object.keys(KEY_BY_TOOL), ...SUPPORTED_CHAT_PROPOSAL_TOOLS]);
 
 function canonicalActionKey(action: ChatTurnAction): string {
   const sorted = JSON.stringify(action.params ?? {}, (_k, v) =>
@@ -111,6 +113,8 @@ export async function runHermesAgentLoop(
   let stepOffset = 0;
   let totalSharedSucceeded = 0;
   let totalSharedFailed = 0;
+  let totalProposalsCreated = 0;
+  const accumulatedPendingProposals: Array<{ actionId: string; stepId: string | null; toolName: string; label: string }> = [];
   let turnPrivate = hasPrivateRequest([], input.userText);
   let runId: string | null = null;
   let runCreationFailed = false;
@@ -231,6 +235,8 @@ export async function runHermesAgentLoop(
       totalToolCalls += allowedBatch.length;
       totalSharedSucceeded += turn.sharedSucceeded;
       totalSharedFailed += turn.sharedFailed;
+      totalProposalsCreated += turn.proposalsCreated;
+      accumulatedPendingProposals.push(...turn.pendingProposals);
       accumulatedServerActions.push(...turn.serverExecutedActions);
       accumulatedRemainingActions.push(...turn.remainingActions);
       for (const [k, rows] of Object.entries(turn.updatedLists)) {
@@ -245,6 +251,11 @@ export async function runHermesAgentLoop(
         }
       } else if (turn.serverExecutedActions.some((a) => a.ok)) {
         consecutiveFailures = 0;
+      }
+
+      if (turn.proposalsCreated > 0) {
+        loopStopReason = 'awaiting_approval';
+        break;
       }
 
       if (turn.serverExecutedActions.length === 0) {
@@ -270,24 +281,44 @@ export async function runHermesAgentLoop(
     }
   } finally {
     if (runId) {
-      const hardFailure =
-        loopStopReason === 'provider_error' ||
-        (totalSharedFailed > 0 && totalSharedSucceeded === 0) ||
-        (loopStopReason === 'consecutive_failures' && totalSharedSucceeded === 0);
-      await transitionRun({
-        caller: input.caller,
-        runId,
-        status: hardFailure ? 'failed' : 'completed',
-        lastError:
-          loopStopReason === 'completed' || loopStopReason === 'client_handoff'
-            ? null
-            : `Loop stopped: ${loopStopReason}`,
-        currentStep: stepOffset,
-        iterationCount: iteration,
-        toolCallCount: totalToolCalls,
-      }).catch((error) => {
-        console.error('[hermesLoop] run transition failed:', error);
-      });
+      if (totalProposalsCreated > 0) {
+        await transitionRun({
+          caller: input.caller,
+          runId,
+          status: 'waiting',
+          waitReason: 'approval',
+          pendingWork: accumulatedPendingProposals,
+          blocker: {
+            type: 'approval',
+            actionIds: accumulatedPendingProposals.map((p) => p.actionId),
+          },
+          lastError: null,
+          currentStep: stepOffset,
+          iterationCount: iteration,
+          toolCallCount: totalToolCalls,
+        }).catch((error) => {
+          console.error('[hermesLoop] run waiting transition failed:', error);
+        });
+      } else {
+        const hardFailure =
+          loopStopReason === 'provider_error' ||
+          (totalSharedFailed > 0 && totalSharedSucceeded === 0) ||
+          (loopStopReason === 'consecutive_failures' && totalSharedSucceeded === 0);
+        await transitionRun({
+          caller: input.caller,
+          runId,
+          status: hardFailure ? 'failed' : 'completed',
+          lastError:
+            loopStopReason === 'completed' || loopStopReason === 'client_handoff'
+              ? null
+              : `Loop stopped: ${loopStopReason}`,
+          currentStep: stepOffset,
+          iterationCount: iteration,
+          toolCallCount: totalToolCalls,
+        }).catch((error) => {
+          console.error('[hermesLoop] run transition failed:', error);
+        });
+      }
     }
   }
 

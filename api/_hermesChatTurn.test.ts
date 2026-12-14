@@ -164,16 +164,14 @@ describe('executeHermesChatTurn', () => {
     expect(res.remainingActions).toEqual([]);
   });
 
-  it('passes non-KEY_BY_TOOL actions through in remainingActions without creating a run', async () => {
+  it('passes non-server actions through in remainingActions without creating a run', async () => {
     const createRun = vi.fn();
     const res = await executeHermesChatTurn(
       {
         caller: adminCaller,
-        userText: 'Check tasks and add a bill',
+        userText: 'Check tasks and plan dinner',
         actions: [
           { type: 'queryHousehold', params: { domain: 'tasks' } },
-          { type: 'addBill', params: { name: 'Electric', amount: 120 } },
-          { type: 'deleteTask', params: { match: 'old' } },
           { type: 'setMealPlan', params: { day: 'Monday', dinner: 'Tacos' } },
           { type: 'controlDevice', params: { entityId: 'light.kitchen', service: 'turn_on' } },
         ],
@@ -184,7 +182,46 @@ describe('executeHermesChatTurn', () => {
     expect(createRun).not.toHaveBeenCalled();
     expect(res.serverExecutedActions).toHaveLength(1);
     expect(res.serverExecutedActions[0]).toMatchObject({ type: 'queryHousehold', ok: true, kind: 'read' });
-    expect(res.remainingActions).toHaveLength(4);
+    expect(res.remainingActions).toHaveLength(2);
+  });
+
+  it('creates server-side proposal for addBill and transitions run to waiting', async () => {
+    const createRun = vi.fn().mockResolvedValue(makeRun('run-bill'));
+    const transitionRun = vi.fn().mockResolvedValue(makeRun('run-bill'));
+    const executeTool = vi.fn().mockResolvedValue({
+      decision: 'proposal',
+      ok: true,
+      verified: false,
+      actionId: 'act-bill-1',
+      stepId: 'step-bill-1',
+      targetKey: null,
+      targetItemId: null,
+      result: { approvalRequired: true },
+    });
+
+    const res = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Add electric bill $120',
+        actions: [{ type: 'addBill', params: { name: 'Electric', amount: 120 } }],
+      },
+      { createRun, transitionRun, executeTool },
+    );
+
+    expect(res.proposalsCreated).toBe(1);
+    expect(res.serverExecutedActions[0]).toMatchObject({
+      type: 'addBill',
+      ok: true,
+      pendingApproval: true,
+      actionId: 'act-bill-1',
+    });
+    expect(transitionRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: 'run-bill',
+        status: 'waiting',
+        waitReason: 'approval',
+      }),
+    );
   });
 
   it('falls back gracefully when createHermesChatRun fails before any write', async () => {
