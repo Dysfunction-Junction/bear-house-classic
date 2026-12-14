@@ -1,0 +1,348 @@
+/**
+ * Server-side chat turn executor:
+ * - Routes private writes through `savePrivateItem`
+ * - Enforces `privateTurn` holdback on non-safe actions
+ * - Executes shared direct-write tools (`KEY_BY_TOOL`) via `executeChatTool`
+ * - Leaves all other actions (updates, completions, proposals, meals, smart home, queries)
+ *   in `remainingActions` for the client until Increments 4-5.
+ */
+import { dbGet } from './_db.js';
+import {
+  executeChatTool,
+  KEY_BY_TOOL,
+  SAFE_WITH_PRIVATE_TOOLS,
+  type HermesCallerContext,
+  type HermesExecDeps,
+  type HermesToolExecutionResult,
+} from './_hermesExec.js';
+import { savePrivateItem, type PrivateMember, type SavePrivateItemDeps } from './_hermesPrivateCore.js';
+import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
+import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
+
+export interface ChatTurnAction {
+  type: string;
+  params: Record<string, unknown>;
+}
+
+export interface ServerExecutedAction extends ChatTurnAction {
+  result: string;
+  ok: boolean;
+  kind?: 'write' | 'read' | 'report';
+  actionId?: string | null;
+  stepId?: string | null;
+}
+
+export interface ExecuteHermesChatTurnInput {
+  caller: HermesCallerContext;
+  userText: string;
+  actions: ChatTurnAction[];
+  clientRequestId?: string;
+}
+
+export interface ExecuteHermesChatTurnResult {
+  serverExecutedActions: ServerExecutedAction[];
+  remainingActions: ChatTurnAction[];
+  updatedLists: Record<string, unknown[]>;
+  runId: string | null;
+  serverExecSkipped: boolean;
+}
+
+export interface HermesChatTurnDeps
+  extends HermesExecDeps,
+    Omit<SavePrivateItemDeps, 'getKey' | 'upsertItem' | 'removeItem' | 'generateId'> {
+  createRun?: typeof createHermesChatRun;
+  transitionRun?: typeof transitionHermesChatRun;
+  executeTool?: typeof executeChatTool;
+  savePrivate?: typeof savePrivateItem;
+  now?: () => number;
+}
+
+const SERVER_SHARED_TOOLS = new Set(Object.keys(KEY_BY_TOOL));
+const PRIVATE_UNSUPPORTED_MSG =
+  'Only new tasks, shopping items, appointments, promises and moods can be private. Nothing was saved.';
+const PRIVATE_HOLDBACK_MSG =
+  'Held back so your private details stay private. If the family can see this one, ask for it in a separate message.';
+
+function isPrivateAction(params: Record<string, unknown>): boolean {
+  return params.private === true || (typeof params.shareWith === 'string' && params.shareWith.trim().length > 0);
+}
+
+function privateLabel(params: Record<string, unknown>): string {
+  return String(params.text || params.title || params.name || params.emotion || 'that');
+}
+
+async function shortPayloadHash(tool: string, params: Record<string, unknown>): Promise<string> {
+  const raw = JSON.stringify([tool, params]);
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle?.digest) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return Array.from(new Uint8Array(digest))
+        .slice(0, 6)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch { /* deterministic fallback below */ }
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i++) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function stripForeignOwnerItems(rows: unknown[], memberId: string): unknown[] {
+  return rows.filter((row) => {
+    if (!row || typeof row !== 'object') return true;
+    const item = row as { visibility?: unknown; ownerMemberId?: unknown };
+    return item.visibility !== 'owner' || item.ownerMemberId === memberId;
+  });
+}
+
+function formatSharedOutcome(
+  action: ChatTurnAction,
+  outcome: HermesToolExecutionResult,
+  caller: HermesCallerContext,
+): { result: string; kind: 'write' | 'report' } {
+  const p = action.params ?? {};
+  const duplicate = outcome.result?.duplicate === true;
+  const changed = outcome.result?.changed !== false;
+
+  if (!outcome.ok || !outcome.verified) {
+    return {
+      result: 'Could not save that item right now. Please try again.',
+      kind: 'report',
+    };
+  }
+
+  if (action.type === 'addTask') {
+    const label = String(p.text || 'Untitled task');
+    if (duplicate && !changed) return { result: `Already on the list: "${label}"`, kind: 'report' };
+    if (duplicate) return { result: `Updated existing task "${label}"`, kind: 'report' };
+    return { result: `Added task: "${label}" for ${String(p.person || caller.memberName || 'Family')}`, kind: 'write' };
+  }
+
+  if (action.type === 'addShopping') {
+    const label = String(p.name || p.item || p.text || 'Item');
+    if (duplicate && !changed) return { result: `Already on shopping list: "${label}"`, kind: 'report' };
+    if (duplicate) return { result: `Updated shopping item "${label}"`, kind: 'report' };
+    return { result: `Added to shopping: "${label}"`, kind: 'write' };
+  }
+
+  if (action.type === 'addAppointment') {
+    const label = String(p.title || p.text || 'Appointment');
+    if (duplicate && !changed) return { result: `Already on calendar: "${label}"`, kind: 'report' };
+    if (duplicate) return { result: `Updated appointment "${label}"`, kind: 'report' };
+    return { result: `Added appointment: "${label}"`, kind: 'write' };
+  }
+
+  if (action.type === 'addPromise') {
+    const label = String(p.text || 'Promise');
+    return { result: `Added promise: "${label}"`, kind: 'write' };
+  }
+
+  if (action.type === 'logEmotion') {
+    const feeling = String(p.emotion || p.feeling || 'feeling');
+    return { result: `Logged mood: ${feeling}`, kind: 'write' };
+  }
+
+  return { result: `Completed ${action.type}`, kind: 'write' };
+}
+
+export async function executeHermesChatTurn(
+  input: ExecuteHermesChatTurnInput,
+  deps: HermesChatTurnDeps = {},
+): Promise<ExecuteHermesChatTurnResult> {
+  const { caller, userText, actions, clientRequestId } = input;
+  const getKey = deps.getKey ?? dbGet;
+  const createRun = deps.createRun ?? createHermesChatRun;
+  const transitionRun = deps.transitionRun ?? transitionHermesChatRun;
+  const executeTool = deps.executeTool ?? executeChatTool;
+  const savePrivate = deps.savePrivate ?? savePrivateItem;
+
+  const privateDeps: SavePrivateItemDeps = {
+    getMembers: deps.getMembers,
+    members: deps.members as PrivateMember[] | undefined,
+    getKey: deps.getKey,
+    upsertItem: deps.upsertItem,
+    removeItem: deps.removeItem,
+    generateId: deps.generateId,
+    now: deps.now,
+  };
+
+  const privateTurn = hasPrivateRequest(actions, userText);
+  const needsSharedRun = actions.some((action) => {
+    const p = action.params ?? {};
+    if (isPrivateAction(p)) return false;
+    if (privateTurn && !SAFE_WITH_PRIVATE_TOOLS.has(action.type)) return false;
+    return SERVER_SHARED_TOOLS.has(action.type);
+  });
+
+  let runId: string | null = null;
+  let serverExecSkipped = false;
+  if (needsSharedRun) {
+    try {
+      const goal = privateTurn
+        ? 'Private chat turn'
+        : (userText.trim() || 'Hermes chat turn').slice(0, 4000);
+      const run = await createRun({
+        caller,
+        goal,
+        visibility: 'owner',
+      });
+      runId = run.id;
+    } catch (error) {
+      console.error('Hermes chat run creation failed; falling back to client execution:', error);
+      serverExecSkipped = true;
+    }
+  }
+
+  const serverExecutedActions: ServerExecutedAction[] = [];
+  const remainingActions: ChatTurnAction[] = [];
+  const updatedLists: Record<string, unknown[]> = {};
+  const touchedSharedKeys = new Set<string>();
+  let sharedSucceeded = 0;
+  let sharedFailed = 0;
+  let stepIndex = 0;
+
+  try {
+    for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
+      const action = actions[actionIndex];
+      const params = action.params ?? {};
+
+      if (isPrivateAction(params)) {
+        if (!Object.hasOwn(KEY_BY_TOOL, action.type)) {
+          serverExecutedActions.push({
+            ...action,
+            result: PRIVATE_UNSUPPORTED_MSG,
+            ok: false,
+            kind: 'report',
+          });
+          continue;
+        }
+        try {
+          const saved = await savePrivate(caller, action.type, params, privateDeps);
+          if (saved.ok) {
+            for (const [key, rows] of Object.entries(saved.lists)) {
+              updatedLists[key] = rows;
+            }
+            const who = saved.sharedWith ? `you and ${saved.sharedWith}` : 'you';
+            serverExecutedActions.push({
+              ...action,
+              result: `Saved "${privateLabel(params)}" privately. Only ${who} can see it.`,
+              ok: true,
+              kind: 'report',
+            });
+          } else {
+            serverExecutedActions.push({
+              ...action,
+              result: saved.error,
+              ok: false,
+              ...(saved.uncertain ? { kind: 'report' as const } : {}),
+            });
+          }
+        } catch (error) {
+          console.error('Hermes private save threw in chat turn:', error);
+          serverExecutedActions.push({
+            ...action,
+            result: 'Could not save that privately. Please try again.',
+            ok: false,
+            kind: 'report',
+          });
+        }
+        continue;
+      }
+
+      if (privateTurn && !SAFE_WITH_PRIVATE_TOOLS.has(action.type)) {
+        serverExecutedActions.push({
+          ...action,
+          result: PRIVATE_HOLDBACK_MSG,
+          ok: false,
+          kind: 'report',
+        });
+        continue;
+      }
+
+      if (!SERVER_SHARED_TOOLS.has(action.type)) {
+        remainingActions.push(action);
+        continue;
+      }
+
+      if (!runId) {
+        remainingActions.push(action);
+        continue;
+      }
+
+      const payloadHash = await shortPayloadHash(action.type, params);
+      const idempotencyKey = `${caller.memberId.slice(0, 12)}:${(clientRequestId || runId).slice(0, 80)}:${actionIndex}:${payloadHash}`;
+      const currentStep = stepIndex;
+      stepIndex += 1;
+
+      try {
+        const outcome = await executeTool(
+          caller,
+          { name: action.type, input: params },
+          { runId, stepIndex: currentStep, idempotencyKey, privateTurn },
+          deps,
+        );
+
+        if (outcome.ok && outcome.verified) {
+          sharedSucceeded += 1;
+          if (outcome.targetKey) touchedSharedKeys.add(outcome.targetKey);
+        } else {
+          sharedFailed += 1;
+        }
+
+        const formatted = formatSharedOutcome(action, outcome, caller);
+        serverExecutedActions.push({
+          ...action,
+          result: formatted.result,
+          ok: outcome.ok && outcome.verified,
+          kind: formatted.kind,
+          actionId: outcome.actionId,
+          stepId: outcome.stepId,
+        });
+      } catch (error) {
+        console.error('Hermes shared tool threw in chat turn:', error);
+        sharedFailed += 1;
+        serverExecutedActions.push({
+          ...action,
+          result: 'Could not save that item right now. Please try again.',
+          ok: false,
+          kind: 'report',
+        });
+      }
+    }
+
+    for (const targetKey of touchedSharedKeys) {
+      try {
+        const rows = await getKey(targetKey, caller.householdId);
+        if (Array.isArray(rows)) {
+          updatedLists[targetKey] = stripForeignOwnerItems(rows, caller.memberId);
+        }
+      } catch (error) {
+        console.error(`Hermes updated list read failed for ${targetKey}:`, error);
+      }
+    }
+  } finally {
+    if (runId) {
+      const finalStatus = sharedFailed > 0 && sharedSucceeded === 0 ? 'failed' : 'completed';
+      await transitionRun({
+        caller,
+        runId,
+        status: finalStatus,
+        currentStep: stepIndex,
+        toolCallCount: stepIndex,
+      }).catch((error) => {
+        console.error('Hermes chat run transition failed:', error);
+      });
+    }
+  }
+
+  return {
+    serverExecutedActions,
+    remainingActions,
+    updatedLists,
+    runId,
+    serverExecSkipped,
+  };
+}

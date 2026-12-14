@@ -106,3 +106,11 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Sending the exact phrase in Hermes chat (admins/superadmins only, never the kids surface) sets the household tier to opus and replies without a model call; tier `opus` then wins over the client-sent model in resolveHermesModel, so it applies from the next message with no reload. To leave opus, pick any tier in Settings. Discretionary, revisit: OPUS_MODEL id follows catalog naming (sibling of haiku/sonnet 5-5) and is untested against the live provider until first use after merge/deploy.
 - Verification (Node 26 machine): typecheck, lint, check:api, build clean; opus/routing/postChat/chat/schemas tests 127/127. Tests use a dummy phrase + locally computed digest only.
 - Not live until this branch merges and deploys (env vars are already in Vercel and take effect on the next production deployment).
+
+## 2026-12-14 — Antigravity — Dependabot tar/minimatch fixes & Hermes server-side chat executor wiring
+- **Dependabot (`fix/dependabot-tar-minimatch`, `50d1887`):** Updated `@capacitor/cli` (`8.7.1`, `tar@8.1.8`) and `typescript-eslint` (`8.75.0`, `minimatch@11.0.10`) via `npm update` within existing semver ranges; `npm audit` reports 0 vulnerabilities.
+- **Hermes server-side chat executor (`feat/wire-hermes-server-exec`):**
+  - Extracted pure `hasPrivateRequest` into `src/lib/hermesPrivacyDetect.ts` and shared `savePrivateItem` into `api/_hermesPrivateCore.ts`.
+  - Added `api/_hermesChatTurn.ts` (`executeHermesChatTurn`) to route private writes through `savePrivateItem`, enforce `privateTurn` holdback, and execute shared direct-write tools (`KEY_BY_TOOL`) via `executeChatTool` with `hermes_chat_runs` (`visibility: 'owner'`) and idempotency keys; falls back gracefully (`serverExecSkipped: true`) if `hermes_chat_runs` is not yet migrated.
+  - Wired `api/_schemas.ts` (`serverExec`, `clientRequestId`), `api/chat.ts`, `src/lib/sync.ts` (`applyServerUpdatedLists`), `HermesChat.tsx`, and `BentoHermesChat.tsx`.
+  - **Pending before/at merge to `master`:** Apply the 2 unapplied Supabase migrations (`20261210190000_hermes_chat_runs.sql` and `20261212120000_hermes_upsert_prepend_new_items.sql`) on remote DB, and run a Node 22 full-suite pass (`HermesChat.test.ts` / `BentoHermesChat.test.ts` jsdom `localStorage` fails on Node 26).

@@ -14,14 +14,11 @@ import { z } from 'zod';
 import { handleCorsPreflight } from './_cors.js';
 import { dbGet, dbGetHouseholdMembersByHouseholdId, resolveCallerMember } from './_db.js';
 import { dbFamilyDataRemoveItem, dbFamilyDataUpsertItem } from './_hermesDb.js';
-import { KEY_BY_TOOL, makeItem, toolsAllowedForCaller } from './_hermesExec.js';
+import { KEY_BY_TOOL } from './_hermesExec.js';
 import { ownerPrivateKey } from './_hermesPrivacy.js';
-import { isValidCall, sanitizeToolParams } from './_hermesTools.js';
+import { savePrivateItem } from './_hermesPrivateCore.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { json, methodNotAllowed, rateLimitExceeded, unauthorized } from './_responseHelpers.js';
-
-/** Who may create private items. Add 'child' to let children hide things from parents. */
-const PRIVATE_ITEM_ROLES = new Set(['superadmin', 'admin']);
 
 type Item = Record<string, unknown>;
 type Member = { id: string; name: string; role: string };
@@ -47,15 +44,6 @@ const BodySchema = z.union([
 ]);
 
 const refuse = (message: string, status: number) => json({ error: message }, status);
-const SAVE_FAILED = 'Could not save that privately. Nothing was added.';
-const SAVE_UNSURE = 'Could not finish saving that. Check your private list, and delete it there if you see it.';
-
-/** Match a full name first, then a first name. */
-function membersNamed(members: Member[], name: string): Member[] {
-  const wanted = name.trim().toLowerCase();
-  const full = members.filter((m) => m.name.trim().toLowerCase() === wanted);
-  return full.length ? full : members.filter((m) => m.name.trim().toLowerCase().split(/\s+/)[0] === wanted);
-}
 
 export function createHermesPrivateHandler(deps: HermesPrivateDeps = {}) {
   const resolveCaller = deps.resolveCaller ?? resolveCallerMember;
@@ -124,56 +112,20 @@ export function createHermesPrivateHandler(deps: HermesPrivateDeps = {}) {
     }
 
     const { tool, params } = body.data;
-    if (!PRIVATE_ITEM_ROLES.has(caller.role)) {
-      return refuse('Only adults can keep items private right now. Nothing was saved.', 403);
+    const saved = await savePrivateItem(caller, tool, params, {
+      getMembers,
+      getKey,
+      upsertItem,
+      removeItem,
+      generateId,
+      now,
+    });
+    if (!saved.ok) {
+      return saved.uncertain
+        ? json({ error: saved.error, uncertain: true }, saved.status)
+        : refuse(saved.error, saved.status);
     }
-    const list = Object.hasOwn(KEY_BY_TOOL, tool) ? KEY_BY_TOOL[tool] : null;
-    if (!list || !isValidCall(tool, params, toolsAllowedForCaller(caller), true)) {
-      return refuse('That cannot be saved as a private item. Nothing was saved.', 400);
-    }
-    const input = sanitizeToolParams(tool, params);
-
-    const members = await getMembers(householdId);
-    const me = members.find((m) => m.id === memberId);
-    let other: Member | null = null;
-    const shareWith = String(input.shareWith ?? '').trim();
-    if (shareWith) {
-      const matches = membersNamed(members, shareWith);
-      if (!matches.length) return refuse(`I couldn't find "${shareWith}" in your household. Nothing was saved.`, 404);
-      if (matches.length > 1) return refuse(`More than one person is called "${shareWith}". Use the full name. Nothing was saved.`, 409);
-      if (matches[0].role === 'pet') return refuse('Pets can\'t see private items. Nothing was saved.', 400);
-      if (matches[0].id !== memberId) other = matches[0];
-    }
-
-    const item = makeItem({ ...caller, memberName: me?.name }, tool, input, now(), generateId());
-    const itemId = String(item.id);
-    const sharing = other
-      ? { sharedBy: memberId, sharedByName: me?.name ?? '', sharedWith: other.id, sharedWithName: other.name }
-      : {};
-
-    const written: string[] = [];
-    let myRows: Item[] = [];
-    try {
-      for (const holderId of other ? [memberId, other.id] : [memberId]) {
-        const key = keyFor(list, holderId);
-        written.push(key);
-        await upsertItem(householdId, key, { ...item, ...sharing, visibility: 'owner', ownerMemberId: holderId }, holderId);
-        const rows = await read(key);
-        if (!rows.some((row) => row.id === itemId)) throw new Error(`Item missing after write to ${list}`);
-        if (holderId === memberId) myRows = rows;
-      }
-      return json({ ok: true, sharedWith: other?.name ?? null, lists: { [keyFor(list, memberId)]: myRows } });
-    } catch (error) {
-      console.error('Hermes private save failed:', error);
-      let undone = true;
-      for (const key of written) {
-        await removeItem(householdId, key, itemId).catch((cleanup) => {
-          undone = false;
-          console.error('Hermes private item could not be removed after a failure:', cleanup);
-        });
-      }
-      return undone ? refuse(SAVE_FAILED, 502) : json({ error: SAVE_UNSURE, uncertain: true }, 502);
-    }
+    return json({ ok: true, sharedWith: saved.sharedWith, lists: saved.lists });
   };
 }
 

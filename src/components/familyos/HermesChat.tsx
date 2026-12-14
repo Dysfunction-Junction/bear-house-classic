@@ -4,6 +4,7 @@ import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
 import HermesPrivateCard from './HermesPrivateCard';
 import { hasPrivateRequest } from '@/lib/hermesPrivate';
+import { applyServerUpdatedLists } from '@/lib/sync';
 import { collectKnownLabels } from '@/lib/hermesKnownLabels';
 import { composeHermesReply } from '@/lib/hermesTruth';
 import { useOptionalBentoGrid } from '@/components/bento/BentoGridContext';
@@ -44,6 +45,18 @@ interface Message {
 interface HermesResponse {
   text: string;
   actions?: Action[];
+  serverExecutedActions?: ExecutedAction[];
+  updatedLists?: Record<string, unknown[]>;
+  runId?: string;
+}
+
+function nextClientRequestId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch { /* fallback below */ }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 // ─── Action executor ─────────────────────────────────────────────────────────
@@ -75,6 +88,8 @@ async function callHermes(history: { role: string; content: string }[], househol
         currentModule,
         clientSnapshot: extractClientSnapshot(systemPrompt),
         enableTools: true,
+        serverExec: true,
+        clientRequestId: nextClientRequestId(),
         neutralMode: neutralMode === true,
         maxTokens: 4096, // several meal recipes plus shopping items overran 1200
         model: hermesModelIdForTier(modelTier),
@@ -89,11 +104,14 @@ async function callHermes(history: { role: string; content: string }[], househol
     const data = await res.json();
     const rawText = (data.text || '').trim();
 
-    let result: { text: string; actions?: Action[] };
-    if (Array.isArray(data.actions)) {
+    let result: HermesResponse;
+    if (Array.isArray(data.actions) || Array.isArray(data.serverExecutedActions)) {
       result = {
         text: rawText,
-        actions: data.actions,
+        actions: Array.isArray(data.actions) ? data.actions : [],
+        serverExecutedActions: Array.isArray(data.serverExecutedActions) ? data.serverExecutedActions : undefined,
+        updatedLists: data.updatedLists && typeof data.updatedLists === 'object' ? data.updatedLists : undefined,
+        runId: typeof data.runId === 'string' ? data.runId : undefined,
       };
     } else {
       const parsed = parseHermesReply<Action>(rawText);
@@ -303,8 +321,9 @@ const HermesChat: React.FC = () => {
       response = { text: 'Hermes hit an unexpected error. Try again.' };
     }
 
-    // Execute any actions
-    const executed: ExecutedAction[] = [];
+    // Apply server-executed list updates and seed executed outcomes before any remaining client actions.
+    applyServerUpdatedLists(response.updatedLists);
+    const executed: ExecutedAction[] = [...(response.serverExecutedActions || [])];
     const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';
     const canControlDevices = currentUser?.canControlDevices ?? isAdult;
     try {
@@ -347,7 +366,8 @@ const HermesChat: React.FC = () => {
           continue;
         }
       }
-      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult, privateTurn: hasPrivateRequest(response.actions, msg) });
+      const allTurnActions = [...(response.serverExecutedActions || []), ...(response.actions || [])];
+      const { result, ok, kind } = await executeAction(action, defaultPerson, householdMembers, currentUser?.id, { allowMoney: isAdult, privateTurn: hasPrivateRequest(allTurnActions, msg) });
       executed.push({ ...action, result, ok, kind });
       // Update memory counter if memory was updated
       if (action.type === 'updateMemory') {

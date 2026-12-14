@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, setSyncMemberId, subscribeToRealtime, getSyncConflicts } from './sync';
+import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, setSyncMemberId, subscribeToRealtime, getSyncConflicts, applyServerUpdatedLists } from './sync';
 
 const realtime = vi.hoisted(() => ({
   on: vi.fn(),
@@ -655,5 +655,36 @@ describe('realtime channel teardown failure', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe('applyServerUpdatedLists', () => {
+  it('writes owner-private lists without pushing and updates shared lists while skipping queued keys', () => {
+    store.clear();
+    setSyncMemberId('member-a');
+    applyServerUpdatedLists({
+      'household_tasks:owner:member-a': [{ id: 'p1', text: 'Private' }],
+      household_tasks: [
+        { id: 't1', text: 'Shared' },
+        { id: 't2', visibility: 'owner', ownerMemberId: 'member-b' },
+      ],
+    });
+
+    expect(JSON.parse(store.get('household_tasks:owner:member-a')!)).toEqual([{ id: 'p1', text: 'Private' }]);
+    expect(JSON.parse(store.get('household_tasks')!)).toEqual([{ id: 't1', text: 'Shared' }]);
+    setSyncMemberId(null);
+  });
+});
+
+describe('applyServerUpdatedLists hardening', () => {
+  it('ignores foreign :owner: keys when currentMemberId is set', () => {
+    store.clear();
+    setSyncMemberId('member-a');
+    applyServerUpdatedLists({
+      'household_tasks:owner:member-b': [{ id: 'foreign', text: 'Secret' }],
+    });
+
+    expect(store.has('household_tasks:owner:member-b')).toBe(false);
+    setSyncMemberId(null);
   });
 });
