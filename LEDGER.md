@@ -121,3 +121,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `api/_hermesLoop.ts` (`runHermesAgentLoop`, `HERMES_LOOP_LIMITS`) with hard bounds (`maxIterations: 4`, `maxToolCalls: 24`, `maxIdenticalRepeats: 2`, `maxConsecutiveFailures: 2`, `maxDroppedActions: 6`, `wallClockBudgetMs: 25_000`), sticky `privateTurn`, single-turn fast path, and `finally` run-transition guarantee.
 - Wired `runHermesAgentLoop` into `api/chat.ts` on both Claude and Gemini paths when `serverExec === true` (preserving legacy single-shot behavior when omitted).
 - Added `api/_hermesQuery.test.ts` (6 tests) and `api/_hermesLoop.test.ts` (6 tests); verified `typecheck`, `lint`, `check:api`, `build`, and 7 Vitest suites (192 tests) green.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Ledger correction: two Hermes migrations are applied
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 3 files
+- Correction to the 2026-12-10 and 2026-12-12 entries: `20261210190000_hermes_chat_runs` and `20261212120000_hermes_upsert_prepend_new_items` are applied in production as of 2026-12-14. Those entries said they were not applied. That is no longer true.
+- Added idempotent migration `20261214120000_hermes_model_tier_opus.sql`. It matches the check production already has: `hermes_model_tier` may be `haiku`, `sonnet`, `gemini-flash`, `gemini-pro`, or `opus`. Safe to re-run. This agent did not apply it. See `docs/hermes-sources/00-opus-tier.md`.
