@@ -16,6 +16,7 @@ export type PrivateMember = { id: string; name: string; role: string };
 
 export interface SavePrivateItemDeps {
   getMembers?: (householdId: string) => Promise<PrivateMember[]>;
+  members?: PrivateMember[];
   getKey?: (key: string, householdId: string) => Promise<unknown>;
   upsertItem?: (
     householdId: string,
@@ -53,7 +54,7 @@ export function membersNamed(members: PrivateMember[], name: string): PrivateMem
 }
 
 export async function savePrivateItem(
-  caller: Pick<HermesCallerContext, 'householdId' | 'memberId' | 'role' | 'canControlDevices'>,
+  caller: Pick<HermesCallerContext, 'householdId' | 'memberId' | 'memberName' | 'role' | 'canControlDevices'>,
   tool: string,
   params: Record<string, unknown>,
   deps: SavePrivateItemDeps = {},
@@ -83,7 +84,7 @@ export async function savePrivateItem(
   const input = sanitizeToolParams(tool, params);
   const { householdId, memberId } = caller;
 
-  const members = await getMembers(householdId);
+  const members = deps.members ?? (await getMembers(householdId));
   const me = members.find((m) => m.id === memberId);
   let other: PrivateMember | null = null;
   const shareWith = String(input.shareWith ?? '').trim();
@@ -101,7 +102,7 @@ export async function savePrivateItem(
     if (matches[0].id !== memberId) other = matches[0];
   }
 
-  const item = makeItem({ ...caller, memberName: me?.name }, tool, input, now(), generateId());
+  const item = makeItem({ ...caller, memberName: me?.name ?? caller.memberName }, tool, input, now(), generateId());
   const itemId = String(item.id);
   const sharing = other
     ? { sharedBy: memberId, sharedByName: me?.name ?? '', sharedWith: other.id, sharedWithName: other.name }

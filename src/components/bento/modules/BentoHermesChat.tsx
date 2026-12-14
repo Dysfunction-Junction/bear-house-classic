@@ -159,7 +159,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
       const result = await executeTriadJsonPipeline<{
         text?: string;
         actions?: Action[];
-        serverExecutedActions?: ActionOutcome[];
+        serverExecutedActions?: (ActionOutcome & { params?: Record<string, unknown> })[];
         updatedLists?: Record<string, unknown[]>;
         notice?: string;
       }>(
@@ -207,7 +207,8 @@ export const BentoHermesChatExpanded: React.FC = () => {
             continue;
           }
         }
-        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult, privateTurn: hasPrivateRequest(result.data?.actions, text) });
+        const allTurnActions = [...(result.data?.serverExecutedActions || []), ...(result.data?.actions || [])];
+        const { result: actionResult, ok, kind } = await executeAction(action, defaultPerson, householdMembers, scope.memberId || undefined, { allowMoney: isAdult, privateTurn: hasPrivateRequest(allTurnActions, text) });
         outcomes.push({ ok, result: actionResult, type: action.type, kind });
       }
 

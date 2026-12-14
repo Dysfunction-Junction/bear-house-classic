@@ -482,20 +482,26 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     if (!useTools || serverExec !== true || !caller || turnActions.length === 0) {
       return null;
     }
-    const members = await dbGetHouseholdMembersByHouseholdId(householdId).catch(() => []);
-    const memberName = members.find((m) => m.id === caller.memberId)?.name;
-    return executeHermesChatTurn({
-      caller: {
-        householdId,
-        memberId: caller.memberId,
-        memberName,
-        role: callerRole,
-        canControlDevices: effectiveCanControl,
-      },
-      userText: lastUserText,
-      actions: turnActions,
-      clientRequestId,
+    const members = await dbGetHouseholdMembersByHouseholdId(householdId).catch((err) => {
+      console.warn('[chat] member lookup failed:', err);
+      return [];
     });
+    const memberName = members.find((m) => m.id === caller.memberId)?.name;
+    return executeHermesChatTurn(
+      {
+        caller: {
+          householdId,
+          memberId: caller.memberId,
+          memberName,
+          role: isChild ? 'child' : callerRole,
+          canControlDevices: effectiveCanControl,
+        },
+        userText: lastUserText,
+        actions: turnActions,
+        clientRequestId,
+      },
+      { members },
+    );
   };
 
   const wantsGemini = isGeminiModel(chosenModel);

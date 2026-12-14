@@ -86,7 +86,7 @@ describe('executeHermesChatTurn', () => {
       expect.objectContaining({
         runId: 'run-1',
         stepIndex: 0,
-        idempotencyKey: 'req-123:step:0',
+        idempotencyKey: expect.stringMatching(/^m-admin:req-123:0:[0-9a-f]{8,12}$/),
       }),
       expect.any(Object),
     );
@@ -198,5 +198,133 @@ describe('executeHermesChatTurn', () => {
     expect(res.runId).toBeNull();
     expect(executeTool).not.toHaveBeenCalled();
     expect(res.remainingActions).toEqual([{ type: 'addTask', params: { text: 'Buy milk' } }]);
+  });
+});
+
+describe('executeHermesChatTurn hardening', () => {
+  it('formats addShopping using p.name', async () => {
+    const createRun = vi.fn().mockResolvedValue(makeRun('run-shop'));
+    const transitionRun = vi.fn().mockResolvedValue(makeRun('run-shop'));
+    const executeTool = vi.fn().mockResolvedValue({
+      decision: 'executed',
+      ok: true,
+      verified: true,
+      actionId: 'act-s1',
+      stepId: 'step-s1',
+      targetKey: 'familyos_shopping',
+      targetItemId: 'shop-1',
+      result: { changed: true },
+    });
+    const getKey = vi.fn().mockResolvedValue([{ id: 'shop-1', name: 'Milk' }]);
+
+    const res = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Add milk',
+        actions: [{ type: 'addShopping', params: { name: 'Milk' } }],
+      },
+      { createRun, transitionRun, executeTool, getKey },
+    );
+
+    expect(res.serverExecutedActions[0].result).toBe('Added to shopping: "Milk"');
+  });
+
+  it('denies child caller through real savePrivateItem gate', async () => {
+    const res = await executeHermesChatTurn(
+      {
+        caller: childCaller,
+        userText: 'Keep this private',
+        actions: [{ type: 'addTask', params: { text: 'Secret', private: true } }],
+      },
+      { members: [{ id: 'm-child', name: 'Sam', role: 'child' }] },
+    );
+
+    expect(res.serverExecutedActions[0]).toMatchObject({
+      type: 'addTask',
+      ok: false,
+      result: 'Only adults can keep items private right now. Nothing was saved.',
+    });
+  });
+
+  it('catches executeTool throw, marks run failed in finally, and does not lose prior results', async () => {
+    const createRun = vi.fn().mockResolvedValue(makeRun('run-err'));
+    const transitionRun = vi.fn().mockResolvedValue(makeRun('run-err'));
+    const executeTool = vi.fn().mockRejectedValue(new Error('db down'));
+
+    const res = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Add task',
+        actions: [{ type: 'addTask', params: { text: 'Buy milk' } }],
+      },
+      { createRun, transitionRun, executeTool },
+    );
+
+    expect(res.serverExecutedActions[0]).toMatchObject({
+      type: 'addTask',
+      ok: false,
+      kind: 'report',
+      result: 'Could not save that item right now. Please try again.',
+    });
+    expect(transitionRun).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: 'run-err', status: 'failed' }),
+    );
+  });
+
+  it('catches savePrivate throw and returns report failure', async () => {
+    const savePrivate = vi.fn().mockRejectedValue(new Error('network error'));
+    const res = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Private task',
+        actions: [{ type: 'addTask', params: { text: 'Secret', private: true } }],
+      },
+      { savePrivate },
+    );
+
+    expect(res.serverExecutedActions[0]).toMatchObject({
+      type: 'addTask',
+      ok: false,
+      kind: 'report',
+      result: 'Could not save that privately. Please try again.',
+    });
+  });
+
+  it('deduplicates getKey reads while stripping foreign owner items and generates distinct idempotency keys', async () => {
+    const createRun = vi.fn().mockResolvedValue(makeRun('run-priv'));
+    const transitionRun = vi.fn().mockRejectedValue(new Error('transition failed'));
+    const executeTool = vi.fn().mockResolvedValue({
+      decision: 'executed',
+      ok: true,
+      verified: true,
+      actionId: 'act-1',
+      stepId: 'step-1',
+      targetKey: 'household_tasks',
+      targetItemId: 't-1',
+      result: { changed: true },
+    });
+    const getKey = vi.fn().mockResolvedValue([
+      { id: 't-1', text: 'One' },
+      { id: 't-foreign', visibility: 'owner', ownerMemberId: 'other-member' },
+    ]);
+
+    const res = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Add two tasks',
+        actions: [
+          { type: 'addTask', params: { text: 'One' } },
+          { type: 'addTask', params: { text: 'Two' } },
+        ],
+        clientRequestId: 'req-dup',
+      },
+      { createRun, transitionRun, executeTool, getKey },
+    );
+
+    expect(createRun).toHaveBeenCalledWith(expect.objectContaining({ goal: 'Add two tasks' }));
+    expect(getKey).toHaveBeenCalledTimes(1);
+    expect(res.updatedLists.household_tasks).toEqual([{ id: 't-1', text: 'One' }]);
+    const keys = executeTool.mock.calls.map((c) => c[2].idempotencyKey);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 });

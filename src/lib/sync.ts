@@ -708,6 +708,7 @@ export function applyServerUpdatedLists(lists: Record<string, unknown[]> | undef
   for (const [key, rows] of Object.entries(lists)) {
     if (!Array.isArray(rows)) continue;
     if (key.includes(':owner:')) {
+      if (currentMemberId && !key.endsWith(`:owner:${currentMemberId}`)) continue;
       try {
         globalThis.localStorage?.setItem(key, JSON.stringify(rows));
         globalThis.window?.dispatchEvent(new Event('hermes-private-changed'));
@@ -716,9 +717,20 @@ export function applyServerUpdatedLists(lists: Record<string, unknown[]> | undef
     }
     if (isQueued(key, currentHouseholdId)) continue;
     const safeValue = stripForeignOwnerItems(rows, currentMemberId);
+    let nextValue: unknown = safeValue;
+    if (MERGEABLE_ARRAY_KEYS.has(key) && isIdBearingArray(safeValue)) {
+      try {
+        const rawLocal = globalThis.localStorage?.getItem(key);
+        const localParsed = rawLocal ? JSON.parse(rawLocal) : null;
+        if (isIdBearingArray(localParsed)) {
+          const base = arrayBases.get(baseMapKey(currentHouseholdId ?? '', key)) ?? [];
+          nextValue = mergeIdArrays(base, localParsed, safeValue).merged;
+        }
+      } catch { /* fallback to server array */ }
+    }
     try {
-      globalThis.localStorage?.setItem(key, JSON.stringify(safeValue));
-      rememberArrayBase(currentHouseholdId, key, safeValue);
+      globalThis.localStorage?.setItem(key, JSON.stringify(nextValue));
+      rememberArrayBase(currentHouseholdId, key, nextValue);
       notifyListeners(key);
     } catch { /* storage unavailable */ }
   }

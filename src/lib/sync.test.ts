@@ -675,3 +675,16 @@ describe('applyServerUpdatedLists', () => {
     setSyncMemberId(null);
   });
 });
+
+describe('applyServerUpdatedLists hardening', () => {
+  it('ignores foreign :owner: keys when currentMemberId is set', () => {
+    store.clear();
+    setSyncMemberId('member-a');
+    applyServerUpdatedLists({
+      'household_tasks:owner:member-b': [{ id: 'foreign', text: 'Secret' }],
+    });
+
+    expect(store.has('household_tasks:owner:member-b')).toBe(false);
+    setSyncMemberId(null);
+  });
+});
