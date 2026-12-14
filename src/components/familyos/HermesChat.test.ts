@@ -40,7 +40,6 @@ vi.mock('@/lib/featureFlags', () => ({ useFeatureFlag: (key: string) => (key ===
 vi.mock('@/lib/hermesReply', () => ({ parseHermesReply: () => deps.parseReply }));
 vi.mock('@/lib/hermesPrompt', () => ({ buildSystemPrompt: () => 'system prompt', extractClientSnapshot: () => ({}) }));
 vi.mock('@/lib/hermesActionExecutor', () => ({ executeAction: deps.executeAction }));
-vi.mock('@/lib/sync', () => ({ applyServerUpdatedLists: vi.fn() }));
 vi.mock('@/lib/householdAuth', () => ({ getAccessToken: async () => 'fixture-token' }));
 vi.mock('@/components/familyos/sections/mealPlannerShared', () => ({
   defaultPlan: {}, MEALS_STORAGE_KEY: 'meals', applyMealCooked: () => ({}),
