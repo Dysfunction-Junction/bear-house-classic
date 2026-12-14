@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -10,6 +11,8 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import GoogleHomeLinkPage from "@/pages/GoogleHomeLink";
 import { readPendingLink, stashLinkParams } from "@/lib/googleHomeLink";
+import { consumeNativeShare, readShareFromLocation } from "@/lib/hermesShareTarget";
+import HermesShareTarget from "@/components/familyos/HermesShareTarget";
 import LoginPage from "@/pages/Login";
 import SetupPage from "@/pages/Setup";
 import BillingLockedPage from "@/pages/BillingLocked";
@@ -32,6 +35,19 @@ type AuthState = 'loading' | 'signed_out' | 'needs_setup' | 'ready';
 // sufficient regardless of how it got set, no other bypass.
 const AuthedApp: React.FC = () => {
   const { subscriptionStatus, bypassBilling } = useAppContext();
+  const incomingShare = typeof window !== 'undefined'
+    ? readShareFromLocation({ pathname: window.location.pathname, search: window.location.search })
+    : null;
+  const [nativeShare, setNativeShare] = useState<Awaited<ReturnType<typeof consumeNativeShare>>>(null);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    void consumeNativeShare().then((share) => {
+      if (share) setNativeShare(share);
+    });
+  }, []);
+  if (incomingShare || nativeShare) {
+    return <HermesShareTarget incoming={incomingShare} nativePayload={nativeShare} />;
+  }
 
   // Google is waiting on the user to approve account linking (see googleHomeLink.ts).
   const linkParams = readPendingLink();
