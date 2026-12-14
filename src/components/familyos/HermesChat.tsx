@@ -9,7 +9,9 @@ import { collectKnownLabels } from '@/lib/hermesKnownLabels';
 import { composeHermesReply } from '@/lib/hermesTruth';
 import { useOptionalBentoGrid } from '@/components/bento/BentoGridContext';
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, Loader2, Bot, ChevronDown, CheckCircle2, AlertCircle, Zap, Brain, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { X, Send, Loader2, Bot, ChevronDown, CheckCircle2, AlertCircle, Zap, Brain, Mic, MicOff, Volume2, VolumeX, History } from 'lucide-react';
+import { fetchHermesPickups, postHermesActionOp, type HermesChatRunSummary } from '@/lib/hermesPickups';
+import { HermesChatActivityList } from './HermesChatActivityList';
 import { KEYS, loadJSON, saveJSON, uid } from '@/lib/familyos';
 import { useAppContext } from '@/contexts/AppContext';
 import { getAccessToken } from '@/lib/householdAuth';
@@ -251,6 +253,31 @@ const HermesChat: React.FC = () => {
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlockCode, setUnlockCode] = useState('');
   const [unlockStatus, setUnlockStatus] = useState<'idle' | 'checking' | 'error'>('idle');
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [chatRuns, setChatRuns] = useState<HermesChatRunSummary[]>([]);
+  const [activityBusyId, setActivityBusyId] = useState<string | null>(null);
+
+  const refreshActivity = async () => {
+    const res = await fetchHermesPickups(false).catch(() => null);
+    if (res?.chatRuns) setChatRuns(res.chatRuns);
+  };
+
+  const toggleActivity = () => {
+    const next = !activityOpen;
+    setActivityOpen(next);
+    if (next) void refreshActivity();
+  };
+
+  const handleActivityOp = async (op: 'undo' | 'approve' | 'reject', actionId: string) => {
+    if (activityBusyId) return;
+    setActivityBusyId(actionId);
+    try {
+      const ok = await postHermesActionOp(op, actionId);
+      if (ok) await refreshActivity();
+    } finally {
+      setActivityBusyId(null);
+    }
+  };
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const voice = getVoiceProvider(voiceUnlocked, getAccessToken, apiUrl);
@@ -550,6 +577,14 @@ const HermesChat: React.FC = () => {
                 </button>
               )}
               <button
+                onClick={toggleActivity}
+                title="Recent Hermes activity"
+                aria-label="Recent Hermes activity"
+                className={`p-1.5 rounded-xl transition-all ${activityOpen ? 'text-amber-400 bg-amber-400/15' : 'text-slate-400 hover:text-white'}`}
+              >
+                <History className="w-4 h-4" />
+              </button>
+              <button
                 onClick={toggleVoiceOutput}
                 title={voiceOutput ? 'Voice replies on' : 'Voice replies off'}
                 className={`p-1.5 rounded-xl transition-all ${voiceOutput ? 'text-amber-400 bg-amber-400/15' : 'text-slate-400 hover:text-white'}`}
@@ -611,6 +646,30 @@ const HermesChat: React.FC = () => {
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+            {activityOpen && (
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-200">Recent Hermes activity</span>
+                  <button
+                    type="button"
+                    onClick={() => setActivityOpen(false)}
+                    className="text-[11px] text-slate-400 hover:text-white"
+                  >
+                    Hide
+                  </button>
+                </div>
+                {chatRuns.length === 0 ? (
+                  <p className="text-xs text-slate-400">No recent chat actions yet.</p>
+                ) : (
+                  <HermesChatActivityList
+                    runs={chatRuns}
+                    busyId={activityBusyId}
+                    onOp={(op, actionId) => void handleActivityOp(op, actionId)}
+                    compact
+                  />
+                )}
+              </div>
+            )}
             <HermesPrivateCard memberId={currentUser?.id} />
             {messages.length === 0 && (
               <div className="text-center py-6">

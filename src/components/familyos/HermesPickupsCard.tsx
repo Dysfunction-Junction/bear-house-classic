@@ -7,6 +7,7 @@ import {
   type HermesPickupLine,
   type HermesPickupsResponse,
 } from '@/lib/hermesPickups';
+import { HermesChatActivityList } from './HermesChatActivityList';
 
 interface HermesPickupsCardProps {
   initialData?: HermesPickupsResponse | null;
@@ -37,18 +38,19 @@ export default function HermesPickupsCard({ initialData, onOp }: HermesPickupsCa
   }, [initialData]);
 
   const lines = data?.digest?.lines?.slice(0, 3) ?? [];
-  if (!data?.digest || lines.length === 0) {
+  const chatRuns = data?.chatRuns?.slice(0, 5) ?? [];
+  if (lines.length === 0 && chatRuns.length === 0) {
     return null;
   }
 
-  const runOp = async (op: 'undo' | 'approve' | 'reject' | 'share', line: HermesPickupLine) => {
-    if (!line.actionId || busyId) return;
-    setBusyId(line.actionId);
+  const runActionId = async (op: 'undo' | 'approve' | 'reject' | 'share', actionId: string) => {
+    if (!actionId || busyId) return;
+    setBusyId(actionId);
     try {
       if (onOp) {
-        await onOp(op, line.actionId);
+        await onOp(op, actionId);
       } else {
-        const ok = await postHermesActionOp(op, line.actionId);
+        const ok = await postHermesActionOp(op, actionId);
         if (ok) {
           const refreshed = await fetchHermesPickups(false);
           if (refreshed) setData(refreshed);
@@ -59,18 +61,25 @@ export default function HermesPickupsCard({ initialData, onOp }: HermesPickupsCa
     }
   };
 
-  return (
-    <section
-      aria-label="Hermes morning pickups"
-      className="rounded-xl border border-amber-200/70 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/20 p-4 space-y-3"
-    >
-      <div className="flex items-center gap-2">
-        <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-        <h3 className="text-sm font-semibold text-foreground">{data.digest.headline}</h3>
-      </div>
+  const runOp = async (op: 'undo' | 'approve' | 'reject' | 'share', line: HermesPickupLine) => {
+    if (!line.actionId) return;
+    await runActionId(op, line.actionId);
+  };
 
-      <ul className="space-y-2">
-        {lines.map((line, idx) => (
+  return (
+    <div className="space-y-3">
+      {data?.digest && lines.length > 0 && (
+        <section
+          aria-label="Hermes morning pickups"
+          className="rounded-xl border border-amber-200/70 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/20 p-4 space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-foreground">{data.digest.headline}</h3>
+          </div>
+
+          <ul className="space-y-2">
+            {lines.map((line, idx) => (
           <li
             key={line.actionId ?? `${line.kind}-${idx}`}
             className="rounded-lg bg-background/80 border border-border/60 p-2.5 text-sm space-y-1.5"
@@ -148,6 +157,25 @@ export default function HermesPickupsCard({ initialData, onOp }: HermesPickupsCa
           </li>
         ))}
       </ul>
-    </section>
+        </section>
+      )}
+
+      {chatRuns.length > 0 && (
+        <section
+          aria-label="Recent Hermes activity"
+          className="rounded-xl border border-border/70 bg-card/80 p-4 space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-primary" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-foreground">Recent Hermes activity</h3>
+          </div>
+          <HermesChatActivityList
+            runs={chatRuns}
+            busyId={busyId}
+            onOp={(op, actionId) => void runActionId(op, actionId)}
+          />
+        </section>
+      )}
+    </div>
   );
 }

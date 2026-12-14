@@ -9,7 +9,7 @@ import {
   dbUpdateHermesAction,
 } from './_hermesDb.js';
 import type { ExtractedCandidate } from './_hermesExtract.js';
-import { ownerPrivateKey, safeActivityText } from './_hermesPrivacy.js';
+import { isOwnerPrivateKey, ownerPrivateKey, safeActivityText } from './_hermesPrivacy.js';
 import { mayAutoWrite, type HermesHouseholdSettings } from './_hermesSettings.js';
 import type { HermesActionRow, HermesSharedListRow } from './_hermesTypes.js';
 
@@ -331,7 +331,7 @@ export async function undoHermesAction(
         action.household_id,
         undo.targetKey,
         undo.previousItem,
-        action.visibility === 'owner' ? action.owner_member_id : null,
+        isOwnerPrivateKey(undo.targetKey) ? action.owner_member_id : null,
       );
     } else {
       await removeItem(action.household_id, undo.targetKey, undo.itemId);

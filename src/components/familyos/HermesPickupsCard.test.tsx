@@ -74,4 +74,73 @@ describe('PR 10: HermesPickupsCard (A13)', () => {
     await click(buttonByText(h.host, 'Not now'));
     expect(onOp).toHaveBeenCalledWith('reject', 'a2');
   });
+
+  it('renders recent Hermes chat activity with Approve, Not now, and Undo buttons', async () => {
+    const onOp = vi.fn(async () => {});
+    const initialData: HermesPickupsResponse = {
+      pushDue: false,
+      actions: [],
+      digest: null,
+      chatRuns: [
+        {
+          id: 'run-1',
+          goal: 'Add electric bill and milk',
+          status: 'waiting',
+          waitReason: 'approval',
+          currentStep: 2,
+          iterationCount: 1,
+          toolCallCount: 2,
+          lastError: null,
+          visibility: 'owner',
+          createdAt: '2026-12-14T10:00:00Z',
+          updatedAt: '2026-12-14T10:00:00Z',
+          completedAt: null,
+          steps: [
+            {
+              id: 's1',
+              stepIndex: 0,
+              toolName: 'addShopping',
+              label: 'Milk',
+              status: 'verified',
+              actionId: 'act-shop-1',
+              targetKey: 'familyos_shopping',
+              targetItemId: 'item-1',
+              undoable: true,
+              errorCode: null,
+              startedAt: null,
+              finishedAt: null,
+            },
+            {
+              id: 's2',
+              stepIndex: 1,
+              toolName: 'addBill',
+              label: 'Electric ($120)',
+              status: 'awaiting_approval',
+              actionId: 'act-bill-1',
+              targetKey: null,
+              targetItemId: null,
+              undoable: false,
+              errorCode: null,
+              startedAt: null,
+              finishedAt: null,
+            },
+          ],
+        },
+      ],
+    };
+
+    await renderEl(h, createElement(HermesPickupsCard, { initialData, onOp }));
+    expect(h.host.textContent).toContain('Recent Hermes activity');
+    expect(h.host.textContent).toContain('Waiting for approval');
+    expect(h.host.textContent).toContain('Electric ($120)');
+
+    await click(buttonByText(h.host, 'Approve'));
+    expect(onOp).toHaveBeenCalledWith('approve', 'act-bill-1');
+
+    await click(buttonByText(h.host, 'Not now'));
+    expect(onOp).toHaveBeenCalledWith('reject', 'act-bill-1');
+
+    await click(buttonByText(h.host, 'Undo'));
+    expect(onOp).toHaveBeenCalledWith('undo', 'act-shop-1');
+  });
 });

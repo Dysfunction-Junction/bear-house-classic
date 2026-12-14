@@ -14,8 +14,10 @@ import {
   dbFamilyDataRemoveItem,
   dbFamilyDataUpsertItem,
   dbGetHermesActionById,
+  dbGetHermesChatRun,
   dbGetHermesDigest,
   dbGetHermesMemberSettings,
+  dbGetHermesRunStepByActionId,
   dbGetHermesSettings,
   dbInsertHermesSharedList,
   dbListHermesActions,
@@ -23,8 +25,10 @@ import {
   dbListHermesRunStepsForRuns,
   dbMarkHermesDigestPushed,
   dbUpdateHermesAction,
+  dbUpdateHermesRunStep,
 } from './_hermesDb.js';
-import { buildChatRunSummaries, canMemberSeeChatRun } from './_hermesRuns.js';
+import { approveChatProposal, rejectChatProposal } from './_hermesResume.js';
+import { buildChatRunSummaries, canMemberSeeChatRun, transitionHermesChatRun } from './_hermesRuns.js';
 import {
   buildMemberDigest,
   canMemberSeeAction,
@@ -72,6 +76,10 @@ export interface HermesActionsDeps {
   listActions?: typeof dbListHermesActions;
   listChatRuns?: typeof dbListHermesChatRuns;
   listRunSteps?: typeof dbListHermesRunStepsForRuns;
+  getChatRun?: typeof dbGetHermesChatRun;
+  getStepByActionId?: typeof dbGetHermesRunStepByActionId;
+  updateStep?: typeof dbUpdateHermesRunStep;
+  transitionRun?: typeof transitionHermesChatRun;
   getActionById?: typeof dbGetHermesActionById;
   getDigest?: typeof dbGetHermesDigest;
   markDigestPushed?: typeof dbMarkHermesDigestPushed;
@@ -242,15 +250,63 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
     }
 
     if (op === 'reject') {
+      if (action.evidence?.origin === HERMES_CHAT_ORIGIN) {
+        const rejected = await rejectChatProposal(
+          {
+            caller: {
+              householdId: caller.householdId,
+              memberId: caller.memberId,
+              role: caller.role,
+              canControlDevices: caller.canControlDevices,
+            },
+            actorName,
+            action,
+          },
+          {
+            updateAction,
+            getChatRun: deps.getChatRun,
+            getStepByActionId: deps.getStepByActionId,
+            listRunSteps,
+            updateStep: deps.updateStep,
+            transitionRun: deps.transitionRun,
+            now: nowFn,
+          },
+        );
+        return j({ action: rejected.action });
+      }
       const updated = await updateAction(action.id, { decision: 'rejected' });
       return j({ action: updated ?? { ...action, decision: 'rejected' } });
     }
 
     if (op === 'approve') {
-      // applyHermesAction only understands email pickups. It would turn a chat
-      // proposal (an unlock, a deletion) into a placeholder task.
       if (action.evidence?.origin === HERMES_CHAT_ORIGIN) {
-        return errJson('This request cannot be approved here yet', 409);
+        const approved = await approveChatProposal(
+          {
+            caller: {
+              householdId: caller.householdId,
+              memberId: caller.memberId,
+              role: caller.role,
+              canControlDevices: caller.canControlDevices,
+            },
+            actorName,
+            action,
+          },
+          {
+            dbGetKey,
+            upsertItem,
+            removeItem,
+            updateAction,
+            getChatRun: deps.getChatRun,
+            getStepByActionId: deps.getStepByActionId,
+            listRunSteps,
+            updateStep: deps.updateStep,
+            transitionRun: deps.transitionRun,
+            addActivity,
+            now: nowFn,
+          },
+        );
+        if (approved.status !== 200) return errJson(approved.error, approved.status);
+        return j({ action: approved.action });
       }
       const payload = action.payload as {
         title?: string;

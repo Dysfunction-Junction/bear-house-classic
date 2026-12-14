@@ -510,6 +510,21 @@ export async function dbGetHermesRunStepByIdempotency(
   return rows[0] ?? null;
 }
 
+export async function dbGetHermesRunStepByActionId(
+  householdId: string,
+  actionId: string,
+): Promise<HermesRunStepRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_run_steps?household_id=eq.${encodeURIComponent(householdId)}&action_id=eq.${encodeURIComponent(actionId)}&select=*&limit=1`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) return null;
+  const rows = (await res.json().catch(() => [])) as HermesRunStepRow[];
+  return Array.isArray(rows) ? (rows[0] ?? null) : null;
+}
+
 /** Claim a step. created=false means the idempotency key was already taken. */
 export async function dbInsertHermesRunStep(
   row: Omit<HermesRunStepRow, 'id' | 'created_at'>,

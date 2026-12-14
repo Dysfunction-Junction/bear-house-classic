@@ -17,6 +17,7 @@ import {
 } from './_hermesExec.js';
 import { savePrivateItem, type PrivateMember, type SavePrivateItemDeps } from './_hermesPrivateCore.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
+import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
@@ -31,6 +32,7 @@ export interface ServerExecutedAction extends ChatTurnAction {
   kind?: 'write' | 'read' | 'report';
   actionId?: string | null;
   stepId?: string | null;
+  pendingApproval?: boolean;
 }
 
 export interface ExecuteHermesChatTurnInput {
@@ -56,6 +58,8 @@ export interface ExecuteHermesChatTurnResult {
   sharedFailed: number;
   nextStepOffset: number;
   privateTurn: boolean;
+  proposalsCreated: number;
+  pendingProposals: Array<{ actionId: string; stepId: string | null; toolName: string; label: string }>;
 }
 
 export interface HermesChatTurnDeps
@@ -73,7 +77,7 @@ export interface HermesChatTurnDeps
   now?: () => number;
 }
 
-const SERVER_SHARED_TOOLS = new Set(Object.keys(KEY_BY_TOOL));
+const SERVER_SHARED_TOOLS = new Set([...Object.keys(KEY_BY_TOOL), ...SUPPORTED_CHAT_PROPOSAL_TOOLS]);
 const PRIVATE_UNSUPPORTED_MSG =
   'Only new tasks, shopping items, appointments, promises and moods can be private. Nothing was saved.';
 const PRIVATE_HOLDBACK_MSG =
@@ -221,6 +225,8 @@ export async function executeHermesChatTurn(
   let hadReads = false;
   let sharedSucceeded = 0;
   let sharedFailed = 0;
+  let proposalsCreated = 0;
+  const pendingProposals: Array<{ actionId: string; stepId: string | null; toolName: string; label: string }> = [];
   let stepIndex = input.stepOffset ?? 0;
 
   try {
@@ -335,6 +341,28 @@ export async function executeHermesChatTurn(
           deps,
         );
 
+        if (outcome.decision === 'proposal' && outcome.ok && outcome.actionId) {
+          const label = formatChatProposalLabel(action.type, params);
+          proposalsCreated += 1;
+          pendingProposals.push({
+            actionId: outcome.actionId,
+            stepId: outcome.stepId,
+            toolName: action.type,
+            label,
+          });
+          serverExecutedActions.push({
+            ...action,
+            result: `Waiting for your approval: ${label}`,
+            ok: true,
+            kind: 'report',
+            actionId: outcome.actionId,
+            stepId: outcome.stepId,
+            pendingApproval: true,
+          });
+          modelToolFeedback.push(`${action.type}: awaiting_approval — paused until member approves.`);
+          continue;
+        }
+
         if (outcome.ok && outcome.verified) {
           sharedSucceeded += 1;
           if (outcome.targetKey) touchedSharedKeys.add(outcome.targetKey);
@@ -379,16 +407,31 @@ export async function executeHermesChatTurn(
     }
   } finally {
     if (runId && !input.deferTransition) {
-      const finalStatus = sharedFailed > 0 && sharedSucceeded === 0 ? 'failed' : 'completed';
-      await transitionRun({
-        caller,
-        runId,
-        status: finalStatus,
-        currentStep: stepIndex,
-        toolCallCount: stepIndex,
-      }).catch((error) => {
-        console.error('Hermes chat run transition failed:', error);
-      });
+      if (proposalsCreated > 0) {
+        await transitionRun({
+          caller,
+          runId,
+          status: 'waiting',
+          waitReason: 'approval',
+          pendingWork: pendingProposals,
+          blocker: { type: 'approval', actionIds: pendingProposals.map((p) => p.actionId) },
+          currentStep: stepIndex,
+          toolCallCount: stepIndex,
+        }).catch((error) => {
+          console.error('Hermes chat run waiting transition failed:', error);
+        });
+      } else {
+        const finalStatus = sharedFailed > 0 && sharedSucceeded === 0 ? 'failed' : 'completed';
+        await transitionRun({
+          caller,
+          runId,
+          status: finalStatus,
+          currentStep: stepIndex,
+          toolCallCount: stepIndex,
+        }).catch((error) => {
+          console.error('Hermes chat run transition failed:', error);
+        });
+      }
     }
   }
 
@@ -404,5 +447,7 @@ export async function executeHermesChatTurn(
     sharedFailed,
     nextStepOffset: stepIndex,
     privateTurn,
+    proposalsCreated,
+    pendingProposals,
   };
 }
