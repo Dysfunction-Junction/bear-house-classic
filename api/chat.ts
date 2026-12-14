@@ -2,7 +2,7 @@ export const config = { runtime: 'edge' };
 
 import { anthropicTarget } from './_anthropicEndpoint.js';
 import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbSetHermesModelTier, dbLogHermesRepair, dbGetHouseholdMembersByHouseholdId } from './_db.js';
-import { executeHermesChatTurn, type ExecuteHermesChatTurnResult } from './_hermesChatTurn.js';
+import { runHermesAgentLoop } from './_hermesLoop.js';
 import { isOpusAllowedRole, matchOpusCommand, OPUS_ENABLED_TEXT, OPUS_FORBIDDEN_TEXT } from './_opusCommand.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -478,30 +478,23 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   const { anthropicKey, geminiKey } = await resolveAiKeys(householdId);
   if (!anthropicKey && !geminiKey) return serverError('API key not configured.', 'chat');
 
-  const runServerTurn = async (turnActions: HermesActionPayload[]): Promise<ExecuteHermesChatTurnResult | null> => {
-    if (!useTools || serverExec !== true || !caller || turnActions.length === 0) {
-      return null;
-    }
+  const resolveLoopCaller = async () => {
+    if (!useTools || serverExec !== true || !caller) return null;
     const members = await dbGetHouseholdMembersByHouseholdId(householdId).catch((err) => {
       console.warn('[chat] member lookup failed:', err);
       return [];
     });
     const memberName = members.find((m) => m.id === caller.memberId)?.name;
-    return executeHermesChatTurn(
-      {
-        caller: {
-          householdId,
-          memberId: caller.memberId,
-          memberName,
-          role: isChild ? 'child' : callerRole,
-          canControlDevices: effectiveCanControl,
-        },
-        userText: lastUserText,
-        actions: turnActions,
-        clientRequestId,
+    return {
+      caller: {
+        householdId,
+        memberId: caller.memberId,
+        memberName,
+        role: isChild ? 'child' : callerRole,
+        canControlDevices: effectiveCanControl,
       },
-      { members },
-    );
+      members,
+    };
   };
 
   const wantsGemini = isGeminiModel(chosenModel);
@@ -512,6 +505,83 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   let geminiModel = wantsGemini ? chosenModel : GEMINI_MODEL;
   if (!wantsGemini && anthropicKey) {
     try {
+      const loopCtx = await resolveLoopCaller();
+      if (loopCtx) {
+        const loopRes = await runHermesAgentLoop(
+          {
+            caller: loopCtx.caller,
+            messages,
+            userText: lastUserText,
+            clientRequestId,
+            callModel: (msgs) =>
+              callClaude(msgs, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin),
+          },
+          { members: loopCtx.members },
+        );
+        const totalActions = loopRes.actions.length + loopRes.serverExecutedActions.length;
+        if (!loopRes.text && totalActions === 0) {
+          if (loopRes.droppedActions > 0) {
+            await dbLogHermesRepair(householdId, {
+              surface: surface || 'api', issueType: 'tool_degraded',
+              detail: `${loopRes.droppedActions} tool action${loopRes.droppedActions === 1 ? '' : 's'} ${loopRes.droppedActions === 1 ? 'was' : 'were'} rejected or truncated by validation.`,
+              actionTaken: 'Returned a text explanation instead of reporting rejected actions as successful',
+              success: false,
+            });
+            return j({
+              text: 'I attempted to perform an action, but it could not be validated or was cut off.',
+              actions: [],
+              hermesMeta: { ...hermesMeta, droppedActions: loopRes.droppedActions, loopIterations: loopRes.iterations, loopStopReason: loopRes.loopStopReason },
+              truncated: true,
+              droppedActions: loopRes.droppedActions,
+            });
+          }
+          return j(
+            { error: loopRes.stopReason ? `Model returned no text (stop_reason=${loopRes.stopReason}).` : 'Model returned no text.' },
+            502,
+          );
+        }
+        if (loopRes.droppedActions > 0) {
+          await dbLogHermesRepair(householdId, {
+            surface: surface || 'api', issueType: 'tool_degraded',
+            detail: `${loopRes.droppedActions} tool action${loopRes.droppedActions === 1 ? '' : 's'} were rejected or truncated by validation.`,
+            actionTaken: 'Returned only validated actions',
+            success: false,
+          });
+        }
+        const answered = wantJson || loopRes.text.trim().length > 0
+          ? loopRes.text
+          : await ensureAnswerText(loopRes.text, totalActions, async () => {
+              const again = await callClaude(
+                messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, anthropicKey, chosenModel,
+                Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+              );
+              return again.text;
+            });
+        const guardedC = guardUnbackedSuccess(answered, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: totalActions, droppedActions: loopRes.droppedActions });
+        if (guardedC.guarded) console.warn('[chat] reply claimed success with no action; replaced');
+        return j({
+          text: guardedC.text,
+          hermesMeta: {
+            ...hermesMeta,
+            ...(guardedC.guarded ? { unbackedClaim: true } : {}),
+            ...(loopRes.droppedActions > 0 ? { droppedActions: loopRes.droppedActions } : {}),
+            loopIterations: loopRes.iterations,
+            loopStopReason: loopRes.loopStopReason,
+          },
+          actions: loopRes.actions,
+          serverExecutedActions: loopRes.serverExecutedActions,
+          updatedLists: loopRes.updatedLists,
+          ...(loopRes.runId ? { runId: loopRes.runId } : {}),
+          ...(loopRes.serverExecSkipped ? { serverExecSkipped: true } : {}),
+          ...(loopRes.notice ? { notice: loopRes.notice } : {}),
+          model: chosenModel,
+          ...(wantJson ? { format: 'json' } : {}),
+          ...(loopRes.truncated ? { truncated: true } : {}),
+          ...(loopRes.droppedActions > 0 ? { droppedActions: loopRes.droppedActions } : {}),
+          ...(loopRes.usage.cacheRead || loopRes.usage.cacheCreated ? { cache: loopRes.usage } : {}),
+        });
+      }
+
       const { text, actions, stopReason, usage, truncated, droppedActions } = await callClaude(
         messages, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
       );
@@ -554,19 +624,10 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       });
       const guardedC = guardUnbackedSuccess(answered, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: actions.length, droppedActions });
       if (guardedC.guarded) console.warn('[chat] reply claimed success with no action; replaced');
-      const serverTurnC = await runServerTurn(actions);
       return j({
         text: guardedC.text,
         hermesMeta: { ...hermesMeta, ...(guardedC.guarded ? { unbackedClaim: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
-        ...(serverTurnC
-          ? {
-              actions: serverTurnC.remainingActions,
-              serverExecutedActions: serverTurnC.serverExecutedActions,
-              updatedLists: serverTurnC.updatedLists,
-              ...(serverTurnC.runId ? { runId: serverTurnC.runId } : {}),
-              ...(serverTurnC.serverExecSkipped ? { serverExecSkipped: true } : {}),
-            }
-          : (useTools ? { actions } : (actions.length > 0 ? { actions } : {}))),
+        ...(useTools ? { actions } : (actions.length > 0 ? { actions } : {})),
         model: chosenModel,
         ...(wantJson ? { format: 'json' } : {}),
         ...(truncated ? { truncated: true } : {}),
@@ -593,6 +654,94 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   // Gemini is the selected model, the only configured provider, or the fallback
   // after Claude failed (quota, rate limit, credit, or any other provider error).
   try {
+    const loopCtxG = await resolveLoopCaller();
+    if (loopCtxG) {
+      const loopResG = await runHermesAgentLoop(
+        {
+          caller: loopCtxG.caller,
+          messages,
+          userText: lastUserText,
+          clientRequestId,
+          callModel: (msgs) =>
+            callGemini(msgs, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin),
+        },
+        { members: loopCtxG.members },
+      );
+      const totalActionsG = loopResG.actions.length + loopResG.serverExecutedActions.length;
+      const mergedNotice = [fallbackNotice, loopResG.notice].filter(Boolean).join('\n\n') || undefined;
+      if (!loopResG.text && totalActionsG === 0) {
+        if (loopResG.droppedActions > 0) {
+          await dbLogHermesRepair(householdId, {
+            surface: surface || 'api', issueType: 'tool_degraded',
+            detail: `${loopResG.droppedActions} Gemini tool action${loopResG.droppedActions === 1 ? '' : 's'} ${loopResG.droppedActions === 1 ? 'was' : 'were'} rejected or truncated by validation.`,
+            actionTaken: 'Returned a text explanation instead of reporting rejected actions as successful',
+            success: false,
+          });
+          return j({
+            text: 'I attempted to perform an action, but it could not be validated or was cut off.',
+            actions: [],
+            ...(mergedNotice ? { notice: mergedNotice } : {}),
+            hermesMeta: {
+              ...hermesMeta,
+              model: geminiModel,
+              droppedActions: loopResG.droppedActions,
+              ...(loopResG.toolsDegraded ? { toolsDegraded: true } : {}),
+              loopIterations: loopResG.iterations,
+              loopStopReason: loopResG.loopStopReason,
+            },
+            truncated: true,
+            droppedActions: loopResG.droppedActions,
+          });
+        }
+        return j({ error: 'Model returned no text.' }, 502);
+      }
+      if (usedGeminiFallback || loopResG.toolsDegraded || loopResG.droppedActions > 0) {
+        await dbLogHermesRepair(householdId, {
+          surface: surface || 'api',
+          issueType: 'tool_degraded',
+          detail: `providerFallback=${usedGeminiFallback}; toolsDegraded=${!!loopResG.toolsDegraded}; droppedActions=${loopResG.droppedActions}; model=${geminiModel}`,
+          actionTaken: usedGeminiFallback && !loopResG.toolsDegraded && loopResG.droppedActions === 0
+            ? 'Recovered the turn with the configured Gemini fallback'
+            : 'Returned a response with available provider and validated actions',
+          success: usedGeminiFallback && !loopResG.toolsDegraded && loopResG.droppedActions === 0,
+        });
+      }
+      const answeredG = wantJson || loopResG.text.trim().length > 0
+        ? loopResG.text
+        : await ensureAnswerText(loopResG.text, totalActionsG, async () => {
+            const again = await callGemini(
+              messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, geminiKey!, geminiModel,
+              Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+            );
+            return again.text;
+          });
+      const guardedG = guardUnbackedSuccess(answeredG, { toolsOffered: !!(scopedTools && scopedTools.length) && !loopResG.toolsDegraded, actionCount: totalActionsG, droppedActions: loopResG.droppedActions });
+      if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
+      return j({
+        text: guardedG.text,
+        hermesMeta: {
+          ...hermesMeta,
+          ...(guardedG.guarded ? { unbackedClaim: true } : {}),
+          model: geminiModel,
+          ...(loopResG.toolsDegraded ? { toolsDegraded: true } : {}),
+          ...(loopResG.droppedActions > 0 ? { droppedActions: loopResG.droppedActions } : {}),
+          loopIterations: loopResG.iterations,
+          loopStopReason: loopResG.loopStopReason,
+        },
+        actions: loopResG.actions,
+        serverExecutedActions: loopResG.serverExecutedActions,
+        updatedLists: loopResG.updatedLists,
+        ...(loopResG.runId ? { runId: loopResG.runId } : {}),
+        ...(loopResG.serverExecSkipped ? { serverExecSkipped: true } : {}),
+        ...(mergedNotice ? { notice: mergedNotice } : {}),
+        model: geminiModel,
+        ...(wantJson ? { format: 'json' } : {}),
+        ...(loopResG.truncated ? { truncated: true } : {}),
+        ...(loopResG.droppedActions > 0 ? { droppedActions: loopResG.droppedActions } : {}),
+        ...(loopResG.toolsDegraded ? { toolsDegraded: true } : {}),
+      });
+    }
+
     const { text, actions, truncated, droppedActions, toolsDegraded } = await callGemini(
       messages, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
     );
@@ -635,19 +784,10 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     });
     const guardedG = guardUnbackedSuccess(answeredG, { toolsOffered: !!(scopedTools && scopedTools.length) && !toolsDegraded, actionCount: actions.length, droppedActions });
     if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
-    const serverTurnG = await runServerTurn(actions);
     return j({
       text: guardedG.text,
       hermesMeta: { ...hermesMeta, ...(guardedG.guarded ? { unbackedClaim: true } : {}), model: geminiModel, ...(toolsDegraded ? { toolsDegraded: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
-      ...(serverTurnG
-        ? {
-            actions: serverTurnG.remainingActions,
-            serverExecutedActions: serverTurnG.serverExecutedActions,
-            updatedLists: serverTurnG.updatedLists,
-            ...(serverTurnG.runId ? { runId: serverTurnG.runId } : {}),
-            ...(serverTurnG.serverExecSkipped ? { serverExecSkipped: true } : {}),
-          }
-        : (useTools ? { actions } : (actions.length > 0 ? { actions } : {}))),
+      ...(useTools ? { actions } : (actions.length > 0 ? { actions } : {})),
       ...(fallbackNotice ? { notice: fallbackNotice } : {}),
       model: geminiModel,
       ...(wantJson ? { format: 'json' } : {}),

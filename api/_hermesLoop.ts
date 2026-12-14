@@ -1,0 +1,310 @@
+/**
+ * Bounded server-side Hermes agent loop (Increment 4):
+ * model -> validate -> authorize -> execute -> verify -> minimal feedback -> repeat,
+ * until completed, handed off to client, or a hard safety cap trips.
+ */
+import {
+  executeHermesChatTurn,
+  type ChatTurnAction,
+  type HermesChatTurnDeps,
+  type ServerExecutedAction,
+} from './_hermesChatTurn.js';
+import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
+import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
+import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
+
+export const HERMES_LOOP_LIMITS = {
+  maxIterations: 4,
+  maxToolCalls: 24,
+  maxIdenticalRepeats: 2,
+  maxConsecutiveFailures: 2,
+  maxDroppedActions: 6,
+  wallClockBudgetMs: 25_000,
+} as const;
+
+export type HermesLoopStopReason =
+  | 'completed'
+  | 'client_handoff'
+  | 'max_iterations'
+  | 'max_tool_calls'
+  | 'repeat_limit'
+  | 'consecutive_failures'
+  | 'malformed_limit'
+  | 'wall_clock_budget'
+  | 'provider_error';
+
+export interface LoopModelStepResult {
+  text: string;
+  actions: ChatTurnAction[];
+  stopReason?: string | null;
+  usage?: { cacheRead: number; cacheCreated: number };
+  truncated: boolean;
+  droppedActions: number;
+  toolsDegraded?: boolean;
+}
+
+export interface RunHermesAgentLoopInput {
+  caller: HermesCallerContext;
+  messages: { role: string; content: string }[];
+  userText: string;
+  clientRequestId?: string;
+  limits?: Partial<typeof HERMES_LOOP_LIMITS>;
+  callModel: (messages: { role: string; content: string }[]) => Promise<LoopModelStepResult>;
+}
+
+export interface RunHermesAgentLoopResult {
+  text: string;
+  actions: ChatTurnAction[];
+  serverExecutedActions: ServerExecutedAction[];
+  updatedLists: Record<string, unknown[]>;
+  runId: string | null;
+  serverExecSkipped: boolean;
+  iterations: number;
+  loopStopReason: HermesLoopStopReason;
+  truncated: boolean;
+  droppedActions: number;
+  toolsDegraded: boolean;
+  stopReason: string | null;
+  usage: { cacheRead: number; cacheCreated: number };
+  notice?: string;
+}
+
+const SERVER_SHARED_TOOLS = new Set(Object.keys(KEY_BY_TOOL));
+
+function canonicalActionKey(action: ChatTurnAction): string {
+  const sorted = JSON.stringify(action.params ?? {}, (_k, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
+  return `${action.type}:${sorted}`;
+}
+
+function buildMinimalToolResultPrompt(iteration: number, feedback: string[]): string {
+  return [
+    `[Verified tool results from step ${iteration}]`,
+    ...feedback,
+    'Use ONLY these verified results. Do not claim any unverified write. Take the next needed step, or give a concise final answer.',
+  ].join('\n');
+}
+
+export async function runHermesAgentLoop(
+  input: RunHermesAgentLoopInput,
+  deps: HermesChatTurnDeps = {},
+): Promise<RunHermesAgentLoopResult> {
+  const limits = { ...HERMES_LOOP_LIMITS, ...(input.limits ?? {}) };
+  const now = deps.now ?? Date.now;
+  const createRun = deps.createRun ?? createHermesChatRun;
+  const transitionRun = deps.transitionRun ?? transitionHermesChatRun;
+  const startedAt = now();
+
+  const workingMessages = input.messages.map((m) => ({ ...m }));
+  const callRepeatCounts = new Map<string, number>();
+  const accumulatedServerActions: ServerExecutedAction[] = [];
+  const accumulatedRemainingActions: ChatTurnAction[] = [];
+  const accumulatedUpdatedLists: Record<string, unknown[]> = {};
+
+  let iteration = 0;
+  let totalToolCalls = 0;
+  let totalDroppedActions = 0;
+  let consecutiveFailures = 0;
+  let stepOffset = 0;
+  let totalSharedSucceeded = 0;
+  let totalSharedFailed = 0;
+  let turnPrivate = hasPrivateRequest([], input.userText);
+  let runId: string | null = null;
+  let runCreationFailed = false;
+  let totalCacheRead = 0;
+  let totalCacheCreated = 0;
+  let anyTruncated = false;
+  let anyToolsDegraded = false;
+  let lastText = '';
+  let lastStopReason: string | null = null;
+  let loopStopReason: HermesLoopStopReason = 'completed';
+  let loopNotice: string | undefined;
+
+  try {
+    while (iteration < limits.maxIterations) {
+      if (iteration > 0 && now() - startedAt >= limits.wallClockBudgetMs) {
+        loopStopReason = 'wall_clock_budget';
+        break;
+      }
+
+      let step: LoopModelStepResult;
+      try {
+        step = await input.callModel(workingMessages);
+      } catch (err) {
+        if (iteration === 0) throw err;
+        console.warn('[hermesLoop] mid-loop provider error:', err instanceof Error ? err.message : err);
+        loopStopReason = 'provider_error';
+        loopNotice =
+          'Hermes paused after completing earlier steps because the AI service had a hiccup. Check what was saved above.';
+        break;
+      }
+
+      iteration += 1;
+      if (step.usage) {
+        totalCacheRead += step.usage.cacheRead || 0;
+        totalCacheCreated += step.usage.cacheCreated || 0;
+      }
+      if (step.truncated) anyTruncated = true;
+      if (step.toolsDegraded) anyToolsDegraded = true;
+      totalDroppedActions += step.droppedActions || 0;
+      if (step.stopReason !== undefined) lastStopReason = step.stopReason;
+      if (step.text.trim()) lastText = step.text;
+
+      if (totalDroppedActions > limits.maxDroppedActions) {
+        loopStopReason = 'malformed_limit';
+        break;
+      }
+
+      if (step.actions.length === 0) {
+        loopStopReason = 'completed';
+        break;
+      }
+
+      const remainingBudget = limits.maxToolCalls - totalToolCalls;
+      if (remainingBudget <= 0) {
+        loopStopReason = 'max_tool_calls';
+        break;
+      }
+      const allowedBatch = step.actions.slice(0, remainingBudget);
+
+      let hitRepeat = false;
+      for (const action of allowedBatch) {
+        const key = canonicalActionKey(action);
+        const nextCount = (callRepeatCounts.get(key) ?? 0) + 1;
+        callRepeatCounts.set(key, nextCount);
+        if (nextCount > limits.maxIdenticalRepeats) {
+          hitRepeat = true;
+          break;
+        }
+      }
+      if (hitRepeat) {
+        loopStopReason = 'repeat_limit';
+        break;
+      }
+
+      turnPrivate = turnPrivate || hasPrivateRequest(allowedBatch, input.userText);
+
+      const batchNeedsRun =
+        !runId &&
+        !runCreationFailed &&
+        allowedBatch.some((a) => {
+          const p = a.params ?? {};
+          if (p.private === true || (typeof p.shareWith === 'string' && p.shareWith.trim().length > 0)) return false;
+          return SERVER_SHARED_TOOLS.has(a.type);
+        });
+
+      if (batchNeedsRun) {
+        try {
+          const goal = turnPrivate
+            ? 'Private chat turn'
+            : (input.userText.trim() || 'Hermes chat turn').slice(0, 4000);
+          const run = await createRun({
+            caller: input.caller,
+            goal,
+            visibility: 'owner',
+          });
+          runId = run.id;
+        } catch (error) {
+          console.error('[hermesLoop] run creation failed; falling back to client execution:', error);
+          runCreationFailed = true;
+        }
+      }
+
+      const turn = await executeHermesChatTurn(
+        {
+          caller: input.caller,
+          userText: input.userText,
+          actions: allowedBatch,
+          clientRequestId: input.clientRequestId ? `${input.clientRequestId}:i${iteration}` : undefined,
+          existingRunId: runId,
+          stepOffset,
+          deferTransition: true,
+          forcePrivateTurn: turnPrivate,
+        },
+        deps,
+      );
+
+      stepOffset = turn.nextStepOffset;
+      totalToolCalls += allowedBatch.length;
+      totalSharedSucceeded += turn.sharedSucceeded;
+      totalSharedFailed += turn.sharedFailed;
+      accumulatedServerActions.push(...turn.serverExecutedActions);
+      accumulatedRemainingActions.push(...turn.remainingActions);
+      for (const [k, rows] of Object.entries(turn.updatedLists)) {
+        accumulatedUpdatedLists[k] = rows;
+      }
+
+      if (turn.serverExecutedActions.length > 0 && turn.serverExecutedActions.every((a) => !a.ok)) {
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= limits.maxConsecutiveFailures) {
+          loopStopReason = 'consecutive_failures';
+          break;
+        }
+      } else if (turn.serverExecutedActions.some((a) => a.ok)) {
+        consecutiveFailures = 0;
+      }
+
+      if (turn.serverExecutedActions.length === 0) {
+        loopStopReason = 'client_handoff';
+        break;
+      }
+
+      const hasRetryableFailure = turn.serverExecutedActions.some((a) => !a.ok && a.kind !== 'read');
+      if (!turn.hadReads && !hasRetryableFailure && step.text.trim().length > 0) {
+        loopStopReason = 'completed';
+        break;
+      }
+
+      if (iteration >= limits.maxIterations) {
+        loopStopReason = 'max_iterations';
+        break;
+      }
+
+      workingMessages.push(
+        { role: 'assistant', content: step.text.trim() || 'Checking household data and applying updates.' },
+        { role: 'user', content: buildMinimalToolResultPrompt(iteration, turn.modelToolFeedback) },
+      );
+    }
+  } finally {
+    if (runId) {
+      const hardFailure =
+        loopStopReason === 'provider_error' ||
+        (totalSharedFailed > 0 && totalSharedSucceeded === 0) ||
+        (loopStopReason === 'consecutive_failures' && totalSharedSucceeded === 0);
+      await transitionRun({
+        caller: input.caller,
+        runId,
+        status: hardFailure ? 'failed' : 'completed',
+        lastError:
+          loopStopReason === 'completed' || loopStopReason === 'client_handoff'
+            ? null
+            : `Loop stopped: ${loopStopReason}`,
+        currentStep: stepOffset,
+        iterationCount: iteration,
+        toolCallCount: totalToolCalls,
+      }).catch((error) => {
+        console.error('[hermesLoop] run transition failed:', error);
+      });
+    }
+  }
+
+  return {
+    text: lastText,
+    actions: accumulatedRemainingActions,
+    serverExecutedActions: accumulatedServerActions,
+    updatedLists: accumulatedUpdatedLists,
+    runId,
+    serverExecSkipped: runCreationFailed,
+    iterations: iteration,
+    loopStopReason,
+    truncated: anyTruncated,
+    droppedActions: totalDroppedActions,
+    toolsDegraded: anyToolsDegraded,
+    stopReason: lastStopReason,
+    usage: { cacheRead: totalCacheRead, cacheCreated: totalCacheCreated },
+    ...(loopNotice ? { notice: loopNotice } : {}),
+  };
+}

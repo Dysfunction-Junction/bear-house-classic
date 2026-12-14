@@ -114,3 +114,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
   - Added `api/_hermesChatTurn.ts` (`executeHermesChatTurn`) to route private writes through `savePrivateItem`, enforce `privateTurn` holdback, and execute shared direct-write tools (`KEY_BY_TOOL`) via `executeChatTool` with `hermes_chat_runs` (`visibility: 'owner'`) and idempotency keys; falls back gracefully (`serverExecSkipped: true`) if `hermes_chat_runs` is not yet migrated.
   - Wired `api/_schemas.ts` (`serverExec`, `clientRequestId`), `api/chat.ts`, `src/lib/sync.ts` (`applyServerUpdatedLists`), `HermesChat.tsx`, and `BentoHermesChat.tsx`.
   - **Pending before/at merge to `master`:** Apply the 2 unapplied Supabase migrations (`20261210190000_hermes_chat_runs.sql` and `20261212120000_hermes_upsert_prepend_new_items.sql`) on remote DB, and run a Node 22 full-suite pass (`HermesChat.test.ts` / `BentoHermesChat.test.ts` jsdom `localStorage` fails on Node 26).
+
+## 2026-12-14 — Antigravity — Increment 4: Bounded server-side Hermes agent loop (`feat/hermes-bounded-loop`)
+- Added `api/_hermesQuery.ts` (`executeServerQueryHousehold`) for server-side `queryHousehold` reads with role/visibility enforcement (`bills` admin-only, `private` adult-only own-member rows, capped summaries).
+- Extended `api/_hermesChatTurn.ts` to handle `queryHousehold` server-side, reuse `existingRunId` across loop iterations, and return `modelToolFeedback` + `hadReads` + `nextStepOffset`.
+- Added `api/_hermesLoop.ts` (`runHermesAgentLoop`, `HERMES_LOOP_LIMITS`) with hard bounds (`maxIterations: 4`, `maxToolCalls: 24`, `maxIdenticalRepeats: 2`, `maxConsecutiveFailures: 2`, `maxDroppedActions: 6`, `wallClockBudgetMs: 25_000`), sticky `privateTurn`, single-turn fast path, and `finally` run-transition guarantee.
+- Wired `runHermesAgentLoop` into `api/chat.ts` on both Claude and Gemini paths when `serverExec === true` (preserving legacy single-shot behavior when omitted).
+- Added `api/_hermesQuery.test.ts` (6 tests) and `api/_hermesLoop.test.ts` (6 tests); verified `typecheck`, `lint`, `check:api`, `build`, and 7 Vitest suites (192 tests) green.
