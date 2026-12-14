@@ -16,6 +16,7 @@ import {
   type HermesToolExecutionResult,
 } from './_hermesExec.js';
 import { savePrivateItem, type PrivateMember, type SavePrivateItemDeps } from './_hermesPrivateCore.js';
+import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
 import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
@@ -37,6 +38,10 @@ export interface ExecuteHermesChatTurnInput {
   userText: string;
   actions: ChatTurnAction[];
   clientRequestId?: string;
+  existingRunId?: string | null;
+  stepOffset?: number;
+  deferTransition?: boolean;
+  forcePrivateTurn?: boolean;
 }
 
 export interface ExecuteHermesChatTurnResult {
@@ -45,6 +50,12 @@ export interface ExecuteHermesChatTurnResult {
   updatedLists: Record<string, unknown[]>;
   runId: string | null;
   serverExecSkipped: boolean;
+  modelToolFeedback: string[];
+  hadReads: boolean;
+  sharedSucceeded: number;
+  sharedFailed: number;
+  nextStepOffset: number;
+  privateTurn: boolean;
 }
 
 export interface HermesChatTurnDeps
@@ -54,6 +65,11 @@ export interface HermesChatTurnDeps
   transitionRun?: typeof transitionHermesChatRun;
   executeTool?: typeof executeChatTool;
   savePrivate?: typeof savePrivateItem;
+  queryHousehold?: (
+    caller: Pick<HermesCallerContext, 'householdId' | 'memberId' | 'role'>,
+    params: Record<string, unknown>,
+    deps?: ServerQueryDeps,
+  ) => ReturnType<typeof executeServerQueryHousehold>;
   now?: () => number;
 }
 
@@ -158,6 +174,7 @@ export async function executeHermesChatTurn(
   const transitionRun = deps.transitionRun ?? transitionHermesChatRun;
   const executeTool = deps.executeTool ?? executeChatTool;
   const savePrivate = deps.savePrivate ?? savePrivateItem;
+  const queryHousehold = deps.queryHousehold ?? executeServerQueryHousehold;
 
   const privateDeps: SavePrivateItemDeps = {
     getMembers: deps.getMembers,
@@ -169,15 +186,15 @@ export async function executeHermesChatTurn(
     now: deps.now,
   };
 
-  const privateTurn = hasPrivateRequest(actions, userText);
-  const needsSharedRun = actions.some((action) => {
+  const privateTurn = input.forcePrivateTurn === true || hasPrivateRequest(actions, userText);
+  const needsSharedRun = !input.existingRunId && actions.some((action) => {
     const p = action.params ?? {};
     if (isPrivateAction(p)) return false;
     if (privateTurn && !SAFE_WITH_PRIVATE_TOOLS.has(action.type)) return false;
     return SERVER_SHARED_TOOLS.has(action.type);
   });
 
-  let runId: string | null = null;
+  let runId: string | null = input.existingRunId ?? null;
   let serverExecSkipped = false;
   if (needsSharedRun) {
     try {
@@ -199,10 +216,12 @@ export async function executeHermesChatTurn(
   const serverExecutedActions: ServerExecutedAction[] = [];
   const remainingActions: ChatTurnAction[] = [];
   const updatedLists: Record<string, unknown[]> = {};
+  const modelToolFeedback: string[] = [];
   const touchedSharedKeys = new Set<string>();
+  let hadReads = false;
   let sharedSucceeded = 0;
   let sharedFailed = 0;
-  let stepIndex = 0;
+  let stepIndex = input.stepOffset ?? 0;
 
   try {
     for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
@@ -226,12 +245,14 @@ export async function executeHermesChatTurn(
               updatedLists[key] = rows;
             }
             const who = saved.sharedWith ? `you and ${saved.sharedWith}` : 'you';
+            const msg = `Saved "${privateLabel(params)}" privately. Only ${who} can see it.`;
             serverExecutedActions.push({
               ...action,
-              result: `Saved "${privateLabel(params)}" privately. Only ${who} can see it.`,
+              result: msg,
               ok: true,
               kind: 'report',
             });
+            modelToolFeedback.push(`${action.type}: verified — ${msg}`);
           } else {
             serverExecutedActions.push({
               ...action,
@@ -239,15 +260,18 @@ export async function executeHermesChatTurn(
               ok: false,
               ...(saved.uncertain ? { kind: 'report' as const } : {}),
             });
+            modelToolFeedback.push(`${action.type}: failed — ${saved.error}`);
           }
         } catch (error) {
           console.error('Hermes private save threw in chat turn:', error);
+          const msg = 'Could not save that privately. Please try again.';
           serverExecutedActions.push({
             ...action,
-            result: 'Could not save that privately. Please try again.',
+            result: msg,
             ok: false,
             kind: 'report',
           });
+          modelToolFeedback.push(`${action.type}: failed — ${msg}`);
         }
         continue;
       }
@@ -259,6 +283,32 @@ export async function executeHermesChatTurn(
           ok: false,
           kind: 'report',
         });
+        modelToolFeedback.push(`${action.type}: held back — ${PRIVATE_HOLDBACK_MSG}`);
+        continue;
+      }
+
+      if (action.type === 'queryHousehold') {
+        hadReads = true;
+        try {
+          const q = await queryHousehold(caller, params, { getKey: deps.getKey });
+          serverExecutedActions.push({
+            ...action,
+            result: q.result,
+            ok: q.ok,
+            kind: 'read',
+          });
+          modelToolFeedback.push(q.modelSummary);
+        } catch (error) {
+          console.error('Hermes server queryHousehold threw in chat turn:', error);
+          const msg = 'Could not read that household list right now.';
+          serverExecutedActions.push({
+            ...action,
+            result: msg,
+            ok: false,
+            kind: 'read',
+          });
+          modelToolFeedback.push(`queryHousehold: failed — ${msg}`);
+        }
         continue;
       }
 
@@ -293,23 +343,27 @@ export async function executeHermesChatTurn(
         }
 
         const formatted = formatSharedOutcome(action, outcome, caller);
+        const stepOk = outcome.ok && outcome.verified;
         serverExecutedActions.push({
           ...action,
           result: formatted.result,
-          ok: outcome.ok && outcome.verified,
+          ok: stepOk,
           kind: formatted.kind,
           actionId: outcome.actionId,
           stepId: outcome.stepId,
         });
+        modelToolFeedback.push(`${action.type}: ${stepOk ? 'verified' : 'failed'} — ${formatted.result}`);
       } catch (error) {
         console.error('Hermes shared tool threw in chat turn:', error);
         sharedFailed += 1;
+        const msg = 'Could not save that item right now. Please try again.';
         serverExecutedActions.push({
           ...action,
-          result: 'Could not save that item right now. Please try again.',
+          result: msg,
           ok: false,
           kind: 'report',
         });
+        modelToolFeedback.push(`${action.type}: failed — ${msg}`);
       }
     }
 
@@ -324,7 +378,7 @@ export async function executeHermesChatTurn(
       }
     }
   } finally {
-    if (runId) {
+    if (runId && !input.deferTransition) {
       const finalStatus = sharedFailed > 0 && sharedSucceeded === 0 ? 'failed' : 'completed';
       await transitionRun({
         caller,
@@ -344,5 +398,11 @@ export async function executeHermesChatTurn(
     updatedLists,
     runId,
     serverExecSkipped,
+    modelToolFeedback,
+    hadReads,
+    sharedSucceeded,
+    sharedFailed,
+    nextStepOffset: stepIndex,
+    privateTurn,
   };
 }

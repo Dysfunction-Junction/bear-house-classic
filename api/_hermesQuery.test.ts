@@ -1,0 +1,67 @@
+import { describe, it, expect, vi } from 'vitest';
+import { executeServerQueryHousehold } from './_hermesQuery';
+
+const adminCaller = { householdId: 'hh-1', memberId: 'm-admin', role: 'admin' };
+const childCaller = { householdId: 'hh-1', memberId: 'm-child', role: 'child' };
+
+describe('executeServerQueryHousehold', () => {
+  it('denies bills for child callers', async () => {
+    const getKey = vi.fn();
+    const res = await executeServerQueryHousehold(childCaller, { domain: 'bills' }, { getKey });
+    expect(res.ok).toBe(false);
+    expect(res.result).toBe('Bills are not available to this account.');
+    expect(getKey).not.toHaveBeenCalled();
+  });
+
+  it('allows bills for admin callers and filters foreign owner items', async () => {
+    const getKey = vi.fn().mockResolvedValue([
+      { id: 'b1', name: 'Electric', amount: 120 },
+      { id: 'b2', name: 'Secret', visibility: 'owner', ownerMemberId: 'other-member' },
+    ]);
+    const res = await executeServerQueryHousehold(adminCaller, { domain: 'bills' }, { getKey });
+    expect(res.ok).toBe(true);
+    expect(res.modelSummary).toContain('Electric');
+    expect(res.modelSummary).not.toContain('Secret');
+  });
+
+  it('denies private domain for child callers', async () => {
+    const getKey = vi.fn();
+    const res = await executeServerQueryHousehold(childCaller, { domain: 'private' }, { getKey });
+    expect(res.ok).toBe(false);
+    expect(res.result).toBe('Only adults can view private items.');
+    expect(getKey).not.toHaveBeenCalled();
+  });
+
+  it('reads only the caller own private rows for private domain', async () => {
+    const getKey = vi.fn().mockImplementation(async (key: string) => {
+      if (key === 'household_tasks:owner:m-admin') {
+        return [
+          { id: 'p1', text: 'Buy gift' },
+          { id: 'p2', text: 'Done task', completed: true },
+        ];
+      }
+      return [];
+    });
+    const res = await executeServerQueryHousehold(adminCaller, { domain: 'private' }, { getKey });
+    expect(res.ok).toBe(true);
+    expect(res.modelSummary).toContain('Buy gift');
+    expect(res.modelSummary).not.toContain('Done task');
+    expect(getKey).toHaveBeenCalledWith('household_tasks:owner:m-admin', 'hh-1');
+  });
+
+  it('caps shared domain output at 40 items', async () => {
+    const many = Array.from({ length: 55 }, (_, i) => ({ id: `s-${i}`, name: `Item ${i}` }));
+    const getKey = vi.fn().mockResolvedValue(many);
+    const res = await executeServerQueryHousehold(adminCaller, { domain: 'shopping' }, { getKey });
+    expect(res.ok).toBe(true);
+    expect(res.modelSummary).toContain('Item 0');
+    expect(res.modelSummary).toContain('Item 39');
+    expect(res.modelSummary).not.toContain('Item 40');
+  });
+
+  it('rejects unknown domains cleanly', async () => {
+    const res = await executeServerQueryHousehold(adminCaller, { domain: 'unknown_xyz' });
+    expect(res.ok).toBe(false);
+    expect(res.result).toContain('Unknown household domain');
+  });
+});

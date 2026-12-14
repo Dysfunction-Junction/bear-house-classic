@@ -119,7 +119,7 @@ describe('executeHermesChatTurn', () => {
 
     expect(createRun).not.toHaveBeenCalled();
     expect(savePrivate).toHaveBeenCalledTimes(1);
-    expect(res.serverExecutedActions).toHaveLength(2);
+    expect(res.serverExecutedActions).toHaveLength(3);
     expect(res.serverExecutedActions[0]).toMatchObject({
       type: 'addTask',
       ok: true,
@@ -129,7 +129,12 @@ describe('executeHermesChatTurn', () => {
       type: 'addShopping',
       ok: false,
     });
-    expect(res.remainingActions).toEqual([{ type: 'queryHousehold', params: { domain: 'tasks' } }]);
+    expect(res.serverExecutedActions[2]).toMatchObject({
+      type: 'queryHousehold',
+      ok: true,
+      kind: 'read',
+    });
+    expect(res.remainingActions).toEqual([]);
     expect(res.updatedLists).toEqual({
       'household_tasks:owner:m-admin': [{ id: 'priv-1', text: 'Secret gift' }],
     });
@@ -177,8 +182,9 @@ describe('executeHermesChatTurn', () => {
     );
 
     expect(createRun).not.toHaveBeenCalled();
-    expect(res.serverExecutedActions).toEqual([]);
-    expect(res.remainingActions).toHaveLength(5);
+    expect(res.serverExecutedActions).toHaveLength(1);
+    expect(res.serverExecutedActions[0]).toMatchObject({ type: 'queryHousehold', ok: true, kind: 'read' });
+    expect(res.remainingActions).toHaveLength(4);
   });
 
   it('falls back gracefully when createHermesChatRun fails before any write', async () => {
