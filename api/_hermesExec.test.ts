@@ -402,6 +402,62 @@ describe('executeChatTool stale step recovery', () => {
     expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ errorCode: 'stale_execution' });
     expect(deps.upsertItem).not.toHaveBeenCalled();
   });
+
+  // A duplicate merge patches a row that already existed, so recovery must
+  // compare the stored row to the planned patched item — existence alone
+  // would adopt a patch that never landed as verified (gitar-bot, PR #97).
+  const duplicatePending = {
+    pendingItemId: 'task-9',
+    duplicate: true,
+    changed: true,
+    previousItem: { id: 'task-9', text: 'Take out trash', person: 'Sam', priority: 'Low', completed: false, dueDate: null },
+    plannedItem: { id: 'task-9', text: 'Take out trash', person: 'Sam', priority: 'High', completed: false, dueDate: null },
+  };
+  const duplicateStep = (result: unknown) => step({
+    status: 'executing',
+    started_at: staleStartedAt,
+    tool_input: { text: 'Take out trash', priority: 'High' },
+    result: result as HermesRunStepRow['result'],
+  });
+
+  it('fails closed when a duplicate merge patch never landed', async () => {
+    deps.storage.set('house-a:household_tasks', [{ ...duplicatePending.previousItem }]);
+    deps.getStepByIdempotency.mockResolvedValue(duplicateStep(duplicatePending));
+    expect(await run('addTask', { text: 'Take out trash', priority: 'High' })).toMatchObject({
+      decision: 'failed', ok: false, errorCode: 'stale_execution', stepId: 'step-1',
+    });
+    expect(deps.insertAction).not.toHaveBeenCalled();
+    expect(deps.upsertItem).not.toHaveBeenCalled();
+    expect(deps.updateStep).toHaveBeenCalledWith('house-a', 'step-1', expect.objectContaining({
+      status: 'failed', error_code: 'stale_execution',
+    }));
+  });
+
+  it('adopts a duplicate merge when the planned patch is stored', async () => {
+    deps.storage.set('house-a:household_tasks', [{ ...duplicatePending.plannedItem }]);
+    deps.getStepByIdempotency.mockResolvedValue(duplicateStep(duplicatePending));
+    expect(await run('addTask', { text: 'Take out trash', priority: 'High' })).toMatchObject({
+      decision: 'executed', ok: true, verified: true, targetItemId: 'task-9',
+      result: { changed: true, duplicate: true },
+    });
+    expect(deps.insertAction).toHaveBeenCalledWith(expect.objectContaining({
+      decision: 'auto', verified: true,
+      undo_payload: {
+        targetKey: 'household_tasks', itemId: 'task-9', mode: 'restore',
+        previousItem: duplicatePending.previousItem,
+      },
+    }));
+  });
+
+  it('fails closed for a legacy duplicate step with no planned item stored', async () => {
+    const { plannedItem: _plannedItem, ...legacyPending } = duplicatePending;
+    deps.storage.set('house-a:household_tasks', [{ ...duplicatePending.plannedItem }]);
+    deps.getStepByIdempotency.mockResolvedValue(duplicateStep(legacyPending));
+    expect(await run('addTask', { text: 'Take out trash', priority: 'High' })).toMatchObject({
+      errorCode: 'stale_execution',
+    });
+    expect(deps.insertAction).not.toHaveBeenCalled();
+  });
 });
 
 describe('executeChatTool near-duplicate merge', () => {
