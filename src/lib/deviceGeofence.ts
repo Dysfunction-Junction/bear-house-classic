@@ -27,6 +27,7 @@ function readAll(): DevicePlace[] {
 
 function writeAll(places: DevicePlace[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('hermes-device-places'));
 }
 
 export function loadDevicePlaces(): DevicePlace[] {
