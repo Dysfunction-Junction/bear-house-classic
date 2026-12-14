@@ -122,6 +122,32 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Wired `runHermesAgentLoop` into `api/chat.ts` on both Claude and Gemini paths when `serverExec === true` (preserving legacy single-shot behavior when omitted).
 - Added `api/_hermesQuery.test.ts` (6 tests) and `api/_hermesLoop.test.ts` (6 tests); verified `typecheck`, `lint`, `check:api`, `build`, and 7 Vitest suites (192 tests) green.
 
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Ledger correction: two Hermes migrations are applied
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 3 files
+- Correction to the 2026-12-10 and 2026-12-12 entries: `20261210190000_hermes_chat_runs` and `20261212120000_hermes_upsert_prepend_new_items` are applied in production as of 2026-12-14. Those entries said they were not applied. That is no longer true.
+- Added idempotent migration `20261214120000_hermes_model_tier_opus.sql`. It matches the check production already has: `hermes_model_tier` may be `haiku`, `sonnet`, `gemini-flash`, `gemini-pro`, or `opus`. Safe to re-run. This agent did not apply it. See `docs/hermes-sources/00-opus-tier.md`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Hermes forwarding inbox
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 31 files
+- Added a signed inbound-email webhook and an admin-only forwarding address. Classifiers turn bills, renewals, grocery receipts, packages, invites, and similar mail into owner-only observations. Raw mail is not stored. The nightly pass reads the queue, with a per-source time budget and the existing circuit breaker. Setup steps: `docs/hermes-sources/01-forwarding-email.md`. Migration `20261214130000_hermes_inbound.sql` is not applied by this agent.
+- New env vars (docs and `.env.example` only): `HERMES_INBOUND_EMAIL_SECRET`, `HERMES_INBOUND_EMAIL_DOMAIN`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Share sheet and flyer photos
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 16 files
+- Android share target and a `/share-target` page queue texts, links, and flyer photos for the nightly pass. Photos are read with the existing Gemini vision path and the image bytes are not stored. Photo reading is refused when the household turns cloud scanning off. No location is collected. See `docs/hermes-sources/02-share-and-photo.md`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — ICS, closures, weather, recalls, trash
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 14 files
+- Nightly pass now reads household ICS links, a school-closure RSS feed, NWS severe alerts for a saved home point, FDA/USDA recalls matched to the pantry, and a weekday trash reminder. Feed fetches are https-only and do not follow redirects. No new cron. Migration `20261214140000_hermes_feeds.sql` is not applied by this agent. See `docs/hermes-sources/03-feeds.md`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — Calendars, voice, barcode, house alerts, routines
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 27 files
+- Read-only Google and Outlook calendar connect, voice transcription, barcode pantry adds, Home Assistant leak/battery/door queueing, and medication/maintenance/payday routines. Place reminders stay on the phone and are not uploaded. Migration `20261214150000_hermes_oauth_and_routines.sql` is not applied by this agent. See `docs/hermes-sources/04-the-rest.md`. New env vars in `.env.example`: `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `OUTLOOK_CLIENT_ID`, `OUTLOOK_CLIENT_SECRET`.
+
+## 2026-12-14 — Grok 4.7 (Cursor cloud) — On-phone place reminder banner
+**Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 3 files
+- While the app is open, a saved place shows its note on the phone. The coordinates are not uploaded. The banner does not run after the app is closed.
+
 ## 2026-12-14 — Antigravity — Increment 8: Chat-run inspectability & undoable summaries (`feat/hermes-inspectability-api`)
 - Added `dbListHermesChatRuns` and `dbListHermesRunStepsForRuns` to `api/_hermesDb.ts`.
 - Added `canMemberSeeChatRun` and `buildChatRunSummaries` to `api/_hermesRuns.ts` (facts-only summaries, `owner` runs hidden from other members including `superadmin`, `undoable` computed from verified auto actions with `undo_payload`).

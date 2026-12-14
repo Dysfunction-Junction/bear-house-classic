@@ -12,6 +12,7 @@ import { json as j, serverError } from './_responseHelpers.js';
 
 import { handleCorsPreflight } from './_cors.js';
 import { webhookToken } from './_webhookToken.js';
+import { enqueueHaAlert } from './_sources/haEnqueue.js';
 function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`; }
 
 async function appendTask(householdId: string, task: object) {
@@ -31,7 +32,7 @@ export default async function handler(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);
   if (preflight) return preflight;
 
-  if (req.method === 'GET') return j({ ok: true, supported_events: ['person_arrived','person_left','package_delivered','door_left_open','low_battery','motion_detected','wyze_alert','custom'] });
+  if (req.method === 'GET') return j({ ok: true, supported_events: ['person_arrived','person_left','package_delivered','door_left_open','low_battery','leak','motion_detected','wyze_alert','custom'] });
   if (req.method !== 'POST') return j({ error: 'Method not allowed' }, 405);
 
   const rawBody = await req.json().catch(() => ({})) as any;
@@ -73,12 +74,23 @@ export default async function handler(req: Request): Promise<Response> {
         await notifyIFTTT('bearhouse_door_open', area || 'A door', 'left open');
         await notifyPush(householdId, 'Door left open', area || 'A door');
       }
+      void enqueueHaAlert(householdId, `ha:door:${area || 'door'}:${new Date().toISOString().slice(0, 10)}`, task.text);
       result = { action: r.skipped ? 'duplicate_skipped' : 'task_created', task };
 
     } else if (event === 'low_battery') {
       const { device } = body;
       const task = { ...base, text: `Replace battery in ${device || 'sensor'}`, person: 'General', priority: 'Low', category: 'Maintenance', dueEstimate: 'This Week' };
       const r = await appendTask(householdId, task);
+      void enqueueHaAlert(householdId, `ha:low_battery:${device || 'sensor'}:${new Date().toISOString().slice(0, 10)}`, task.text);
+      result = { action: r.skipped ? 'duplicate_skipped' : 'task_created', task };
+
+    } else if (event === 'leak') {
+      const { area, device } = body;
+      const where = area || device || 'sensor';
+      const task = { ...base, text: `Check leak at ${where}`, person: 'General', priority: 'High', category: 'Maintenance', dueEstimate: 'Today' };
+      const r = await appendTask(householdId, task);
+      if (!r.skipped) await notifyPush(householdId, 'Possible leak', where);
+      void enqueueHaAlert(householdId, `ha:leak:${where}:${new Date().toISOString().slice(0, 10)}`, task.text);
       result = { action: r.skipped ? 'duplicate_skipped' : 'task_created', task };
 
     } else if (event === 'motion_detected') {

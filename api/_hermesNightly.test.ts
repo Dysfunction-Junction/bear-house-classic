@@ -38,6 +38,10 @@ function makeDeps(overrides: Partial<NightlyDeps> = {}) {
       return { ...row, id: `dig-${digests.length}`, created_at: new Date().toISOString() };
     },
     plugins: [],
+    getSourceCircuit: async () => null,
+    upsertSourceCircuit: async () => {},
+    getCursor: async () => null,
+    upsertCursor: async () => {},
     now: () => Date.parse('2026-12-08T06:00:00Z'),
     ...overrides,
   };

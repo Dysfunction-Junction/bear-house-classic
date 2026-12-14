@@ -9,7 +9,9 @@ import type {
   HermesChatRunStatus,
   HermesCircuitRow,
   HermesDigestRow,
+  HermesInboxRow,
   HermesMemberSettingsRow,
+  HermesPendingRow,
   HermesModelCallRow,
   HermesObservationRow,
   HermesRunRow,
@@ -123,6 +125,7 @@ export async function dbInsertHermesObservation(input: {
   body: string | null;
   link: string | null;
   observed_at?: string;
+  extract_hint?: HermesObservationRow['extract_hint'];
 }): Promise<{ row: HermesObservationRow; created: boolean }> {
   const res = await fetch(
     supabaseRestUrl('hermes_observations?on_conflict=household_id,source_key,owner_member_id,external_id'),
@@ -595,4 +598,108 @@ export async function dbListHermesRunStepsForRuns(
   if (!res.ok) return [];
   const rows = (await res.json().catch(() => [])) as HermesRunStepRow[];
   return Array.isArray(rows) ? rows : [];
+}
+
+export async function dbGetHermesInbox(householdId: string): Promise<HermesInboxRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_inboxes?household_id=eq.${encodeURIComponent(householdId)}&select=*&limit=1`),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesInbox failed: ${res.status}`);
+  const rows = (await res.json()) as HermesInboxRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbGetHermesInboxByLocalPart(localPart: string): Promise<HermesInboxRow | null> {
+  const res = await fetch(
+    supabaseRestUrl(`hermes_inboxes?local_part=eq.${encodeURIComponent(localPart)}&select=*&limit=1`),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbGetHermesInboxByLocalPart failed: ${res.status}`);
+  const rows = (await res.json()) as HermesInboxRow[];
+  return rows[0] ?? null;
+}
+
+export async function dbUpsertHermesInbox(row: {
+  household_id: string;
+  owner_member_id: string;
+  local_part: string;
+  enabled: boolean;
+}): Promise<HermesInboxRow> {
+  const res = await fetch(
+    supabaseRestUrl('hermes_inboxes?on_conflict=household_id'),
+    {
+      method: 'POST',
+      headers: supabaseServiceHeaders({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+      body: JSON.stringify(row),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbUpsertHermesInbox failed: ${res.status} ${detail}`);
+  }
+  const rows = (await res.json()) as HermesInboxRow[];
+  if (!rows[0]) throw new Error('dbUpsertHermesInbox returned no row');
+  return rows[0];
+}
+
+export async function dbInsertHermesPending(input: {
+  household_id: string;
+  owner_member_id: string;
+  source_key: string;
+  external_id: string;
+  title: string | null;
+  body: string | null;
+  link: string | null;
+  visibility: HermesPendingRow['visibility'];
+  extract_hint: HermesPendingRow['extract_hint'];
+  observed_at?: string;
+}): Promise<{ created: boolean }> {
+  const res = await fetch(
+    supabaseRestUrl('hermes_pending?on_conflict=household_id,source_key,external_id'),
+    {
+      method: 'POST',
+      headers: supabaseServiceHeaders({ Prefer: 'resolution=ignore-duplicates,return=representation' }),
+      body: JSON.stringify(input),
+    },
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`dbInsertHermesPending failed: ${res.status} ${detail}`);
+  }
+  const rows = (await res.json()) as HermesPendingRow[];
+  return { created: !!rows[0] };
+}
+
+export async function dbListUnconsumedHermesPending(
+  householdId: string,
+  sourceKey: string,
+  limit = 20,
+): Promise<HermesPendingRow[]> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_pending?household_id=eq.${encodeURIComponent(householdId)}&source_key=eq.${encodeURIComponent(sourceKey)}&consumed_at=is.null&select=*&order=observed_at.asc&limit=${limit}`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbListUnconsumedHermesPending failed: ${res.status}`);
+  return (await res.json()) as HermesPendingRow[];
+}
+
+export async function dbConsumeHermesPending(
+  householdId: string,
+  sourceKey: string,
+  externalId: string,
+): Promise<void> {
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_pending?household_id=eq.${encodeURIComponent(householdId)}&source_key=eq.${encodeURIComponent(sourceKey)}&external_id=eq.${encodeURIComponent(externalId)}&consumed_at=is.null`,
+    ),
+    {
+      method: 'PATCH',
+      headers: supabaseServiceHeaders({ Prefer: 'return=minimal' }),
+      body: JSON.stringify({ consumed_at: new Date().toISOString() }),
+    },
+  );
+  if (!res.ok) throw new Error(`dbConsumeHermesPending failed: ${res.status}`);
 }

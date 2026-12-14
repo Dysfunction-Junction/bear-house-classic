@@ -18,6 +18,9 @@ import { HermesModelPanel } from './HermesModelPanel';
 import { MemoryReviewList } from './MemoryReviewList';
 import { WebhookTokenControl } from './WebhookTokenControl';
 import { GmailIntegrationPanel } from './GmailIntegrationPanel';
+import { HermesInboxPanel } from './HermesInboxPanel';
+import { HermesFeedsPanel } from './HermesFeedsPanel';
+import { HermesDevicePlaces } from './HermesDevicePlaces';
 import { ClassroomPanel } from './ClassroomPanel';
 import { GoogleHomeCard } from './GoogleHomeCard';
 import { ThemeToggle } from './ThemeToggle';
@@ -464,6 +467,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
             <div className="space-y-4">
 
               <ThemeToggle />
+              <HermesDevicePlaces />
 
               {/* Device-local API Keys — admins only. Used only by client-side
                   direct calls (e.g. MealPlanner's barcode scanner) — NOT the
@@ -493,6 +497,8 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               {isAdmin && <HouseholdAiKeysPanel />}
 
               {isAdmin && <GmailIntegrationPanel />}
+              {isAdmin && <HermesInboxPanel />}
+              {isAdmin && <HermesFeedsPanel />}
               {isAdmin && <GoogleHomeCard />}
 
               {/* AI toggle — big and obvious */}

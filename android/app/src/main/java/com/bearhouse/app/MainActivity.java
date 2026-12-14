@@ -1,6 +1,7 @@
 package com.bearhouse.app;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
@@ -50,8 +51,17 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(OnDeviceGenAIPlugin.class);
+        registerPlugin(HermesSharePlugin.class);
         super.onCreate(savedInstanceState);
+        HermesSharePlugin.hold(getIntent());
         setupPermissionsForWebView();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        HermesSharePlugin.hold(intent);
     }
 
     private void setupPermissionsForWebView() {
