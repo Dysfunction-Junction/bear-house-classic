@@ -147,3 +147,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 ## 2026-12-14 — Grok 4.7 (Cursor cloud) — On-phone place reminder banner
 **Metrics:** Grok 4.7 · high effort · tokens `not metered` · wall time `not metered` · 3 files
 - While the app is open, a saved place shows its note on the phone. The coordinates are not uploaded. The banner does not run after the app is closed.
+
+## 2026-12-14 — Antigravity — Increment 8: Chat-run inspectability & undoable summaries (`feat/hermes-inspectability-api`)
+- Added `dbListHermesChatRuns` and `dbListHermesRunStepsForRuns` to `api/_hermesDb.ts`.
+- Added `canMemberSeeChatRun` and `buildChatRunSummaries` to `api/_hermesRuns.ts` (facts-only summaries, `owner` runs hidden from other members including `superadmin`, `undoable` computed from verified auto actions with `undo_payload`).
+- Wired `chatRuns` into `GET /api/hermes-actions` (`api/hermes-actions.ts`) while keeping `actions` strictly pickups-only.
+- Added visibility and `undoable` tests in `api/_hermesRuns.test.ts`; verified `typecheck`, `lint`, `check:api`, `build`, and 21 Vitest tests green.

@@ -567,6 +567,39 @@ export async function dbUpdateHermesRunStep(
   return rows[0] ?? null;
 }
 
+export async function dbListHermesChatRuns(
+  householdId: string,
+  limit = 25,
+): Promise<HermesChatRunRow[]> {
+  const capped = Math.min(Math.max(1, Math.trunc(limit)), 100);
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_chat_runs?household_id=eq.${encodeURIComponent(householdId)}&select=*&order=created_at.desc&limit=${capped}`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) return [];
+  const rows = (await res.json().catch(() => [])) as HermesChatRunRow[];
+  return Array.isArray(rows) ? rows : [];
+}
+
+export async function dbListHermesRunStepsForRuns(
+  householdId: string,
+  runIds: string[],
+): Promise<HermesRunStepRow[]> {
+  if (runIds.length === 0) return [];
+  const inList = runIds.map((id) => `"${id.replace(/"/g, '')}"`).join(',');
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_run_steps?household_id=eq.${encodeURIComponent(householdId)}&run_id=in.(${encodeURIComponent(inList)})&select=*&order=step_index.asc`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) return [];
+  const rows = (await res.json().catch(() => [])) as HermesRunStepRow[];
+  return Array.isArray(rows) ? rows : [];
+}
+
 export async function dbGetHermesInbox(householdId: string): Promise<HermesInboxRow | null> {
   const res = await fetch(
     supabaseRestUrl(`hermes_inboxes?household_id=eq.${encodeURIComponent(householdId)}&select=*&limit=1`),

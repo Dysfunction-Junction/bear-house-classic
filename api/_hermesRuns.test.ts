@@ -104,3 +104,105 @@ describe('Hermes chat runs', () => {
     );
   });
 });
+
+describe('canMemberSeeChatRun & buildChatRunSummaries', () => {
+  it('enforces owner, parents, and household visibility', async () => {
+    const { canMemberSeeChatRun } = await import('./_hermesRuns');
+    expect(canMemberSeeChatRun({ id: 'm1', role: 'admin' }, { owner_member_id: 'm1', visibility: 'owner' })).toBe(true);
+    expect(canMemberSeeChatRun({ id: 'm2', role: 'superadmin' }, { owner_member_id: 'm1', visibility: 'owner' })).toBe(false);
+    expect(canMemberSeeChatRun({ id: 'm2', role: 'admin' }, { owner_member_id: 'm1', visibility: 'parents' })).toBe(true);
+    expect(canMemberSeeChatRun({ id: 'c1', role: 'child' }, { owner_member_id: 'm1', visibility: 'parents' })).toBe(false);
+    expect(canMemberSeeChatRun({ id: 'c1', role: 'child' }, { owner_member_id: 'm1', visibility: 'household' })).toBe(true);
+  });
+
+  it('builds facts-only summaries with accurate undoable flags', async () => {
+    const { buildChatRunSummaries } = await import('./_hermesRuns');
+    const runs = [
+      {
+        id: 'run-1',
+        household_id: 'hh-1',
+        owner_member_id: 'm1',
+        visibility: 'owner' as const,
+        goal: 'Add milk',
+        status: 'completed' as const,
+        wait_reason: null,
+        current_step: 1,
+        pending_work: [],
+        blocker: null,
+        resume_after: null,
+        iteration_count: 1,
+        tool_call_count: 1,
+        last_error: null,
+        created_at: '2026-12-14T00:00:00Z',
+        updated_at: '2026-12-14T00:00:01Z',
+        completed_at: '2026-12-14T00:00:01Z',
+      },
+    ];
+    const steps = [
+      {
+        id: 'step-1',
+        run_id: 'run-1',
+        household_id: 'hh-1',
+        owner_member_id: 'm1',
+        step_index: 0,
+        attempt: 1,
+        idempotency_key: 'k1',
+        tool_name: 'addShopping',
+        tool_input: { name: 'Milk' },
+        status: 'verified' as const,
+        action_id: 'act-1',
+        result: { ok: true },
+        error_code: null,
+        error_message: null,
+        started_at: '2026-12-14T00:00:00Z',
+        finished_at: '2026-12-14T00:00:01Z',
+        created_at: '2026-12-14T00:00:00Z',
+      },
+    ];
+    const actionsById = new Map([
+      [
+        'act-1',
+        {
+          id: 'act-1',
+          household_id: 'hh-1',
+          owner_member_id: 'm1',
+          run_id: null,
+          observation_id: null,
+          visibility: 'owner' as const,
+          shared_at: null,
+          shared_by: null,
+          action_type: 'addShopping',
+          decision: 'auto' as const,
+          confidence: null,
+          payload: { name: 'Milk' },
+          evidence: { origin: 'hermes_chat' },
+          undo_payload: { targetKey: 'familyos_shopping', itemId: 's1', mode: 'remove', previousItem: null },
+          target_key: 'familyos_shopping',
+          target_item_id: 's1',
+          verified: true,
+          created_at: '2026-12-14T00:00:00Z',
+          updated_at: '2026-12-14T00:00:01Z',
+        },
+      ],
+    ]);
+    const memberSettings = {
+      emailVisibility: 'private' as const,
+      morningPush: false,
+      morningPushLocalTime: '07:30',
+      privateMode: false,
+      onDeviceUnsure: 'ask' as const,
+      rawEmailRetention: 'none' as const,
+      ownPageAccess: false,
+    };
+
+    const summaries = buildChatRunSummaries(runs, steps, actionsById, { id: 'm1', role: 'admin' }, memberSettings);
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0].steps[0]).toMatchObject({
+      toolName: 'addShopping',
+      status: 'verified',
+      actionId: 'act-1',
+      undoable: true,
+    });
+    expect(summaries[0]).not.toHaveProperty('reasoning');
+  });
+});
