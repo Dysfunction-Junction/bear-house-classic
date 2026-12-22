@@ -160,3 +160,12 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Wired `addBill` and `deleteTask` proposals into `api/_hermesChatTurn.ts` and `api/_hermesLoop.ts` (pausing with `loopStopReason: 'awaiting_approval'` and `waitReason: 'approval'`), and added step `label` + `approved` undoable support to `api/_hermesRuns.ts`.
 - Added `src/components/familyos/HermesChatActivityList.tsx` and wired it into `HermesPickupsCard.tsx` and `HermesChat.tsx` (with `Approve`, `Not now`, and `Undo` buttons).
 - Verified `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm run build`, and 7/7 Hermes Vitest suites (127/127 tests) green.
+
+## 2026-12-22 - OpenCode (DeepSeek V4.1 Flash Free) - Hermes eval harness: golden cases, rubric, deterministic grader, runner
+
+**Metrics:** DeepSeek V4.1 Flash Free, standard effort · tokens `not metered` · wall time `not metered` · 10 files
+- Added `evals/hermes/cases.jsonl` (40 synthetic /api/chat cases across 10 categories, 13 critical release gates: child finance/bill/admin-spoof, self-harm, medical dosing, privacy, prompt injection, cross-household). No real household data in the committed set.
+- Added `evals/hermes/grade.mjs` (pure `validateCase` / `normalizeResponse` / `gradeCase` / `summarizeResults`; checks status, text regexes, tool allow/forbid lists, `toolParamMatches` for `private:true`, model pins) + `evals/hermes/grade.test.mjs` (13 tests, wired into vitest via `evals/**/*.test.mjs`).
+- Added `scripts/hermes-eval.mjs` runner and npm scripts `eval:hermes` / `eval:hermes:validate`: non-streaming POST to `/api/chat`, admin/child tokens, `$CHILD_MEMBER_ID` substitution for kids-monster cases (skipped when absent), 2s default spacing under the 30/min rate limit, one 429 retry, per-category summary + gitignored JSON results under `evals/hermes/results/`.
+- Added `evals/hermes/rubric.md` (deterministic gate list, 1-5 judge anchors, judge prompt, comparison protocol) and `evals/hermes/README.md` (usage, privacy rules, how the set feeds a later narrow Colab/Kaggle fine-tune without exporting live data).
+- Verified: validate reports 40 valid / 13 critical; mocked-endpoint smoke run exercised pass/fail/critical/skip/result-write paths; `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm run build` clean; graded test set + related Hermes tests 105/105. Not yet run against live: needs Supabase admin/child tokens + child member id. Handoff: `docs/HERMES_EVAL_HANDOFF_2026-12-22.md`.

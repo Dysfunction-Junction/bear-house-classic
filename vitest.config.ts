@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['api/**/*.test.ts', 'src/**/*.test.ts', 'middleware.test.ts'],
+    include: ['api/**/*.test.ts', 'src/**/*.test.ts', 'middleware.test.ts', 'evals/**/*.test.mjs'],
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],

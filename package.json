@@ -16,7 +16,9 @@
     "bridge:status": "node scripts/subscription-bridge.mjs status",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "eval:hermes": "node scripts/hermes-eval.mjs",
+    "eval:hermes:validate": "node scripts/hermes-eval.mjs --validate"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.1",

@@ -29,7 +29,10 @@ dist-ssr
 .env*
 !.env.example
 
-# Local ops / handoff files — may contain plaintext credentials, never commit
+# Hermes eval run output - live runs can embed household data, never commit
+evals/hermes/results/
+
+# Local ops / handoff files - may contain plaintext credentials, never commit
 ha_audit_plan.md
 handoff-instructions.md
 ha_integrations.json
