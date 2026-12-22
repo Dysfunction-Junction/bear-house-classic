@@ -15,7 +15,14 @@ import {
   type HermesExecDeps,
   type HermesToolExecutionResult,
 } from './_hermesExec.js';
-import { savePrivateItem, type PrivateMember, type SavePrivateItemDeps } from './_hermesPrivateCore.js';
+import {
+  PRIVATE_ITEM_ROLES,
+  PRIVATE_UPDATE_LIST_BY_TOOL,
+  renamePrivateItem,
+  savePrivateItem,
+  type PrivateMember,
+  type SavePrivateItemDeps,
+} from './_hermesPrivateCore.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
@@ -235,6 +242,45 @@ export async function executeHermesChatTurn(
       const params = action.params ?? {};
 
       if (isPrivateAction(params)) {
+        if (Object.hasOwn(PRIVATE_UPDATE_LIST_BY_TOOL, action.type)) {
+          if (!PRIVATE_ITEM_ROLES.has(caller.role)) {
+            const msg = 'Only adults can keep items private right now. Nothing was saved.';
+            serverExecutedActions.push({ ...action, result: msg, ok: false, kind: 'report' });
+            modelToolFeedback.push(`${action.type}: failed — ${msg}`);
+            continue;
+          }
+          if (typeof params.shareWith === 'string' && params.shareWith.trim().length > 0) {
+            const msg = 'Sharing cannot be changed during a rename. Nothing was changed.';
+            serverExecutedActions.push({ ...action, result: msg, ok: false, kind: 'report' });
+            modelToolFeedback.push(`${action.type}: failed — ${msg}`);
+            continue;
+          }
+          const { list, valueKey } = PRIVATE_UPDATE_LIST_BY_TOOL[action.type];
+          const rawText = params[valueKey];
+          const newText = typeof rawText === 'string' ? rawText.trim() : '';
+          const match = typeof params.match === 'string' ? params.match : undefined;
+          const itemId = typeof params.id === 'string' ? params.id : undefined;
+          try {
+            const renamed = await renamePrivateItem(caller, { list, itemId, match, text: newText }, privateDeps);
+            if (renamed.ok) {
+              for (const [key, rows] of Object.entries(renamed.lists)) {
+                updatedLists[key] = rows;
+              }
+              const msg = `Renamed private item to "${renamed.newText}".`;
+              serverExecutedActions.push({ ...action, result: msg, ok: true, kind: 'report' });
+              modelToolFeedback.push(`${action.type}: verified — ${msg}`);
+            } else {
+              serverExecutedActions.push({ ...action, result: renamed.error, ok: false, kind: 'report' });
+              modelToolFeedback.push(`${action.type}: failed — ${renamed.error}`);
+            }
+          } catch (error) {
+            console.error('Hermes private rename threw in chat turn:', error);
+            const msg = 'Could not rename that private item. Please try again.';
+            serverExecutedActions.push({ ...action, result: msg, ok: false, kind: 'report' });
+            modelToolFeedback.push(`${action.type}: failed — ${msg}`);
+          }
+          continue;
+        }
         if (!Object.hasOwn(KEY_BY_TOOL, action.type)) {
           serverExecutedActions.push({
             ...action,

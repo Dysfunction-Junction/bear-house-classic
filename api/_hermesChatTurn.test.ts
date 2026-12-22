@@ -333,6 +333,110 @@ describe('executeHermesChatTurn hardening', () => {
     });
   });
 
+  it('renames a private task via updateTask private:true without touching shared tasks and holds back non-safe siblings', async () => {
+    const store = new Map<string, Record<string, unknown>[]>([
+      ['household_tasks:owner:m-admin', [{ id: 'priv-1', text: 'Buy gift', ownerMemberId: 'm-admin', visibility: 'owner' }]],
+      ['household_tasks', [{ id: 'shared-1', text: 'Buy gift' }]],
+    ]);
+    const upsertItem = vi.fn(async (_hh: string, key: string, item: Record<string, unknown>) => {
+      const next = [...(store.get(key) ?? []).filter((r) => r.id !== item.id), item];
+      store.set(key, next);
+      return next;
+    });
+    const getKey = vi.fn(async (key: string) => store.get(key) ?? []);
+
+    const res = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Rename my private gift task to Buy anniversary ring',
+        actions: [
+          { type: 'updateTask', params: { match: 'Buy gift', text: 'Buy anniversary ring', private: true } },
+          { type: 'addShopping', params: { name: 'Milk' } },
+        ],
+      },
+      { getKey, upsertItem },
+    );
+
+    expect(res.serverExecutedActions[0]).toMatchObject({
+      type: 'updateTask',
+      ok: true,
+      kind: 'report',
+      result: 'Renamed private item to "Buy anniversary ring".',
+    });
+    expect(res.serverExecutedActions[1]).toMatchObject({
+      type: 'addShopping',
+      ok: false,
+      kind: 'report',
+    });
+    expect(store.get('household_tasks:owner:m-admin')![0].text).toBe('Buy anniversary ring');
+    expect(store.get('household_tasks')![0].text).toBe('Buy gift');
+    expect(res.updatedLists['household_tasks:owner:m-admin']).toEqual([
+      expect.objectContaining({ id: 'priv-1', text: 'Buy anniversary ring' }),
+    ]);
+  });
+
+  it('denies private rename for child callers and rejects shareWith during rename', async () => {
+    const childRes = await executeHermesChatTurn({
+      caller: childCaller,
+      userText: 'Rename private task',
+      actions: [{ type: 'updateTask', params: { id: 'p1', text: 'New', private: true } }],
+    });
+    expect(childRes.serverExecutedActions[0]).toMatchObject({
+      type: 'updateTask',
+      ok: false,
+      result: 'Only adults can keep items private right now. Nothing was saved.',
+    });
+
+    const shareRes = await executeHermesChatTurn({
+      caller: adminCaller,
+      userText: 'Rename and share private task',
+      actions: [{ type: 'updateTask', params: { id: 'p1', text: 'New', private: true, shareWith: 'Sam' } }],
+    });
+    expect(shareRes.serverExecutedActions[0]).toMatchObject({
+      type: 'updateTask',
+      ok: false,
+      result: 'Sharing cannot be changed during a rename. Nothing was changed.',
+    });
+  });
+
+  it('rejects ambiguous private matches and non-string rename values', async () => {
+    const store = new Map<string, Record<string, unknown>[]>([
+      ['household_tasks:owner:m-admin', [
+        { id: 'priv-1', text: 'Buy birthday gift', ownerMemberId: 'm-admin', visibility: 'owner' },
+        { id: 'priv-2', text: 'Buy anniversary gift', ownerMemberId: 'm-admin', visibility: 'owner' },
+      ]],
+    ]);
+    const getKey = vi.fn(async (key: string) => store.get(key) ?? []);
+
+    const ambigRes = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Rename gift to socks',
+        actions: [{ type: 'updateTask', params: { match: 'gift', text: 'Buy socks', private: true } }],
+      },
+      { getKey },
+    );
+    expect(ambigRes.serverExecutedActions[0]).toMatchObject({
+      type: 'updateTask',
+      ok: false,
+      result: 'More than one private item matches "gift". Be more specific.',
+    });
+
+    const badTypeRes = await executeHermesChatTurn(
+      {
+        caller: adminCaller,
+        userText: 'Rename gift',
+        actions: [{ type: 'updateTask', params: { id: 'priv-1', text: true, private: true } }],
+      },
+      { getKey },
+    );
+    expect(badTypeRes.serverExecutedActions[0]).toMatchObject({
+      type: 'updateTask',
+      ok: false,
+      result: 'Enter a non-empty name (up to 1000 characters).',
+    });
+  });
+
   it('deduplicates getKey reads while stripping foreign owner items and generates distinct idempotency keys', async () => {
     const createRun = vi.fn().mockResolvedValue(makeRun('run-priv'));
     const transitionRun = vi.fn().mockRejectedValue(new Error('transition failed'));

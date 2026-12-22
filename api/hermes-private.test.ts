@@ -237,3 +237,106 @@ describe('finishing or deleting a private item', () => {
     expect(keysInUse()).toHaveLength(2);
   });
 });
+
+describe('renaming a private item', () => {
+  const shared = async () => {
+    const world = setup();
+    await world.as('m-alex')(add({ text: 'Original', private: true, shareWith: 'Sam' }));
+    return world;
+  };
+  const rename = (list: string, itemId: string, text: string) => ({ op: 'rename', list, itemId, text });
+
+  it.each([
+    ['addTask', { text: 'Old' }, 'household_tasks', 'text'],
+    ['addShopping', { name: 'Old' }, 'familyos_shopping', 'name'],
+    ['addAppointment', { person: 'Alex', title: 'Old' }, 'familyos_appointments', 'title'],
+    ['addPromise', { person: 'Alex', text: 'Old' }, 'family_promises', 'text'],
+    ['logEmotion', { person: 'Alex', emotion: 'Old' }, 'emotion_logs', 'feeling'],
+  ])('renames %s on the caller private list', async (tool, params, list, field) => {
+    const { store, as } = setup();
+    await as('m-alex')(add({ ...params, private: true }, tool));
+    const res = await as('m-alex')(rename(list, 'item-1', 'Updated name'));
+    expect(res.status).toBe(200);
+    expect(store.get(`${list}:owner:m-alex`)![0]).toMatchObject({ [field]: 'Updated name', ownerMemberId: 'm-alex' });
+    const body = await res.json() as { lists: Record<string, Item[]> };
+    expect(body.lists[`${list}:owner:m-alex`][0][field]).toBe('Updated name');
+  });
+
+  it('updates both copies when the creator renames a shared private item', async () => {
+    const { store, as } = await shared();
+    const res = await as('m-alex')(rename('household_tasks', 'item-1', 'Renamed by creator'));
+    expect(res.status).toBe(200);
+    expect(store.get('household_tasks:owner:m-alex')![0]).toMatchObject({ text: 'Renamed by creator', ownerMemberId: 'm-alex' });
+    expect(store.get('household_tasks:owner:m-sam')![0]).toMatchObject({ text: 'Renamed by creator', ownerMemberId: 'm-sam' });
+  });
+
+  it('updates only their own copy when a recipient renames a shared private item', async () => {
+    const { store, as } = await shared();
+    const res = await as('m-sam')(rename('household_tasks', 'item-1', 'Renamed by recipient'));
+    expect(res.status).toBe(200);
+    expect(store.get('household_tasks:owner:m-sam')![0]).toMatchObject({ text: 'Renamed by recipient', ownerMemberId: 'm-sam' });
+    expect(store.get('household_tasks:owner:m-alex')![0]).toMatchObject({ text: 'Original', ownerMemberId: 'm-alex' });
+  });
+
+  it('rejects a third party with 404 and blank text with 400', async () => {
+    const { store, as } = await shared();
+    expect((await as('m-jo')(rename('household_tasks', 'item-1', 'Hijack'))).status).toBe(404);
+    expect((await as('m-alex')(rename('household_tasks', 'item-1', '   '))).status).toBe(400);
+    expect(store.get('household_tasks:owner:m-alex')![0].text).toBe('Original');
+  });
+
+  it('returns the updated list even if a later read fails', async () => {
+    const { store, as } = setup();
+    await as('m-alex')(add({ text: 'Old', private: true }));
+    store.set('household_tasks:owner:m-alex', [...store.get('household_tasks:owner:m-alex')!, { id: 'keep', text: 'Another' }]);
+    let reads = 0;
+    const res = await as('m-alex', {
+      getKey: async (key) => (++reads === 1 ? store.get(key) : null),
+    })(rename('household_tasks', 'item-1', 'New'));
+    expect(res.status).toBe(200);
+    const rows = (await res.json() as { lists: Record<string, Item[]> }).lists['household_tasks:owner:m-alex'];
+    expect(rows.map((r) => [r.id, r.text])).toEqual([['keep', 'Another'], ['item-1', 'New']]);
+  });
+
+  it('prefers the authoritative upsert result so concurrent additions survive', async () => {
+    const { store, as } = setup();
+    await as('m-alex')(add({ text: 'Old', private: true }));
+    const res = await as('m-alex', {
+      upsertItem: async (_h, key, item) => {
+        const merged = [
+          { id: 'concurrent', text: 'Added in parallel' },
+          ...(store.get(key) ?? []).filter((r) => r.id !== item.id),
+          item,
+        ];
+        store.set(key, merged);
+        return merged;
+      },
+    })(rename('household_tasks', 'item-1', 'New'));
+    expect(res.status).toBe(200);
+    const rows = (await res.json() as { lists: Record<string, Item[]> }).lists['household_tasks:owner:m-alex'];
+    expect(rows.map((r) => r.id)).toEqual(['concurrent', 'item-1']);
+  });
+
+  it('rolls back the recipient copy when the creator upsert fails', async () => {
+    const { store, as } = await shared();
+    const res = await as('m-alex', {
+      upsertItem: async (_h, key, item) => {
+        if (key.endsWith('m-alex') && item.text === 'Renamed') throw new Error('write failed');
+        const next = [...(store.get(key) ?? []).filter((r) => r.id !== item.id), item];
+        store.set(key, next);
+        return next;
+      },
+    })(rename('household_tasks', 'item-1', 'Renamed'));
+    expect(res.status).toBe(502);
+    expect(store.get('household_tasks:owner:m-sam')![0].text).toBe('Original');
+    expect(store.get('household_tasks:owner:m-alex')![0].text).toBe('Original');
+  });
+
+  it('returns 502 instead of throwing when the initial read rejects', async () => {
+    const { as } = setup();
+    const res = await as('m-alex', {
+      getKey: async () => { throw new Error('db offline'); },
+    })(rename('household_tasks', 'item-1', 'New'));
+    expect(res.status).toBe(502);
+  });
+});

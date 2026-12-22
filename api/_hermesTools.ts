@@ -283,6 +283,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        private: PRIVACY_PROPS.private,
         match: { type: 'string', description: 'Partial title of the task to change' },
         id: { type: 'string', description: 'Exact task id if known' },
         text: { type: 'string', description: 'New title' },
@@ -299,6 +300,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        private: PRIVACY_PROPS.private,
         match: { type: 'string', description: 'Partial name of the shopping item' },
         id: { type: 'string', description: 'Exact shopping item id if known' },
         name: { type: 'string', description: 'New item name' },
@@ -329,6 +331,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     input_schema: {
       type: 'object',
       properties: {
+        private: PRIVACY_PROPS.private,
         match: { type: 'string', description: 'Partial title or type of the appointment' },
         id: { type: 'string', description: 'Exact appointment id if known' },
         title: { type: 'string', description: 'New appointment title' },

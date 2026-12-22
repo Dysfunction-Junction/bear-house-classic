@@ -2,6 +2,17 @@ import { defineConfig } from 'vitest/config';
 import path from 'path';
 
 export default defineConfig({
+  plugins: [
+    {
+      name: 'strip-mjs-shebang',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.endsWith('.mjs') && code.startsWith('#!')) {
+          return { code: code.replace(/^#![^\r\n]*(?:\r?\n)?/, '\n'), map: null };
+        }
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

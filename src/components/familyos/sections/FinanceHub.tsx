@@ -37,7 +37,23 @@ interface LinkedAccount {
   itemId: string;
 }
 
-const currentMonth = () => new Date().toISOString().slice(0, 7);
+function formatLocalYearMonth(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function parseYearMonth(ym: string): { year: number; monthIndex: number } | null {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return null;
+  return { year: y, monthIndex: m - 1 };
+}
+
+function formatYearMonth(ym: string, options: Intl.DateTimeFormatOptions): string {
+  const parsed = parseYearMonth(ym);
+  if (!parsed) return ym;
+  return new Date(parsed.year, parsed.monthIndex, 15).toLocaleDateString([], options);
+}
+
+const currentMonth = () => formatLocalYearMonth(new Date());
 
 const privateExpenseKey = (memberId: string) => `familyos_expenses_${memberId}`;
 
@@ -541,11 +557,11 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
  * works from (expenses already only ever contains bank-synced + manual
  * rows the caller is allowed to see, per useHouseholdExpenses above). */
 function trailingMonths(anchorMonth: string): string[] {
-  const now = new Date(anchorMonth + '-01');
-  return [3, 2, 1].map(i => {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    return d.toISOString().slice(0, 7);
-  });
+  const parsed = parseYearMonth(anchorMonth);
+  const now = new Date();
+  const baseYear = parsed?.year ?? now.getFullYear();
+  const baseMonthIndex = parsed?.monthIndex ?? now.getMonth();
+  return [3, 2, 1].map(i => formatLocalYearMonth(new Date(baseYear, baseMonthIndex - i, 15)));
 }
 
 function monthlyHistoryByCategory(expenses: Expense[], anchorMonth: string, categories: string[]): Record<string, number[]> {
@@ -673,10 +689,7 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
 
   const suggestBudget = (catName: string): number => {
     const now = new Date();
-    const months = [0, 1, 2].map(i => {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      return d.toISOString().slice(0, 7);
-    });
+    const months = [0, 1, 2].map(i => formatLocalYearMonth(new Date(now.getFullYear(), now.getMonth() - i, 15)));
     const totals = months.map(m =>
       expenses.filter(e => !e.deletedAt && e.category === catName && e.date.startsWith(m))
         .reduce((s, e) => s + e.amount, 0)
@@ -718,7 +731,7 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
       </div>
 
       <div className="flex items-center justify-between">
-        <span className="text-cream-400/60 text-sm">{new Date(month + '-01').toLocaleDateString([], { month: 'long', year: 'numeric' })}</span>
+        <span className="text-cream-400/60 text-sm">{formatYearMonth(month, { month: 'long', year: 'numeric' })}</span>
         <div className="flex gap-2">
           <button onClick={autoBuildBudget} disabled={building}
             className="flex items-center gap-1 bg-bark-700 hover:bg-bark-600 border border-honey-500/30 disabled:opacity-60 text-honey-300 text-xs px-2.5 py-1.5 rounded-lg transition focus-ring">
@@ -762,7 +775,7 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
           </div>
           <div className="flex justify-end">
             <button onClick={applySuggestion} className="bg-honey-500 hover:bg-honey-400 text-white text-xs px-3 py-1.5 rounded-lg transition focus-ring">
-              Apply to {new Date(month + '-01').toLocaleDateString([], { month: 'long' })}
+              Apply to {formatYearMonth(month, { month: 'long' })}
             </button>
           </div>
         </div>

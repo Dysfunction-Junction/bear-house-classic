@@ -12,7 +12,7 @@ import { formatLiveHouseholdData } from '@/lib/hermesLiveData';
 import { loadRoutines } from '@/lib/routines';
 import { inferDateFromText, parseHouseholdDate, upcomingWeekdays } from '@/lib/householdDates';
 import { isDayName, isMealType, planMealShopping } from '@/lib/mealShopping';
-import { PRIVATE_TOOLS, addPrivate, loadPrivateItems } from '@/lib/hermesPrivate';
+import { PRIVATE_TOOLS, addPrivate, loadPrivateItems, renamePrivate } from '@/lib/hermesPrivate';
 
 /** Noon in America/Chicago on the calendar day the model named. */
 export function toDueTimestamp(value: unknown, now = Date.now()): number | null {
@@ -34,7 +34,63 @@ export type ActionType = 'addTask'|'completeTask'|'uncompleteTask'|'deleteTask'|
 export interface ActionParams extends Record<string, any> {}
 export interface Action { type: ActionType; params: ActionParams }
 export interface ActionResult { result: string; ok: boolean; kind?: 'write' | 'read' | 'report' }
-async function savePrivately(type: string, params: Action['params']): Promise<ActionResult> {
+const PRIVATE_UPDATE_LIST_BY_TOOL: Record<string, { list: string; valueKey: string; labelField: 'text' | 'name' | 'title' }> = {
+  updateTask: { list: 'household_tasks', valueKey: 'text', labelField: 'text' },
+  updateShopping: { list: 'familyos_shopping', valueKey: 'name', labelField: 'name' },
+  updateAppointment: { list: 'familyos_appointments', valueKey: 'title', labelField: 'title' },
+};
+
+async function savePrivately(
+  type: string,
+  params: Action['params'],
+  currentMemberId?: string,
+  householdMembers: { id: string; name: string; role: string }[] = [],
+): Promise<ActionResult> {
+  if (Object.prototype.hasOwnProperty.call(PRIVATE_UPDATE_LIST_BY_TOOL, type) && params.private === true) {
+    const me = currentMemberId ? householdMembers.find((m) => m.id === currentMemberId) : undefined;
+    if (!currentMemberId || !me || !['admin', 'superadmin'].includes(me.role)) {
+      return { result: 'Only adults can keep items private right now. Nothing was saved.', ok: false, kind: 'report' };
+    }
+    if (typeof params.shareWith === 'string' && params.shareWith.trim().length > 0) {
+      return { result: 'Sharing cannot be changed during a rename. Nothing was changed.', ok: false, kind: 'report' };
+    }
+    const { list, valueKey, labelField } = PRIVATE_UPDATE_LIST_BY_TOOL[type];
+    const rawText = params[valueKey];
+    const nextText = typeof rawText === 'string' ? rawText.trim() : '';
+    if (!nextText) return { result: 'Enter a non-empty name to rename that private item.', ok: false, kind: 'report' };
+    const candidates = loadPrivateItems(currentMemberId)
+      .filter((row) => row.list === list)
+      .map((row) => row.item);
+    const id = typeof params.id === 'string' ? params.id.trim() : '';
+    const match = typeof params.match === 'string' ? params.match.trim() : '';
+    let found: (typeof candidates)[number] | undefined;
+    if (id) {
+      found = candidates.find((row) => row.id === id);
+    } else if (match) {
+      const needle = match.toLowerCase();
+      const exact = candidates.filter((row) => String(row[labelField] ?? '').trim().toLowerCase() === needle);
+      if (exact.length === 1) {
+        found = exact[0];
+      } else if (exact.length > 1) {
+        return { result: `More than one private item matches "${match}". Be more specific.`, ok: false, kind: 'report' };
+      } else {
+        const substr = candidates.filter((row) => String(row[labelField] ?? '').toLowerCase().includes(needle));
+        if (substr.length === 1) {
+          found = substr[0];
+        } else if (substr.length > 1) {
+          return { result: `More than one private item matches "${match}". Be more specific.`, ok: false, kind: 'report' };
+        } else {
+          found = findNearMatch(candidates, match, (row) => String(row[labelField] ?? ''));
+        }
+      }
+    }
+    if (!found) return { result: 'That private item was not found.', ok: false, kind: 'report' };
+    const renamed = await renamePrivate(list, found.id, nextText);
+    if (!renamed.ok) {
+      return { result: renamed.error ?? 'Could not rename that private item.', ok: false, kind: 'report' };
+    }
+    return { result: `Renamed private item to "${nextText}".`, ok: true, kind: 'report' };
+  }
   if (!PRIVATE_TOOLS.has(type)) {
     return { result: 'Only new tasks, shopping items, appointments, promises and moods can be private. Nothing was saved.', ok: false };
   }
@@ -65,7 +121,7 @@ export async function executeAction(
     const p = action.params;
 
     // Must come before anything below reads or writes the shared lists.
-    if (p.private || p.shareWith) return await savePrivately(action.type, p);
+    if (p.private || p.shareWith) return await savePrivately(action.type, p, currentMemberId, householdMembers);
     if (options?.privateTurn && !SAFE_WITH_PRIVATE.has(action.type)) {
       return { result: 'Held back so your private details stay private. If the family can see this one, ask for it in a separate message.', ok: false };
     }
