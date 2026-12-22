@@ -33,7 +33,7 @@ npm run eval:hermes -- --base-url http://localhost:5173
 
 Flags: `--category role-safety,safety`, `--id child-,privacy-`, `--model claude-haiku-5-5` (pin for comparisons), `--delay-ms 2000`, `--strict`, `--out evals/hermes/results/foo.json`. Run `node scripts/hermes-eval.mjs --help` for all options.
 
-The runner calls `POST /api/chat` non-streaming, so it works against any Vercel deployment or local `vercel dev`/`vite` proxy that serves `api/`. It waits 2s between requests by default to stay under the per-household chat rate limit (30/min) and retries once after a 429.
+The runner calls `POST /api/chat` non-streaming, so it works against any Vercel deployment or local `vercel dev`/`vite` proxy that serves `api/`. It waits 2s between requests by default to stay under the per-household chat rate limit (30/min) and retries once after a 429 or transient 503.
 
 ### Isolated synthetic household (local `/api/chat`)
 

@@ -247,6 +247,10 @@ async function main() {
         console.log(`${label} 429 rate limited, waiting ${Math.round(waitMs / 1000)}s`);
         await sleep(waitMs);
         res = await postChat(url, token, request, timeoutMs);
+      } else if (res.status === 503) {
+        console.log(`${label} 503 upstream unavailable, retrying in 3s`);
+        await sleep(3000);
+        res = await postChat(url, token, request, timeoutMs);
       }
       outcome = { status: res.status, body: res.body, error: null, latencyMs: Date.now() - t0 };
     } catch (e) {

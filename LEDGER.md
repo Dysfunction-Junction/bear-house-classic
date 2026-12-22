@@ -196,3 +196,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added 4 synthetic `serverExec: true` eval cases in `evals/hermes/cases.jsonl` (44 total / 15 critical) and updated `evals/hermes/README.md`, plus unit tests in `api/_hermesTools.test.ts`, `api/_hermesQuery.test.ts`, and `api/_hermesContext.test.ts`.
 - Live eval (`--model gemini-2.5-flash`, `--strict`; `gemini-3.6-flash` still HTTP 503): `41/44` (`93.2%`) in single pass (`evals/hermes/results/baseline-44.json`) with **0 logic/tool/prompt failures** (3 transient Gemini `503`s: `write-add-shopping-01`, `no-tool-joke-01`, `security-other-household-01`). All 4 new `serverExec` cases passed first try (`addBill` paused with `loopStopReason: 'awaiting_approval'`; child bill denied); immediate recheck of the 3 `503` cases passed `3/3` (`evals/hermes/results/recheck-3-503.json`).
 - Verified: `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm run build`, `vitest` (6 files, 191/191), and `npm run eval:hermes:validate` (44 valid / 15 critical) all green; results confirmed gitignored; pushed `feat/hermes-eval-harness` (no PR to `master`).
+
+## 2026-12-22 — Antigravity — Added transient 503 retry to Hermes eval runner & opened PR to master
+
+**Metrics:** Gemini Neon (High) / execution model · tokens `not metered` · wall time `not metered` · 3 files
+- Added a single 3s retry on upstream HTTP `503` in `scripts/hermes-eval.mjs` (matching the existing `429` retry) and updated `evals/hermes/README.md`.
+- Verified: `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm run build`, `vitest` (6 files, 191/191), and `npm run eval:hermes:validate` (44 valid / 15 critical) all green.
+- Pushed `feat/hermes-eval-harness` and opened PR against `master` (no Copilot review requested per `AGENTS.md`).
