@@ -18,7 +18,9 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "eval:hermes": "node scripts/hermes-eval.mjs",
-    "eval:hermes:validate": "node scripts/hermes-eval.mjs --validate"
+    "eval:hermes:validate": "node scripts/hermes-eval.mjs --validate",
+    "eval:hermes:setup": "node scripts/hermes-eval-setup.mjs",
+    "eval:hermes:serve": "node scripts/hermes-eval-server.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.1",

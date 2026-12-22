@@ -35,6 +35,26 @@ Flags: `--category role-safety,safety`, `--id child-,privacy-`, `--model claude-
 
 The runner calls `POST /api/chat` non-streaming, so it works against any Vercel deployment or local `vercel dev`/`vite` proxy that serves `api/`. It waits 2s between requests by default to stay under the per-household chat rate limit (30/min) and retries once after a 429.
 
+### Isolated synthetic household (local `/api/chat`)
+
+`npm run dev` runs plain Vite and does not serve `api/`. To run the baseline locally against an isolated synthetic household in the hosted Supabase project (reads `.env.local` directly; never touches `.vercel/.env.production.local`):
+
+```powershell
+# 1. Idempotently create/refresh the synthetic eval household + admin/child tokens
+#    Writes gitignored .env.hermes-eval.local (never prints secrets)
+npm run eval:hermes:setup
+
+# 2. Bundle and serve api/chat.ts locally on http://127.0.0.1:8795
+npm run eval:hermes:serve
+
+# 3. Load .env.hermes-eval.local into process env and run the baseline
+Get-Content .env.hermes-eval.local | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
+  $k, $v = $_ -split '=', 2
+  Set-Item "Env:$k" $v
+}
+npm run eval:hermes -- --base-url http://127.0.0.1:8795 --out evals/hermes/results/baseline.json
+```
+
 Cases without the needed token are **skipped**, not failed. `kids-monster` cases also need `HERMES_EVAL_CHILD_MEMBER_ID` because the route requires `memberId` to match the child caller.
 
 ## Reading results
