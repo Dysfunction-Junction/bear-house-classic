@@ -24,6 +24,17 @@ describe('Gemini function declarations', () => {
     expect(clearWeek?.parameters).toBeUndefined();
   });
 
+  it('exposes genericAction domain fields including homeMaintenance dates', () => {
+    const generic = decls.find((d) => d.name === 'genericAction');
+    const params = (generic?.parameters?.properties as { params?: { properties?: Record<string, { type?: string }> } } | undefined)?.params;
+    expect(params?.properties?.item?.type).toBe('string');
+    expect(params?.properties?.lastDone?.type).toBe('string');
+    expect(params?.properties?.nextDue?.type).toBe('string');
+    expect(params?.properties?.recurring?.type).toBe('boolean');
+    expect(params?.properties?.wantsToWatch?.type).toBe('boolean');
+    expect(JSON.stringify(decls)).not.toMatch(/maxLength|minLength|minimum|maximum|additionalProperties/);
+  });
+
   it('parses function-call args that arrive as a JSON string', () => {
     expect(coerceGeminiArgs('{"text":"Feed the dog"}')).toEqual({ text: 'Feed the dog' });
     expect(coerceGeminiArgs({ domain: 'pantry', op: 'add', params: '{"name":"milk"}' }).params).toEqual({ name: 'milk' });

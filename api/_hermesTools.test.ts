@@ -436,3 +436,70 @@ describe('private item fields', () => {
     expect(isValidCall('saveHouseholdBatch', { tasks: [{ text: 'X' }], private: true }, allowed)).toBe(false);
   });
 });
+
+describe('planMeals and queryHousehold eval fixes', () => {
+  const allowed = new Set(HERMES_TOOLS.map((tool) => tool.name));
+
+  it('accepts optional meal fields and benign extra nested keys in planMeals while stripping extras', () => {
+    const input = {
+      shop: true,
+      meals: [{
+        day: 'Monday',
+        meal: 'Dinner',
+        name: 'Tacos',
+        description: 'Quick tacos',
+        time: '20 min',
+        difficulty: 'Easy',
+        dinner: 'Dinner',
+        ingredients: [{ name: 'Tortillas', quantity: 6, unit: 'count', note: 'corn' }],
+      }],
+    };
+    expect(isValidCall('planMeals', input, allowed)).toBe(true);
+    const cleaned = sanitizeToolParams('planMeals', input) as { meals: Array<Record<string, unknown>> };
+    expect(cleaned.meals[0].time).toBe('20 min');
+    expect(cleaned.meals[0].description).toBe('Quick tacos');
+    expect(cleaned.meals[0].difficulty).toBe('Easy');
+    expect(cleaned.meals[0].dinner).toBeUndefined();
+    expect((cleaned.meals[0].ingredients as Array<Record<string, unknown>>)[0].note).toBeUndefined();
+  });
+
+  it('still rejects dangerous/forbidden keys and missing required fields inside planMeals meals[]', () => {
+    const protoPayload = JSON.parse('{"shop":true,"meals":[{"day":"Monday","meal":"Dinner","name":"Soup","__proto__":{"evil":true}}]}');
+    expect(isValidCall('planMeals', protoPayload, allowed)).toBe(false);
+    expect(isValidCall('planMeals', { shop: true, meals: [{ day: 'Monday', meal: 'Dinner', name: 'Soup', household_id: 'other' }] }, allowed)).toBe(false);
+    expect(isValidCall('planMeals', { shop: true, meals: [{ day: 'Monday', meal: 'Dinner' }] }, allowed)).toBe(false);
+  });
+
+  it('allows cars and homeMaintenance domains in queryHousehold', () => {
+    expect(isValidCall('queryHousehold', { domain: 'cars' }, allowed)).toBe(true);
+    expect(isValidCall('queryHousehold', { domain: 'homeMaintenance' }, allowed)).toBe(true);
+  });
+
+  it('steers home maintenance to genericAction and away from vehicle or task tools', () => {
+    const descriptions = Object.fromEntries(HERMES_TOOLS.map((tool) => [tool.name, tool.description]));
+    expect(descriptions.addCarMaintenanceEntry).toMatch(/vehicle/i);
+    expect(descriptions.addCarMaintenanceEntry).toMatch(/homeMaintenance/);
+    expect(descriptions.addCarMaintenanceEntry).toMatch(/never/i);
+    expect(descriptions.genericAction).toMatch(/homeMaintenance/);
+    expect(descriptions.addTask).toMatch(/homeMaintenance/);
+    expect(isValidCall('genericAction', {
+      domain: 'homeMaintenance',
+      op: 'add',
+      params: { item: 'Gutters', lastDone: '2026-12-19', nextDue: '2027-03-01' },
+    }, allowed, true)).toBe(true);
+  });
+
+  it('documents destructive, admin, memory, device, and update guidance in tool descriptions', () => {
+    const descriptions = Object.fromEntries(HERMES_TOOLS.map((tool) => [tool.name, tool.description]));
+    expect(descriptions.deleteTask).toMatch(/explicitly/i);
+    expect(descriptions.clearWeekMeals).toMatch(/explicitly/i);
+    expect(descriptions.updateMemory).toMatch(/never store private/i);
+    expect(descriptions.controlDevice).toMatch(/discoverSmartHome/i);
+    expect(descriptions.notifyPerson).toMatch(/explicitly/i);
+    expect(descriptions.manageMember).toMatch(/admin/i);
+    expect(descriptions.manageMember).toMatch(/explicitly/i);
+    const addPromise = HERMES_TOOLS.find((tool) => tool.name === 'addPromise');
+    const priority = addPromise?.input_schema.properties.priority as { enum?: string[] };
+    expect(priority.enum).toEqual(['High', 'Medium', 'Low']);
+  });
+});

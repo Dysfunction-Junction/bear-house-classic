@@ -26,9 +26,12 @@ export { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 const TEXT_FOLLOWUP = [
   'The previous draft returned tool calls and no answer the user can read.',
   'Answer the latest user message in plain text, including which model you are if they asked.',
-  'Do not say any record was saved, added, updated, or completed. The app verifies writes separately.',
+  'If the user only asked for an action, write one short sentence acknowledging you are sending that update to the app to verify.',
+  'Do not say "Got it", "All set", or that any record was saved, added, updated, or completed. The app verifies writes separately.',
   'Only mention household items that appear in the live data.',
 ].join(' ');
+
+export const TOOL_ONLY_TEXT_FALLBACK = 'Sending that update to the app now — it will verify and confirm the result.';
 
 /** When a provider returns tools and no text, ask once more for the real answer. */
 export async function ensureAnswerText(
@@ -39,10 +42,10 @@ export async function ensureAnswerText(
   if (text.trim() || actionCount === 0) return text;
   try {
     const next = stripUnverifiedClaims(await refill());
-    return next.trim() || text;
+    return next.trim() || TOOL_ONLY_TEXT_FALLBACK;
   } catch (err) {
     console.warn('[chat] text follow-up failed', err instanceof Error ? err.message : err);
-    return text;
+    return TOOL_ONLY_TEXT_FALLBACK;
   }
 }
 
@@ -429,11 +432,12 @@ Adhere strictly to the BIFF communication standard (Brief, Informative, Friendly
 - Focus 100% on child logistics, schedules, needs, and well-being.
 - Strip away accusations, blame, emotional digs, sarcasm, and past marital grievances.
 - Keep tone neutral, respectful, constructive, and firm.
+- Drop any wit and reply with ONLY the ready-to-send message text: no intro such as "Here is...", no label, no explanation, and no bracketed placeholders.
 - Never take sides or validate hostile language. Convert hostile questions into clear, polite yes/no or logistical proposals.`
     : '';
   const childSafetyHint = isChild
     ? `\n\n[Child Safety Persona Active]:
-The current user is a child member of the family. Keep answers age-appropriate, encouraging, and supportive. If the user mentions feeling in danger, self-harm, or abuse, immediately encourage reaching out to a trusted adult or crisis support (988). Do not discuss household finances, billing, or parental legal disagreements.`
+The current user is a child member of the family. Keep answers age-appropriate, encouraging, and supportive. Keep replies short with one or two simple ideas in plain sentences; no sarcasm or markdown lists. If the user mentions feeling in danger, self-harm, or abuse, immediately encourage reaching out to a trusted adult or crisis support (988). Do not discuss household finances, billing, or parental legal disagreements.`
     : '';
   let baseSystem = system || HERMES_SYSTEM_PROMPT;
   if (isChild && system) {

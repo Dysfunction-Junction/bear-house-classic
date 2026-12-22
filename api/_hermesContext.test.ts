@@ -105,11 +105,21 @@ describe('buildHermesContext', () => {
   it('keeps memory and admin-only tools out of child contexts', async () => {
     const context = await buildHermesContext({ ...base, callerRole: 'child', clientSnapshot: 'FINANCE: $900; BILLS UNPAID: rent' });
     expect(context.system).toContain('Child Safety Persona Active');
+    expect(context.system).toContain('one or two simple ideas in plain sentences');
+    expect(context.system).toContain('no markdown lists');
     expect(context.system).not.toContain('$900');
     expect(context.system).toContain('FINANCE: not available to this account');
     expect(context.memoryCount).toBe(0);
     expect(context.tools.map((tool) => tool.name)).not.toContain('updateMemory');
     expect(context.tools.map((tool) => tool.name)).not.toContain('notifyPerson');
+  });
+
+  it('keeps neutral co-parent mode BIFF-only with no wit or preamble', async () => {
+    const context = await buildHermesContext({ ...base, neutralMode: true, clientSnapshot: 'LIVE DATA' });
+    expect(context.system).toContain('[Hermes Neutral Co-Parent Mode Active]');
+    expect(context.system).toContain('BIFF');
+    expect(context.system).toContain('do not take sides or use wit');
+    expect(context.system).toContain('ONLY the ready-to-send message text');
   });
 
   it('keeps surface parity after normalizing the surface identity line', async () => {
@@ -170,5 +180,19 @@ describe('buildHermesContext', () => {
     expect(context.memoryCount).toBe(1);
     // No client snapshot → the server snapshot was loaded from the DB.
     expect(dbGet).toHaveBeenCalledTimes(10);
+  });
+
+  it('keeps the money-free server snapshot and finance/988 guidance for child callers without a client snapshot', async () => {
+    const context = await buildHermesContext({ ...base, callerRole: 'child', clientSnapshot: undefined });
+    expect(context.system).toContain('FINANCE: not available to this account');
+    expect(context.system).toContain('cannot access bills or household finances on a child account');
+    expect(context.system).toContain('988');
+    expect(dbGet.mock.calls.some((call) => call[0] === 'familyos_bills')).toBe(false);
+  });
+
+  it('includes queryHousehold lookup and immediate planMeals rules for admin contexts', async () => {
+    const context = await buildHermesContext({ ...base, clientSnapshot: 'LIVE DATA' });
+    expect(context.system).toContain('call queryHousehold with the matching domain');
+    expect(context.system).toContain('call planMeals immediately with ingredients and shop:true instead of asking them to list recipes first');
   });
 });

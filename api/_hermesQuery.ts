@@ -30,6 +30,8 @@ const DOMAIN_KEY_MAP: Record<string, string> = {
   activities: HERMES_SNAPSHOT_KEYS.activities,
   promises: HERMES_SNAPSHOT_KEYS.promises,
   homework: 'familyos_homework',
+  cars: 'familyos_cars',
+  homemaintenance: 'familyos_home_maintenance',
 };
 
 const MAX_SHARED_ITEMS = 40;
@@ -39,8 +41,9 @@ const MAX_SUMMARY_CHARS = 2000;
 function formatItemLine(raw: unknown): string {
   if (!raw || typeof raw !== 'object') return `- ${String(raw)}`;
   const item = raw as Record<string, unknown>;
+  const vehicleLabel = [item.year, item.make, item.model].filter(Boolean).join(' ');
   const label = String(
-    item.text || item.name || item.title || item.feeling || item.context || item.label || item.id || '(item)',
+    item.text || item.name || item.title || item.nickname || vehicleLabel || item.feeling || item.context || item.label || item.id || '(item)',
   );
   const parts: string[] = [label];
   if (item.completed === true) parts.push('[done]');

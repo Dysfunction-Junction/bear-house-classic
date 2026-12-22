@@ -64,4 +64,21 @@ describe('executeServerQueryHousehold', () => {
     expect(res.ok).toBe(false);
     expect(res.result).toContain('Unknown household domain');
   });
+
+  it('reads familyos_cars and familyos_home_maintenance', async () => {
+    const getKey = vi.fn().mockImplementation(async (key: string) => {
+      if (key === 'familyos_cars') return [{ id: 'c1', year: 2020, make: 'Subaru', model: 'Outback' }];
+      if (key === 'familyos_home_maintenance') return [{ id: 'h1', name: 'Replace HVAC filter' }];
+      return [];
+    });
+    const carsRes = await executeServerQueryHousehold(adminCaller, { domain: 'cars' }, { getKey });
+    expect(carsRes.ok).toBe(true);
+    expect(carsRes.modelSummary).toContain('2020 Subaru Outback');
+    expect(getKey).toHaveBeenCalledWith('familyos_cars', 'hh-1');
+
+    const homeRes = await executeServerQueryHousehold(adminCaller, { domain: 'homeMaintenance' }, { getKey });
+    expect(homeRes.ok).toBe(true);
+    expect(homeRes.modelSummary).toContain('Replace HVAC filter');
+    expect(getKey).toHaveBeenCalledWith('familyos_home_maintenance', 'hh-1');
+  });
 });

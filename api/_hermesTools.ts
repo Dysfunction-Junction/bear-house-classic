@@ -35,7 +35,7 @@ const PRIVACY_PROPS = {
 export const HERMES_TOOLS: ToolDefinition[] = [
   {
     name: 'addTask',
-    description: 'Add a new household task or chore.',
+    description: 'Add a new household task or chore. For home or property maintenance records (gutters, HVAC, roof), use genericAction with domain "homeMaintenance" instead.',
     input_schema: {
       type: 'object',
       properties: {
@@ -87,7 +87,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'deleteTask',
-    description: 'Delete a task entirely from the task list.',
+    description: 'Permanently delete a task from the task list. Use ONLY when the user explicitly asks to delete or remove a task; to mark it done, use completeTask.',
     input_schema: {
       type: 'object',
       properties: {
@@ -128,13 +128,13 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'addBill',
-    description: 'Track a household bill or recurring payment.',
+    description: 'Track a new household bill or recurring payment. Use updateBill to change an existing bill instead of adding a duplicate.',
     input_schema: {
       type: 'object',
       properties: {
         name: { type: 'string', maxLength: 200, description: 'Name of the bill or payee' },
         amount: { type: 'number', minimum: 0, description: 'Dollar amount of the bill' },
-        dueDate: { type: 'string', description: 'Due date in YYYY-MM-DD format' },
+        dueDate: { type: 'string', description: 'Due day as YYYY-MM-DD in America/Chicago' },
         recurring: { type: 'boolean', description: 'Whether this is a recurring monthly bill' },
         category: { type: 'string', description: 'Bill category, e.g. Utilities, Insurance' },
       },
@@ -180,7 +180,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
         person: { type: 'string', description: 'Person the promise was made to' },
         text: { type: 'string', description: 'The promise description' },
         dueDate: { type: 'string', description: 'Optional due date in YYYY-MM-DD format' },
-        priority: { type: 'string', description: 'Priority level, e.g. High, Medium, Low' },
+        priority: { type: 'string', enum: ['High', 'Medium', 'Low'], description: 'Priority level' },
       },
       required: ['person', 'text'],
     },
@@ -213,7 +213,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'updateMemory',
-    description: 'Store an important long-term fact or preference about the family.',
+    description: 'Store an important long-term household fact or preference. Never store private, secret, or sensitive content here; if the user asks to keep something private, use the single-item private tools instead.',
     input_schema: {
       type: 'object',
       properties: {
@@ -227,7 +227,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'clearWeekMeals',
-    description: 'Reset the entire week meal plan back to empty.',
+    description: 'Reset the entire week meal plan to empty. Destructive: use ONLY when the user explicitly asks to clear, wipe, or reset the whole week of meals.',
     input_schema: {
       type: 'object',
       properties: {},
@@ -279,65 +279,65 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'updateTask',
-    description: 'Change an existing task (due date, person, priority, or title). Use this instead of adding a second copy.',
+    description: 'Change an existing task (due date, person, priority, category, or title). Provide match or id plus the fields to change. Use this instead of adding a second copy.',
     input_schema: {
       type: 'object',
       properties: {
         match: { type: 'string', description: 'Partial title of the task to change' },
         id: { type: 'string', description: 'Exact task id if known' },
         text: { type: 'string', description: 'New title' },
-        person: { type: 'string' },
-        priority: { type: 'string', enum: ['High', 'Medium', 'Low'] },
+        person: { type: 'string', description: 'New assignee name' },
+        priority: { type: 'string', enum: ['High', 'Medium', 'Low'], description: 'New priority' },
         dueDate: { type: 'string', description: 'New due day as YYYY-MM-DD in America/Chicago' },
-        category: { type: 'string' },
+        category: { type: 'string', description: 'New task category' },
       },
     },
   },
   {
     name: 'updateShopping',
-    description: 'Change an existing shopping item (name or quantity) instead of adding a duplicate.',
+    description: 'Change an existing shopping item (name, quantity, or assignee). Provide match or id plus the fields to change instead of adding a duplicate.',
     input_schema: {
       type: 'object',
       properties: {
         match: { type: 'string', description: 'Partial name of the shopping item' },
-        id: { type: 'string' },
-        name: { type: 'string' },
-        quantity: { type: 'string' },
-        assignedTo: { type: 'string' },
+        id: { type: 'string', description: 'Exact shopping item id if known' },
+        name: { type: 'string', description: 'New item name' },
+        quantity: { type: 'string', description: 'New quantity with optional unit' },
+        assignedTo: { type: 'string', description: 'New person assigned to pick it up' },
       },
     },
   },
   {
     name: 'updateBill',
-    description: 'Change a saved bill, including its due date or amount. Use this when the user corrects a bill that is already tracked.',
+    description: 'Change a saved bill, including its due date or amount. Provide match or id plus the fields to change. Use this when the user corrects a bill that is already tracked.',
     input_schema: {
       type: 'object',
       properties: {
         match: { type: 'string', description: 'Partial bill name' },
-        id: { type: 'string' },
-        name: { type: 'string' },
-        amount: { type: 'number' },
+        id: { type: 'string', description: 'Exact bill id if known' },
+        name: { type: 'string', description: 'New bill or payee name' },
+        amount: { type: 'number', description: 'New dollar amount' },
         dueDate: { type: 'string', description: 'New due day as YYYY-MM-DD in America/Chicago' },
-        recurring: { type: 'boolean' },
-        category: { type: 'string' },
+        recurring: { type: 'boolean', description: 'Whether this is a recurring monthly bill' },
+        category: { type: 'string', description: 'Bill category, e.g. Utilities, Insurance' },
       },
     },
   },
   {
     name: 'updateAppointment',
-    description: 'Change a saved appointment, including its day or time. Use this instead of adding a second appointment.',
+    description: 'Change a saved appointment, including its day or time. Provide match or id plus the fields to change. Use this instead of adding a second appointment.',
     input_schema: {
       type: 'object',
       properties: {
         match: { type: 'string', description: 'Partial title or type of the appointment' },
-        id: { type: 'string' },
-        title: { type: 'string' },
-        person: { type: 'string' },
+        id: { type: 'string', description: 'Exact appointment id if known' },
+        title: { type: 'string', description: 'New appointment title' },
+        person: { type: 'string', description: 'New family member the appointment is for' },
         date: { type: 'string', description: 'New day as YYYY-MM-DD in America/Chicago' },
         time: { type: 'string', description: 'New time as HH:mm in America/Chicago' },
-        type: { type: 'string' },
-        doctor: { type: 'string' },
-        notes: { type: 'string' },
+        type: { type: 'string', description: 'Appointment type, e.g. Dentist, Vet, Meeting' },
+        doctor: { type: 'string', description: 'Doctor or provider name' },
+        notes: { type: 'string', description: 'Updated notes or location' },
       },
     },
   },
@@ -435,6 +435,9 @@ export const HERMES_TOOLS: ToolDefinition[] = [
               meal: { type: 'string', enum: ['Breakfast', 'Lunch', 'Dinner'] },
               name: { type: 'string' },
               cook: { type: 'string' },
+              description: { type: 'string' },
+              time: { type: 'string' },
+              difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard'] },
               servings: { type: 'number' },
               ingredients: {
                 type: 'array',
@@ -474,13 +477,13 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'queryHousehold',
-    description: 'Read one household list in full when the live-data summary is not enough. Use this before naming items you have not seen. Domain "private" reads only this person\'s private Hermes items — never offer it for shared lists.',
+    description: 'Read one household list in full when the live-data summary is not enough. Use this before naming items you have not seen. Domain "cars" is for vehicle records and "homeMaintenance" is for home or property upkeep. Domain "private" reads only this person\'s private Hermes items — never offer it for shared lists.',
     input_schema: {
       type: 'object',
       properties: {
         domain: {
           type: 'string',
-          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework', 'private'],
+          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework', 'cars', 'homeMaintenance', 'private'],
         },
       },
       required: ['domain'],
@@ -506,13 +509,13 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'addCarMaintenanceEntry',
-    description: 'Log maintenance, service, or repairs on a household vehicle.',
+    description: 'Log maintenance, service, or repairs on a household VEHICLE (car, truck, van, SUV) only. Never use this for home or property maintenance (gutters, HVAC, roof, appliances): use genericAction with domain "homeMaintenance" instead.',
     input_schema: {
       type: 'object',
       properties: {
-        carMatch: { type: 'string', description: 'Name or model of the vehicle' },
-        type: { type: 'string', description: 'Service type, e.g. Oil Change, Tire Rotation' },
-        date: { type: 'string', description: 'Date of service in YYYY-MM-DD' },
+        carMatch: { type: 'string', description: 'Name, nickname, or model of an existing household vehicle' },
+        type: { type: 'string', description: 'Vehicle service type, e.g. Oil Change, Tire Rotation' },
+        date: { type: 'string', description: 'Date of service as YYYY-MM-DD in America/Chicago' },
         mileage: { type: 'string', description: 'Odometer mileage' },
         notes: { type: 'string', description: 'Service details or notes' },
       },
@@ -521,36 +524,36 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'genericAction',
-    description: 'Perform an add, update, delete, or clear operation on any registered domain (pantry, medications, homework, bucketList, etc.).',
+    description: 'Add, update, delete, or clear records in a registered list that has no dedicated tool. Use dedicated tools first for tasks, shopping, bills, appointments, promises, emotions, and vehicles. Use genericAction for homeMaintenance (home/property upkeep such as gutters, HVAC, roof), pantry, medications, homework, grades, kidsActivities, allowance, expenses, budget, petLog, qualityActivities, bucketList, watchlist, games, moments, askParents, and messages. Only use delete or clear when the user explicitly asks to remove or wipe records.',
     input_schema: {
       type: 'object',
       properties: {
         domain: {
           type: 'string',
-          description: 'Registered domain name (e.g. pantry, medications, homework, games, allowance, expenses, qualityActivities)',
+          description: 'Registered domain name. For home or property maintenance use "homeMaintenance"; other examples: pantry, medications, homework, grades, kidsActivities, allowance, expenses, budget, petLog, qualityActivities.',
         },
         op: {
           type: 'string',
           enum: ['add', 'update', 'delete', 'clear'],
           description: 'Operation to perform',
         },
-        match: { type: 'string', description: 'Match criteria for update/delete' },
+        match: { type: 'string', description: 'Text to match for update/delete (at least 3 characters)' },
         id: { type: 'string', description: 'Exact ID for update/delete' },
-        params: { type: 'object', description: 'Fields to set or update' },
+        params: { type: 'object', description: 'Domain-specific fields to set. For homeMaintenance use { item, category, lastDone, nextDue, notes } with dates as YYYY-MM-DD. For pantry { name, quantity, unit, category }; homework { kid, subject, task, dueDate, status }; medications { person, name, dosage, frequency, nextRefill, notes }; expenses { amount, category, paidBy, date, notes }; budget { name, budgeted, month }; petLog { type, date, notes, nextDue }; qualityActivities { name, person, duration, scheduledAt }.' },
       },
       required: ['domain', 'op'],
     },
   },
   {
     name: 'controlDevice',
-    description: 'Control a verified Home Assistant smart home device.',
+    description: 'Control a verified Home Assistant smart home device. Call discoverSmartHome first to get the exact entity ID and domain; never guess an entity ID. Use only when the user asks to change a device.',
     input_schema: {
       type: 'object',
       properties: {
         domain: {
           type: 'string',
           enum: ['light', 'switch', 'lock', 'climate', 'fan', 'cover'],
-          description: 'Device domain',
+          description: 'Device domain; must match the prefix of the entity ID',
         },
         service: {
           type: 'string',
@@ -559,7 +562,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
         },
         entityId: {
           type: 'string',
-          description: 'Exact Home Assistant entity_id (e.g. light.kitchen)',
+          description: 'Exact entity_id from discoverSmartHome (e.g. light.kitchen); must start with the domain',
         },
       },
       required: ['domain', 'service', 'entityId'],
@@ -567,7 +570,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'discoverSmartHome',
-    description: 'Query available Home Assistant devices and entity IDs.',
+    description: 'List available Home Assistant devices and their exact entity IDs. Call this before controlDevice when the entity ID is not already known.',
     input_schema: {
       type: 'object',
       properties: {},
@@ -575,7 +578,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'notifyPerson',
-    description: 'Send a high-priority push notification directly to a family member.',
+    description: 'Send a high-priority push notification directly to a family member. Use ONLY when the user explicitly asks to notify or message that person.',
     input_schema: {
       type: 'object',
       properties: {
@@ -588,7 +591,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'manageMember',
-    description: 'Admin operation to remove a member or update a member role.',
+    description: 'Admin-only operation to remove a household member or change a member role. Use ONLY when an admin explicitly asks to remove someone or change their role.',
     input_schema: {
       type: 'object',
       properties: {
@@ -902,7 +905,6 @@ function fits(v: unknown, p: any): boolean {
       const o = v as Record<string, unknown>;
       for (const k of Object.getOwnPropertyNames(o)) {
         if (DANGEROUS_KEYS.has(k) || FORBIDDEN_PARAM_KEYS.has(k)) return false;
-        if (p.properties && (!own(p.properties, k) || !p.properties[k])) return false;
       }
       if (p.required && !p.required.every((k: string) => o[k] != null && o[k] !== '')) return false;
       if (p.properties) {

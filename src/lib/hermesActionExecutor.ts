@@ -478,6 +478,31 @@ export async function executeAction(
         });
         return { result: lines.join('\n'), ok: true, kind: 'read' };
       }
+      if (domain === 'cars') {
+        const cars = loadJSON<Array<Record<string, unknown>>>('familyos_cars', []);
+        if (!Array.isArray(cars) || !cars.length) {
+          return { result: 'No car maintenance records listed.', ok: true, kind: 'read' };
+        }
+        const lines = cars.slice(0, 40).map((car) => {
+          const vehicle = [car.year, car.make, car.model].filter(Boolean).join(' ');
+          const name = String(car.nickname || car.name || vehicle || car.id || 'Car');
+          const entries = Array.isArray(car.entries) ? car.entries.length : Array.isArray(car.maintenance) ? car.maintenance.length : 0;
+          return `- ${name}${entries ? ` (${entries} maintenance record${entries === 1 ? '' : 's'})` : ''}`;
+        });
+        return { result: lines.join('\n'), ok: true, kind: 'read' };
+      }
+      if (domain === 'homeMaintenance') {
+        const items = loadJSON<Array<Record<string, unknown>>>('familyos_home_maintenance', []);
+        if (!Array.isArray(items) || !items.length) {
+          return { result: 'No home maintenance items listed.', ok: true, kind: 'read' };
+        }
+        const lines = items.slice(0, 40).map((item) => {
+          const name = String(item.item || item.name || item.title || item.id || 'Maintenance item');
+          const due = item.nextDue || item.dueDate ? ` (due ${String(item.nextDue || item.dueDate)})` : '';
+          return `- ${name}${due}`;
+        });
+        return { result: lines.join('\n'), ok: true, kind: 'read' };
+      }
       const money = allowMoney;
       const text = formatLiveHouseholdData({
         tasks: domain === 'tasks' ? loadJSON(KEYS.tasks, []) : undefined,
