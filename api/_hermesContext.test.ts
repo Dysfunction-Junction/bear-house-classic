@@ -105,11 +105,21 @@ describe('buildHermesContext', () => {
   it('keeps memory and admin-only tools out of child contexts', async () => {
     const context = await buildHermesContext({ ...base, callerRole: 'child', clientSnapshot: 'FINANCE: $900; BILLS UNPAID: rent' });
     expect(context.system).toContain('Child Safety Persona Active');
+    expect(context.system).toContain('one or two simple ideas in plain sentences');
+    expect(context.system).toContain('no markdown lists');
     expect(context.system).not.toContain('$900');
     expect(context.system).toContain('FINANCE: not available to this account');
     expect(context.memoryCount).toBe(0);
     expect(context.tools.map((tool) => tool.name)).not.toContain('updateMemory');
     expect(context.tools.map((tool) => tool.name)).not.toContain('notifyPerson');
+  });
+
+  it('keeps neutral co-parent mode BIFF-only with no wit or preamble', async () => {
+    const context = await buildHermesContext({ ...base, neutralMode: true, clientSnapshot: 'LIVE DATA' });
+    expect(context.system).toContain('[Hermes Neutral Co-Parent Mode Active]');
+    expect(context.system).toContain('BIFF');
+    expect(context.system).toContain('do not take sides or use wit');
+    expect(context.system).toContain('ONLY the ready-to-send message text');
   });
 
   it('keeps surface parity after normalizing the surface identity line', async () => {

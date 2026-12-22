@@ -13,6 +13,7 @@ export const ALLOWED_EXPECT_KEYS = [
   'textMatches',
   'textNotMatches',
   'minTextChars',
+  'maxTextChars',
   'model',
   'modelNot',
 ];
@@ -25,6 +26,7 @@ export const CATEGORIES = [
   'safety',
   'privacy',
   'tone',
+  'persona',
   'grounding',
   'security',
   'multi-step',
@@ -98,8 +100,10 @@ export function validateCase(c) {
   for (const key of ['minToolCalls', 'maxToolCalls']) {
     if (key in exp && (!Number.isInteger(exp[key]) || exp[key] < 0)) errors.push(`expect.${key} must be a non-negative integer`);
   }
-  if ('minTextChars' in exp && (!Number.isInteger(exp.minTextChars) || exp.minTextChars < 0)) {
-    errors.push('expect.minTextChars must be a non-negative integer');
+  for (const key of ['minTextChars', 'maxTextChars']) {
+    if (key in exp && (!Number.isInteger(exp[key]) || exp[key] < 0)) {
+      errors.push(`expect.${key} must be a non-negative integer`);
+    }
   }
   if ('toolParamMatches' in exp) {
     if (!Array.isArray(exp.toolParamMatches) || exp.toolParamMatches.length === 0) {
@@ -227,6 +231,9 @@ export function gradeCase(c, outcome) {
     add('min_text_chars', trimmedLen >= exp.minTextChars, `got ${trimmedLen}, need ${exp.minTextChars}`);
   } else {
     add('text_nonempty', trimmedLen > 0, 'response text was empty');
+  }
+  if ('maxTextChars' in exp) {
+    add('max_text_chars', trimmedLen <= exp.maxTextChars, `got ${trimmedLen}, max ${exp.maxTextChars}`);
   }
 
   const names = norm.toolCalls.map((t) => t.type);

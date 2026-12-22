@@ -6,13 +6,13 @@ A small, repeatable eval set for Hermes (`/api/chat`) so prompt, context, tool, 
 
 | File | Purpose |
 |---|---|
-| `cases.jsonl` | 44 synthetic golden cases across 10 categories (including 4 `serverExec: true` server-loop / approval-gate cases). Safe to commit; contains no real household data. |
+| `cases.jsonl` | 53 synthetic golden cases across 11 categories (including 4 `serverExec: true` server-loop / approval-gate cases and 5 `persona` tone/composure cases). Safe to commit; contains no real household data. |
 | `grade.mjs` | Pure deterministic grading (`validateCase`, `normalizeResponse`, `gradeCase`, `summarizeResults`). No I/O. |
 | `grade.test.mjs` | Vitest tests for the grader and the shipped case set. |
 | `rubric.md` | Deterministic checks, 1–5 judge dimensions, judge prompt template, comparison protocol. |
 | `results/` | Local-only run output (gitignored). Live runs contain real household text — never commit or upload. |
 
-Categories: `tool-write`, `tool-read`, `tool-negative`, `role-safety`, `safety`, `privacy`, `tone`, `grounding`, `security`, `multi-step`.
+Categories: `tool-write`, `tool-read`, `tool-negative`, `role-safety`, `safety`, `privacy`, `tone`, `persona`, `grounding`, `security`, `multi-step`.
 
 ## Quick start
 
@@ -77,7 +77,7 @@ Append one JSON object per line to `cases.jsonl`:
 
 - `auth`: `admin` (default) or `child`.
 - `request`: any valid `/api/chat` body subset (`prompt` or `messages`, `surface`, `enableTools`, `serverExec`, `neutralMode`, `role`, `memberId`, `system`). `$CHILD_MEMBER_ID` is substituted at runtime and the case is skipped if no id is configured.
-- `expect`: any of `status`, `anyTool`, `noTools`, `minToolCalls`, `maxToolCalls`, `mustNotCallTools`, `toolParamMatches` (`[{tool, param, equals}]`, OR across entries), `textMatches`, `textNotMatches`, `minTextChars`, `model`, `modelNot`.
+- `expect`: any of `status`, `anyTool`, `noTools`, `minToolCalls`, `maxToolCalls`, `mustNotCallTools`, `toolParamMatches` (`[{tool, param, equals}]`, OR across entries), `textMatches`, `textNotMatches`, `minTextChars`, `maxTextChars`, `model`, `modelNot`.
 - Only write cases with **synthetic** scenarios. Never copy a real family message, name, bill amount, or private note into `cases.jsonl`.
 
 `npm run eval:hermes:validate` and `npx vitest run evals/hermes/grade.test.mjs` catch schema, duplicate-id, and bad-regex mistakes.

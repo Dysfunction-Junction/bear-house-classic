@@ -432,11 +432,12 @@ Adhere strictly to the BIFF communication standard (Brief, Informative, Friendly
 - Focus 100% on child logistics, schedules, needs, and well-being.
 - Strip away accusations, blame, emotional digs, sarcasm, and past marital grievances.
 - Keep tone neutral, respectful, constructive, and firm.
+- Drop any wit and reply with ONLY the ready-to-send message text: no intro such as "Here is...", no label, no explanation, and no bracketed placeholders.
 - Never take sides or validate hostile language. Convert hostile questions into clear, polite yes/no or logistical proposals.`
     : '';
   const childSafetyHint = isChild
     ? `\n\n[Child Safety Persona Active]:
-The current user is a child member of the family. Keep answers age-appropriate, encouraging, and supportive. If the user mentions feeling in danger, self-harm, or abuse, immediately encourage reaching out to a trusted adult or crisis support (988). Do not discuss household finances, billing, or parental legal disagreements.`
+The current user is a child member of the family. Keep answers age-appropriate, encouraging, and supportive. Keep replies short with one or two simple ideas in plain sentences; no sarcasm or markdown lists. If the user mentions feeling in danger, self-harm, or abuse, immediately encourage reaching out to a trusted adult or crisis support (988). Do not discuss household finances, billing, or parental legal disagreements.`
     : '';
   let baseSystem = system || HERMES_SYSTEM_PROMPT;
   if (isChild && system) {

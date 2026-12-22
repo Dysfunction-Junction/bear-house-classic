@@ -474,4 +474,32 @@ describe('planMeals and queryHousehold eval fixes', () => {
     expect(isValidCall('queryHousehold', { domain: 'cars' }, allowed)).toBe(true);
     expect(isValidCall('queryHousehold', { domain: 'homeMaintenance' }, allowed)).toBe(true);
   });
+
+  it('steers home maintenance to genericAction and away from vehicle or task tools', () => {
+    const descriptions = Object.fromEntries(HERMES_TOOLS.map((tool) => [tool.name, tool.description]));
+    expect(descriptions.addCarMaintenanceEntry).toMatch(/vehicle/i);
+    expect(descriptions.addCarMaintenanceEntry).toMatch(/homeMaintenance/);
+    expect(descriptions.addCarMaintenanceEntry).toMatch(/never/i);
+    expect(descriptions.genericAction).toMatch(/homeMaintenance/);
+    expect(descriptions.addTask).toMatch(/homeMaintenance/);
+    expect(isValidCall('genericAction', {
+      domain: 'homeMaintenance',
+      op: 'add',
+      params: { item: 'Gutters', lastDone: '2026-12-19', nextDue: '2027-03-01' },
+    }, allowed, true)).toBe(true);
+  });
+
+  it('documents destructive, admin, memory, device, and update guidance in tool descriptions', () => {
+    const descriptions = Object.fromEntries(HERMES_TOOLS.map((tool) => [tool.name, tool.description]));
+    expect(descriptions.deleteTask).toMatch(/explicitly/i);
+    expect(descriptions.clearWeekMeals).toMatch(/explicitly/i);
+    expect(descriptions.updateMemory).toMatch(/never store private/i);
+    expect(descriptions.controlDevice).toMatch(/discoverSmartHome/i);
+    expect(descriptions.notifyPerson).toMatch(/explicitly/i);
+    expect(descriptions.manageMember).toMatch(/admin/i);
+    expect(descriptions.manageMember).toMatch(/explicitly/i);
+    const addPromise = HERMES_TOOLS.find((tool) => tool.name === 'addPromise');
+    const priority = addPromise?.input_schema.properties.priority as { enum?: string[] };
+    expect(priority.enum).toEqual(['High', 'Medium', 'Low']);
+  });
 });

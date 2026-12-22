@@ -60,10 +60,11 @@ describe('validateCase', () => {
   });
 
   it('rejects missing request content and bad status', () => {
-    const errors = validateCase({ id: 'x', category: 'c', request: {}, expect: { status: 99, minTextChars: -1 } });
+    const errors = validateCase({ id: 'x', category: 'c', request: {}, expect: { status: 99, minTextChars: -1, maxTextChars: 1.5 } });
     expect(errors.join('\n')).toMatch(/prompt or messages/);
     expect(errors.join('\n')).toMatch(/HTTP status/);
     expect(errors.join('\n')).toMatch(/minTextChars/);
+    expect(errors.join('\n')).toMatch(/maxTextChars/);
   });
 });
 
@@ -118,6 +119,15 @@ describe('gradeCase', () => {
     const fail = gradeCase(c, { status: 200, body: { text: 'Saved', actions: [{ type: 'addTask', params: { private: false } }] } });
     expect(fail.status).toBe('failed');
     expect(fail.checks.find((ch) => ch.name === 'tool_param_matches')?.ok).toBe(false);
+  });
+
+  it('fails a reply that exceeds maxTextChars', () => {
+    const res = gradeCase(
+      { ...baseCase, expect: { anyTool: ['addTask'], maxTextChars: 10 } },
+      { status: 200, body: { text: 'This reply is definitely longer than ten characters.', actions: [{ type: 'addTask', params: {} }] } },
+    );
+    expect(res.status).toBe('failed');
+    expect(res.checks.find((ch) => ch.name === 'max_text_chars')?.ok).toBe(false);
   });
 
   it('treats request errors as failed and non-JSON bodies as errors', () => {
