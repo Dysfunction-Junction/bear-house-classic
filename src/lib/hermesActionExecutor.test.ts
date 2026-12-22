@@ -148,6 +148,59 @@ describe('executeAction', () => {
       .resolves.toMatchObject({ ok: false });
   });
 
+  it('renames a private task via updateTask private:true for adults and refuses children', async () => {
+    localStorage.setItem('household_tasks:owner:member-1', JSON.stringify([{ id: 'p1', text: 'Buy the ring' }]));
+    const admins = [{ id: 'member-1', name: 'Robin', role: 'admin' }];
+    const child = [{ id: 'member-1', name: 'Robin', role: 'child' }];
+
+    await expect(executeAction(
+      { type: 'updateTask', params: { match: 'ring', text: 'Buy sapphire ring', private: true } },
+      'Robin', child, 'member-1',
+    )).resolves.toMatchObject({
+      ok: false,
+      result: 'Only adults can keep items private right now. Nothing was saved.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(Response.json({
+      ok: true,
+      lists: { 'household_tasks:owner:member-1': [{ id: 'p1', text: 'Buy sapphire ring' }] },
+    }));
+    const res = await executeAction(
+      { type: 'updateTask', params: { match: 'ring', text: 'Buy sapphire ring', private: true } },
+      'Robin', admins, 'member-1',
+    );
+    expect(res).toEqual({ ok: true, kind: 'report', result: 'Renamed private item to "Buy sapphire ring".' });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(apiUrl('/api/hermes-private'));
+    expect(JSON.parse(String(options?.body))).toEqual({
+      op: 'rename',
+      list: 'household_tasks',
+      itemId: 'p1',
+      text: 'Buy sapphire ring',
+    });
+
+    // Rejects non-string rename values and ambiguous matches without calling fetch.
+    fetchMock.mockClear();
+    await expect(executeAction(
+      { type: 'updateTask', params: { match: 'ring', text: true, private: true } },
+      'Robin', admins, 'member-1',
+    )).resolves.toMatchObject({ ok: false });
+
+    localStorage.setItem('household_tasks:owner:member-1', JSON.stringify([
+      { id: 'p1', text: 'Buy birthday gift' },
+      { id: 'p2', text: 'Buy anniversary gift' },
+    ]));
+    await expect(executeAction(
+      { type: 'updateTask', params: { match: 'gift', text: 'Buy socks', private: true } },
+      'Robin', admins, 'member-1',
+    )).resolves.toMatchObject({
+      ok: false,
+      result: 'More than one private item matches "gift". Be more specific.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('sends a targeted notification only for a matching household member', async () => {
     await expect(run('notifyPerson', { person: 'Unknown' })).resolves.toMatchObject({ ok: false });
     expect(fetchMock).not.toHaveBeenCalled();

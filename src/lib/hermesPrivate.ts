@@ -78,6 +78,10 @@ export function changePrivate(op: 'complete' | 'delete', list: string, itemId: s
   return send({ op, list, itemId });
 }
 
+export function renamePrivate(list: string, itemId: string, text: string): Promise<PrivateResult> {
+  return send({ op: 'rename', list, itemId, text });
+}
+
 export function loadPrivateItems(memberId: string) {
   return PRIVATE_LISTS.flatMap((kind) =>
     loadJSON<PrivateItem[]>(`${kind.list}:owner:${memberId}`, [])

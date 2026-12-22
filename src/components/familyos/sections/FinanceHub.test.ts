@@ -6,12 +6,15 @@ import {
   buttonByText, click, hasButton, renderEl, selectValue, setupHarness, teardownHarness, typeInto, type Harness,
 } from '@/test/renderHarness';
 
-const MONTH = new Date().toISOString().slice(0, 7);
-const prevMonth = (n: number) => {
-  const d = new Date();
-  d.setMonth(d.getMonth() - n);
-  return d.toISOString().slice(0, 7);
+const localYearMonth = (offsetMonths = 0) => {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() - offsetMonths, 15);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
+const MONTH = localYearMonth(0);
+const MONTH_NAME = new Date(new Date().getFullYear(), new Date().getMonth(), 15).toLocaleDateString([], { month: 'long' });
+const MONTH_YEAR_LABEL = new Date(new Date().getFullYear(), new Date().getMonth(), 15).toLocaleDateString([], { month: 'long', year: 'numeric' });
+const prevMonth = (n: number) => localYearMonth(n);
 
 const deps = vi.hoisted(() => ({
   role: 'admin' as string | null,
@@ -256,7 +259,7 @@ describe('FinanceHub budget tab', () => {
     await click(buttonByText(h.host, 'Build with AI'));
     expect(h.host.textContent).toContain('Suggested budget');
     expect(h.host.textContent).toContain('plain 3-month average');
-    await click(buttonByText(h.host, 'Apply to December'));
+    await click(buttonByText(h.host, `Apply to ${MONTH_NAME}`));
     const stored = JSON.parse(localStorage.getItem('familyos_budget') || '[]');
     expect(stored.find((b: any) => b.name === 'Food')?.budgeted).toBe(150);
   });
@@ -270,8 +273,14 @@ describe('FinanceHub budget tab', () => {
     await click(buttonByText(h.host, 'Budget'));
     await click(buttonByText(h.host, 'Build with AI'));
     expect(h.host.textContent).toContain('Built on-device (Gemini Nano)');
-    await click(buttonByText(h.host, 'Apply to December'));
+    await click(buttonByText(h.host, `Apply to ${MONTH_NAME}`));
     const stored = JSON.parse(localStorage.getItem('familyos_budget') || '[]');
     expect(stored.find((b: any) => b.name === 'Housing')?.budgeted).toBe(1000);
+  });
+
+  it('renders the current local month label without UTC rollback', async () => {
+    await renderEl(h, createElement(FinanceHub));
+    await click(buttonByText(h.host, 'Budget'));
+    expect(h.host.textContent).toContain(MONTH_YEAR_LABEL);
   });
 });

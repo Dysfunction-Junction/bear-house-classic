@@ -34,11 +34,16 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+function localYmd(offsetDays: number): string {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 function futureDate(days: number): string {
-  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  return localYmd(days);
 }
 function pastDate(days: number): string {
-  return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  return localYmd(-days);
 }
 
 function seedDevices() {

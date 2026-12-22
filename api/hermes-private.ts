@@ -16,7 +16,7 @@ import { dbGet, dbGetHouseholdMembersByHouseholdId, resolveCallerMember } from '
 import { dbFamilyDataRemoveItem, dbFamilyDataUpsertItem } from './_hermesDb.js';
 import { KEY_BY_TOOL } from './_hermesExec.js';
 import { ownerPrivateKey } from './_hermesPrivacy.js';
-import { savePrivateItem } from './_hermesPrivateCore.js';
+import { renamePrivateItem, savePrivateItem } from './_hermesPrivateCore.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { json, methodNotAllowed, rateLimitExceeded, unauthorized } from './_responseHelpers.js';
 
@@ -40,6 +40,12 @@ const BodySchema = z.union([
     op: z.enum(['complete', 'delete']),
     list: z.enum(Object.values(KEY_BY_TOOL) as [string, ...string[]]),
     itemId: z.string().min(1).max(200),
+  }),
+  z.object({
+    op: z.literal('rename'),
+    list: z.enum(Object.values(KEY_BY_TOOL) as [string, ...string[]]),
+    itemId: z.string().min(1).max(200),
+    text: z.string().trim().min(1).max(1000),
   }),
 ]);
 
@@ -76,6 +82,19 @@ export function createHermesPrivateHandler(deps: HermesPrivateDeps = {}) {
       const value = await getKey(key, householdId);
       return Array.isArray(value) ? (value as Item[]) : [];
     };
+
+    if (body.data.op === 'rename') {
+      const renamed = await renamePrivateItem(caller, body.data, {
+        getMembers,
+        getKey,
+        upsertItem,
+        removeItem,
+        generateId,
+        now,
+      });
+      if (!renamed.ok) return refuse(renamed.error, renamed.status);
+      return json({ ok: true, lists: renamed.lists });
+    }
 
     if (body.data.op !== 'add') {
       const { op, list, itemId } = body.data;

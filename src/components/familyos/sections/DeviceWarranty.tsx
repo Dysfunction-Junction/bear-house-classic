@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Smartphone, ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
-import { loadJSON, saveJSON, uid, canDelete, formatDueBadge, householdPersons } from '@/lib/familyos';
+import { loadJSON, saveJSON, uid, canDelete, formatDueBadge, householdPersons, parseDateInput } from '@/lib/familyos';
 import { onSyncUpdate } from '@/lib/sync';
 import { useAppContext } from '@/contexts/AppContext';
 import { DEVICES_STORAGE_KEY } from './deviceWarrantyKeys';
@@ -36,6 +36,9 @@ const BADGE_TONE: Record<string, string> = {
 
 function toTs(dateStr: string): number | null {
   if (!dateStr) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) {
+    return parseDateInput(dateStr.trim());
+  }
   const t = new Date(dateStr).getTime();
   return Number.isNaN(t) ? null : t;
 }
