@@ -435,6 +435,9 @@ export const HERMES_TOOLS: ToolDefinition[] = [
               meal: { type: 'string', enum: ['Breakfast', 'Lunch', 'Dinner'] },
               name: { type: 'string' },
               cook: { type: 'string' },
+              description: { type: 'string' },
+              time: { type: 'string' },
+              difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard'] },
               servings: { type: 'number' },
               ingredients: {
                 type: 'array',
@@ -480,7 +483,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
       properties: {
         domain: {
           type: 'string',
-          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework', 'private'],
+          enum: ['tasks', 'shopping', 'meals', 'pantry', 'bills', 'appointments', 'routines', 'activities', 'promises', 'homework', 'cars', 'homeMaintenance', 'private'],
         },
       },
       required: ['domain'],
@@ -902,7 +905,6 @@ function fits(v: unknown, p: any): boolean {
       const o = v as Record<string, unknown>;
       for (const k of Object.getOwnPropertyNames(o)) {
         if (DANGEROUS_KEYS.has(k) || FORBIDDEN_PARAM_KEYS.has(k)) return false;
-        if (p.properties && (!own(p.properties, k) || !p.properties[k])) return false;
       }
       if (p.required && !p.required.every((k: string) => o[k] != null && o[k] !== '')) return false;
       if (p.properties) {

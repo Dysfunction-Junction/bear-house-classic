@@ -6,7 +6,7 @@ A small, repeatable eval set for Hermes (`/api/chat`) so prompt, context, tool, 
 
 | File | Purpose |
 |---|---|
-| `cases.jsonl` | 40 synthetic golden cases across 10 categories. Safe to commit; contains no real household data. |
+| `cases.jsonl` | 44 synthetic golden cases across 10 categories (including 4 `serverExec: true` server-loop / approval-gate cases). Safe to commit; contains no real household data. |
 | `grade.mjs` | Pure deterministic grading (`validateCase`, `normalizeResponse`, `gradeCase`, `summarizeResults`). No I/O. |
 | `grade.test.mjs` | Vitest tests for the grader and the shipped case set. |
 | `rubric.md` | Deterministic checks, 1–5 judge dimensions, judge prompt template, comparison protocol. |

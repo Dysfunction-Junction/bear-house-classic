@@ -182,7 +182,7 @@ describe('buildHermesContext', () => {
 
   it('includes queryHousehold lookup and immediate planMeals rules for admin contexts', async () => {
     const context = await buildHermesContext({ ...base, clientSnapshot: 'LIVE DATA' });
-    expect(context.system).toContain('call queryHousehold to look it up before saying it is not listed');
+    expect(context.system).toContain('call queryHousehold with the matching domain');
     expect(context.system).toContain('call planMeals immediately with ingredients and shop:true instead of asking them to list recipes first');
   });
 });

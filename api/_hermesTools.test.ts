@@ -436,3 +436,42 @@ describe('private item fields', () => {
     expect(isValidCall('saveHouseholdBatch', { tasks: [{ text: 'X' }], private: true }, allowed)).toBe(false);
   });
 });
+
+describe('planMeals and queryHousehold eval fixes', () => {
+  const allowed = new Set(HERMES_TOOLS.map((tool) => tool.name));
+
+  it('accepts optional meal fields and benign extra nested keys in planMeals while stripping extras', () => {
+    const input = {
+      shop: true,
+      meals: [{
+        day: 'Monday',
+        meal: 'Dinner',
+        name: 'Tacos',
+        description: 'Quick tacos',
+        time: '20 min',
+        difficulty: 'Easy',
+        dinner: 'Dinner',
+        ingredients: [{ name: 'Tortillas', quantity: 6, unit: 'count', note: 'corn' }],
+      }],
+    };
+    expect(isValidCall('planMeals', input, allowed)).toBe(true);
+    const cleaned = sanitizeToolParams('planMeals', input) as { meals: Array<Record<string, unknown>> };
+    expect(cleaned.meals[0].time).toBe('20 min');
+    expect(cleaned.meals[0].description).toBe('Quick tacos');
+    expect(cleaned.meals[0].difficulty).toBe('Easy');
+    expect(cleaned.meals[0].dinner).toBeUndefined();
+    expect((cleaned.meals[0].ingredients as Array<Record<string, unknown>>)[0].note).toBeUndefined();
+  });
+
+  it('still rejects dangerous/forbidden keys and missing required fields inside planMeals meals[]', () => {
+    const protoPayload = JSON.parse('{"shop":true,"meals":[{"day":"Monday","meal":"Dinner","name":"Soup","__proto__":{"evil":true}}]}');
+    expect(isValidCall('planMeals', protoPayload, allowed)).toBe(false);
+    expect(isValidCall('planMeals', { shop: true, meals: [{ day: 'Monday', meal: 'Dinner', name: 'Soup', household_id: 'other' }] }, allowed)).toBe(false);
+    expect(isValidCall('planMeals', { shop: true, meals: [{ day: 'Monday', meal: 'Dinner' }] }, allowed)).toBe(false);
+  });
+
+  it('allows cars and homeMaintenance domains in queryHousehold', () => {
+    expect(isValidCall('queryHousehold', { domain: 'cars' }, allowed)).toBe(true);
+    expect(isValidCall('queryHousehold', { domain: 'homeMaintenance' }, allowed)).toBe(true);
+  });
+});

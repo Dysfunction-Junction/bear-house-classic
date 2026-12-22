@@ -173,7 +173,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const truthRules = [
     '═══ TRUTH RULES ═══',
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
-    'When the user asks to search or check household records for a topic not shown in the live summary (such as car maintenance, registration, history, or private items), call queryHousehold to look it up before saying it is not listed.',
+    'When the user asks to search or check household records for a topic not shown in the live summary (such as car maintenance, registration, home maintenance, history, or private items), call queryHousehold with the matching domain (cars, homeMaintenance, tasks, appointments, activities, homework, private, etc.) before saying it is not listed.',
     'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
     'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
     'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing. Their existing private items, when listed in context or asked about, may be discussed with them only: use queryHousehold with domain "private" to read them.',
