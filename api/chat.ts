@@ -26,9 +26,12 @@ export { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 const TEXT_FOLLOWUP = [
   'The previous draft returned tool calls and no answer the user can read.',
   'Answer the latest user message in plain text, including which model you are if they asked.',
-  'Do not say any record was saved, added, updated, or completed. The app verifies writes separately.',
+  'If the user only asked for an action, write one short sentence acknowledging you are sending that update to the app to verify.',
+  'Do not say "Got it", "All set", or that any record was saved, added, updated, or completed. The app verifies writes separately.',
   'Only mention household items that appear in the live data.',
 ].join(' ');
+
+export const TOOL_ONLY_TEXT_FALLBACK = 'Sending that update to the app now — it will verify and confirm the result.';
 
 /** When a provider returns tools and no text, ask once more for the real answer. */
 export async function ensureAnswerText(
@@ -39,10 +42,10 @@ export async function ensureAnswerText(
   if (text.trim() || actionCount === 0) return text;
   try {
     const next = stripUnverifiedClaims(await refill());
-    return next.trim() || text;
+    return next.trim() || TOOL_ONLY_TEXT_FALLBACK;
   } catch (err) {
     console.warn('[chat] text follow-up failed', err instanceof Error ? err.message : err);
-    return text;
+    return TOOL_ONLY_TEXT_FALLBACK;
   }
 }
 

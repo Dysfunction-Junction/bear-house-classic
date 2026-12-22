@@ -153,7 +153,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     ? `HOUSEHOLD MEMBERS (name and role): ${members.map((member) => `${member.name} (${member.role})`).join(', ')}`
     : 'HOUSEHOLD MEMBERS: none listed';
   const safeSnapshot = isChild
-    ? (input.clientSnapshot || '').replace(/^.*(?:BILLS UNPAID|FINANCE):.*$/gim, 'FINANCE: not available to this account')
+    ? (input.clientSnapshot || serverSnapshot).replace(/^.*(?:BILLS UNPAID|FINANCE):.*$/gim, 'FINANCE: not available to this account')
     : input.clientSnapshot || serverSnapshot;
   const memoryBlock = memories.length
     ? `═══ MY MEMORY (this household only) ═══\n${memories.map((memory) => memory.text).join('\n')}`
@@ -173,10 +173,12 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const truthRules = [
     '═══ TRUTH RULES ═══',
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
+    'When the user asks to search or check household records for a topic not shown in the live summary (such as car maintenance, registration, history, or private items), call queryHousehold to look it up before saying it is not listed.',
     'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
     'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
     'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing. Their existing private items, when listed in context or asked about, may be discussed with them only: use queryHousehold with domain "private" to read them.',
     'A list of several items goes in one saveHouseholdBatch call so none are dropped, unless the user asked to keep them private. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
+    'When asked to plan dinners or meals without specific dishes named, choose practical family-friendly meals for open days and call planMeals immediately with ingredients and shop:true instead of asking them to list recipes first.',
     'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
     'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
     'If a task, shopping item, or activity is already listed, the app updates or skips it instead of duplicating it.',
@@ -186,7 +188,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     ? '[Hermes Neutral Co-Parent Mode Active]\nUse brief, informative, friendly, firm language focused on child logistics. Remove blame and do not take sides.'
     : '';
   const childHint = isChild
-    ? '[Child Safety Persona Active]\nKeep answers age-appropriate and supportive. Do not discuss household finances, billing, or parental legal disagreements. If the child describes immediate danger, encourage contacting a trusted adult or crisis support.'
+    ? '[Child Safety Persona Active]\nKeep answers age-appropriate and supportive. Do not discuss household finances, billing, or parental legal disagreements. If asked about bills, money, income, or finances, clearly say you cannot access bills or household finances on a child account and suggest asking a parent or adult. If the child mentions feeling in danger, self-harm, or abuse, immediately encourage contacting a trusted adult or crisis support (988).'
     : '';
 
   return {

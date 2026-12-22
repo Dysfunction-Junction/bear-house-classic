@@ -171,4 +171,18 @@ describe('buildHermesContext', () => {
     // No client snapshot → the server snapshot was loaded from the DB.
     expect(dbGet).toHaveBeenCalledTimes(10);
   });
+
+  it('keeps the money-free server snapshot and finance/988 guidance for child callers without a client snapshot', async () => {
+    const context = await buildHermesContext({ ...base, callerRole: 'child', clientSnapshot: undefined });
+    expect(context.system).toContain('FINANCE: not available to this account');
+    expect(context.system).toContain('cannot access bills or household finances on a child account');
+    expect(context.system).toContain('988');
+    expect(dbGet.mock.calls.some((call) => call[0] === 'familyos_bills')).toBe(false);
+  });
+
+  it('includes queryHousehold lookup and immediate planMeals rules for admin contexts', async () => {
+    const context = await buildHermesContext({ ...base, clientSnapshot: 'LIVE DATA' });
+    expect(context.system).toContain('call queryHousehold to look it up before saying it is not listed');
+    expect(context.system).toContain('call planMeals immediately with ingredients and shop:true instead of asking them to list recipes first');
+  });
 });

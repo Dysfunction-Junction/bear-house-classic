@@ -8,7 +8,7 @@ vi.mock('./_db.js', () => ({
 vi.mock('./_aiKeys.js', () => ({ resolveAiKeys: vi.fn() }));
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
 
-import handler, { buildClaudeRequestBody } from './chat';
+import handler, { buildClaudeRequestBody, ensureAnswerText, TOOL_ONLY_TEXT_FALLBACK } from './chat';
 import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbLogHermesRepair, dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -1079,5 +1079,24 @@ describe('POST /api/chat — sealed surface and Gemini repair logging', () => {
       detail: '1 Gemini tool action was rejected or truncated by validation.',
       success: false,
     }));
+  });
+});
+
+describe('ensureAnswerText', () => {
+  it('returns fallback text when refill returns only unverified claims on a tool call turn', async () => {
+    const out = await ensureAnswerText('', 1, async () => "Got it! I've added that task.");
+    expect(out).toBe(TOOL_ONLY_TEXT_FALLBACK);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out).not.toMatch(/got it|added|saved|completed/i);
+  });
+
+  it('returns fallback text when refill throws on a tool call turn', async () => {
+    const out = await ensureAnswerText('', 1, async () => { throw new Error('boom'); });
+    expect(out).toBe(TOOL_ONLY_TEXT_FALLBACK);
+  });
+
+  it('returns original text unchanged when actionCount is zero', async () => {
+    const out = await ensureAnswerText('', 0, async () => 'should not be called');
+    expect(out).toBe('');
   });
 });
