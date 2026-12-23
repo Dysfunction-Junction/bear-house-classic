@@ -10,16 +10,16 @@ export default function CalmReply() {
       <div className="fixed -top-40 -right-40 w-[28rem] h-[28rem] rounded-full bg-emerald-500/[0.08] blur-[140px] pointer-events-none" />
       <div className="fixed -bottom-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-cyan-500/[0.07] blur-[140px] pointer-events-none" />
 
-      <header className="relative z-10 max-w-4xl mx-auto px-4 py-5 flex items-center justify-between gap-4">
-        <Link to="/welcome" className="flex items-center gap-2.5 text-white hover:opacity-90 transition">
-          <span className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 flex items-center justify-center text-base shadow-md shadow-pink-500/25">
+      <header className="relative z-10 max-w-4xl mx-auto px-4 py-5 flex items-center justify-between gap-2 sm:gap-4">
+        <Link to="/welcome" className="flex items-center gap-2.5 min-w-0 text-white hover:opacity-90 transition">
+          <span className="w-9 h-9 shrink-0 rounded-2xl bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 flex items-center justify-center text-base shadow-md shadow-pink-500/25">
             🚂
           </span>
-          <span className="font-display font-black text-sm tracking-tight">HotMessExpress</span>
+          <span className="font-display font-black text-sm tracking-tight truncate">HotMessExpress</span>
         </Link>
 
-        <div className="flex items-center gap-2">
-          <Link to="/welcome" className="text-xs text-slate-300 hover:text-white px-3 py-1.5">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <Link to="/welcome" className="text-xs text-slate-300 hover:text-white px-2 sm:px-3 py-1.5 whitespace-nowrap">
             Full app
           </Link>
           <Button
