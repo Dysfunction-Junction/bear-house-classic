@@ -21,6 +21,7 @@ import {
   dbGetHermesSettings,
   dbInsertHermesSharedList,
   dbListHermesActions,
+  dbListHermesActionsByIds,
   dbListHermesChatRuns,
   dbListHermesRunStepsForRuns,
   dbMarkHermesDigestPushed,
@@ -74,6 +75,7 @@ export interface HermesActionsDeps {
   getMemberSettings?: typeof dbGetHermesMemberSettings;
   getMemberById?: typeof dbGetHouseholdMemberById;
   listActions?: typeof dbListHermesActions;
+  listActionsByIds?: typeof dbListHermesActionsByIds;
   listChatRuns?: typeof dbListHermesChatRuns;
   listRunSteps?: typeof dbListHermesRunStepsForRuns;
   getChatRun?: typeof dbGetHermesChatRun;
@@ -100,6 +102,7 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
   const getMemberSettings = deps.getMemberSettings ?? dbGetHermesMemberSettings;
   const getMemberById = deps.getMemberById ?? dbGetHouseholdMemberById;
   const listActions = deps.listActions ?? dbListHermesActions;
+  const listActionsByIds = deps.listActionsByIds ?? dbListHermesActionsByIds;
   const listChatRuns = deps.listChatRuns ?? dbListHermesChatRuns;
   const listRunSteps = deps.listRunSteps ?? dbListHermesRunStepsForRuns;
   const getActionById = deps.getActionById ?? dbGetHermesActionById;
@@ -184,6 +187,13 @@ export function createHermesActionsHandler(deps: HermesActionsDeps = {}) {
         ? await listRunSteps(caller.householdId, visibleRunIds).catch(() => [])
         : [];
       const actionsById = new Map(allActions.map((a) => [a.id, a]));
+      // Steps of older runs can point past the 50 newest actions.
+      const olderIds = [...new Set(runSteps.map((step) => step.action_id))]
+        .filter((id): id is string => !!id && !actionsById.has(id));
+      if (olderIds.length > 0) {
+        const older = await listActionsByIds(caller.householdId, olderIds).catch(() => []);
+        for (const action of older) actionsById.set(action.id, action);
+      }
       const chatRuns = buildChatRunSummaries(rawChatRuns, runSteps, actionsById, viewer, memberSettings);
 
       let digest: (Omit<HermesDigestRow, 'id' | 'created_at'> & { id?: string }) | null =

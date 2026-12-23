@@ -18,6 +18,8 @@ import { CaptureBodySchema } from './_sources/captureSchema.js';
 import { readCaptureAudio, readCaptureImage } from './_sources/captureRead.js';
 import { sha256Hex } from './_secureCompare.js';
 
+const SETTINGS_UNAVAILABLE = 'Could not check your privacy settings, so nothing was saved. Try again.';
+
 function safeLink(url: string): string | null {
   if (!/^https:\/\//i.test(url)) return null;
   return url.slice(0, 500);
@@ -63,7 +65,13 @@ export async function handleHermesCapture(req: Request, deps: CaptureDeps = {}):
   if (!parsed.ok) return j({ error: parsed.error }, 400);
 
   const getMemberSettings = deps.getMemberSettings ?? dbGetHermesMemberSettings;
-  const memberSettings = await getMemberSettings(caller.memberId).catch(() => null);
+  // No row means the defaults. A failed read means we do not know, so nothing is stored or sent.
+  let memberSettings: Awaited<ReturnType<typeof getMemberSettings>>;
+  try {
+    memberSettings = await getMemberSettings(caller.memberId);
+  } catch {
+    return j({ error: SETTINGS_UNAVAILABLE }, 503);
+  }
   if (memberSettings?.private_mode) return j({ ok: true, stored: 0, dropped: 'private_mode' });
 
   let title = '';
@@ -73,7 +81,12 @@ export async function handleHermesCapture(req: Request, deps: CaptureDeps = {}):
 
   if (parsed.data.kind === 'photo' || parsed.data.kind === 'voice') {
     const getSettings = deps.getSettings ?? dbGetHermesSettings;
-    const settings = await getSettings(caller.householdId).catch(() => null);
+    let settings: Awaited<ReturnType<typeof getSettings>>;
+    try {
+      settings = await getSettings(caller.householdId);
+    } catch {
+      return j({ error: SETTINGS_UNAVAILABLE }, 503);
+    }
     if (settings && settings.minors_cloud !== 'masked') {
       return j({ error: 'Photo reading is off for this household. Type the note instead.' }, 409);
     }

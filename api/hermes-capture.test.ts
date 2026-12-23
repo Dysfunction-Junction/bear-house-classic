@@ -71,6 +71,29 @@ describe('POST /api/hermes-capture', () => {
     expect(stored[0].body).not.toContain(image);
   });
 
+  it.each(['photo', 'voice', 'share'] as const)('stores and sends nothing for a %s when settings cannot be read', async (kind) => {
+    const payload = {
+      photo: { kind, imageBase64: 'a'.repeat(40), mediaType: 'image/jpeg' },
+      voice: { kind, audioBase64: 'a'.repeat(40), mediaType: 'audio/webm' },
+      share: { kind, title: 'TEST', text: 'TEST private note' },
+    }[kind];
+    const down = async () => { throw new Error('database down'); };
+    const read = vi.fn(async () => 'TEST text');
+    const insertPending = vi.fn(async () => ({ created: true }));
+    const post = (deps: Parameters<typeof handleHermesCapture>[1]) => handleHermesCapture(new Request('https://example.test/api/hermes-capture', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer t', 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    }), { resolveCaller: async () => caller, getGeminiKey: async () => 'k', readImage: read, readAudio: read, insertPending, ...deps });
+
+    expect((await post({ getMemberSettings: down, getSettings: async () => null })).status).toBe(503);
+    if (kind !== 'share') {
+      expect((await post({ getMemberSettings: async () => null, getSettings: down })).status).toBe(503);
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(insertPending).not.toHaveBeenCalled();
+  });
+
   it('refuses photo reading when the household turned cloud scanning off', async () => {
     const readImage = vi.fn();
     const res = await handleHermesCapture(new Request('https://example.test/api/hermes-capture', {
@@ -78,7 +101,7 @@ describe('POST /api/hermes-capture', () => {
       headers: { Authorization: 'Bearer t', 'content-type': 'application/json' },
       body: JSON.stringify({ kind: 'photo', imageBase64: 'a'.repeat(40), mediaType: 'image/jpeg' }),
     }), {
-      resolveCaller: async () => caller,
+      resolveCaller: async () => caller, getMemberSettings: async () => null,
       getSettings: async () => ({ minors_cloud: 'off' } as never),
       readImage,
     });

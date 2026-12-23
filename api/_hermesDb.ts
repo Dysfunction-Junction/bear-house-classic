@@ -380,6 +380,37 @@ export async function dbListHermesActions(
   return (await res.json()) as HermesActionRow[];
 }
 
+export async function dbListHermesActionsByIds(
+  householdId: string,
+  actionIds: readonly string[],
+): Promise<HermesActionRow[]> {
+  if (!actionIds.length) return [];
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_actions?household_id=eq.${encodeURIComponent(householdId)}&id=in.(${actionIds.map(encodeURIComponent).join(',')})&select=*`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbListHermesActionsByIds failed: ${res.status}`);
+  return (await res.json()) as HermesActionRow[];
+}
+
+/** Which of these observations already produced an action. */
+export async function dbListActedHermesObservationIds(
+  householdId: string,
+  observationIds: readonly string[],
+): Promise<string[]> {
+  if (!observationIds.length) return [];
+  const res = await fetch(
+    supabaseRestUrl(
+      `hermes_actions?household_id=eq.${encodeURIComponent(householdId)}&observation_id=in.(${observationIds.map(encodeURIComponent).join(',')})&select=observation_id`,
+    ),
+    { headers: supabaseServiceHeaders() },
+  );
+  if (!res.ok) throw new Error(`dbListActedHermesObservationIds failed: ${res.status}`);
+  return ((await res.json()) as Array<{ observation_id: string }>).map((row) => row.observation_id);
+}
+
 export async function dbGetHermesActionById(
   householdId: string,
   actionId: string,

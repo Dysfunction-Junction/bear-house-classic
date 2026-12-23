@@ -74,14 +74,14 @@ export default async function handler(req: Request): Promise<Response> {
         await notifyIFTTT('bearhouse_door_open', area || 'A door', 'left open');
         await notifyPush(householdId, 'Door left open', area || 'A door');
       }
-      void enqueueHaAlert(householdId, `ha:door:${area || 'door'}:${new Date().toISOString().slice(0, 10)}`, task.text);
+      await enqueueHaAlert(householdId, `ha:door:${area || 'door'}:${new Date().toISOString().slice(0, 10)}`, task.text);
       result = { action: r.skipped ? 'duplicate_skipped' : 'task_created', task };
 
     } else if (event === 'low_battery') {
       const { device } = body;
       const task = { ...base, text: `Replace battery in ${device || 'sensor'}`, person: 'General', priority: 'Low', category: 'Maintenance', dueEstimate: 'This Week' };
       const r = await appendTask(householdId, task);
-      void enqueueHaAlert(householdId, `ha:low_battery:${device || 'sensor'}:${new Date().toISOString().slice(0, 10)}`, task.text);
+      await enqueueHaAlert(householdId, `ha:low_battery:${device || 'sensor'}:${new Date().toISOString().slice(0, 10)}`, task.text);
       result = { action: r.skipped ? 'duplicate_skipped' : 'task_created', task };
 
     } else if (event === 'leak') {
@@ -90,7 +90,7 @@ export default async function handler(req: Request): Promise<Response> {
       const task = { ...base, text: `Check leak at ${where}`, person: 'General', priority: 'High', category: 'Maintenance', dueEstimate: 'Today' };
       const r = await appendTask(householdId, task);
       if (!r.skipped) await notifyPush(householdId, 'Possible leak', where);
-      void enqueueHaAlert(householdId, `ha:leak:${where}:${new Date().toISOString().slice(0, 10)}`, task.text);
+      await enqueueHaAlert(householdId, `ha:leak:${where}:${new Date().toISOString().slice(0, 10)}`, task.text);
       result = { action: r.skipped ? 'duplicate_skipped' : 'task_created', task };
 
     } else if (event === 'motion_detected') {

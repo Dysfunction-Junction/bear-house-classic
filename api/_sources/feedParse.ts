@@ -91,7 +91,7 @@ export interface RecallNotice {
 
 export function parseRecallPayload(payload: unknown): RecallNotice[] {
   const root = payload as { results?: unknown[]; data?: unknown[] } | null;
-  const rows = Array.isArray(root?.results) ? root.results : Array.isArray(root?.data) ? root.data : [];
+  const rows = [payload, root?.results, root?.data].find((value) => Array.isArray(value)) as unknown[] | undefined ?? [];
   const out: RecallNotice[] = [];
   for (const row of rows) {
     const rec = row as Record<string, unknown>;
@@ -108,10 +108,12 @@ export function parseRecallPayload(payload: unknown): RecallNotice[] {
 export function matchRecalls(notices: readonly RecallNotice[], pantryNames: readonly string[]): RecallNotice[] {
   const names = pantryNames
     .map((name) => name.toLowerCase().replace(/^test\s+/, '').trim())
-    .filter((name) => name.length >= 4);
+    .filter((name) => name.length >= 4)
+    .map((name) => new RegExp(`(?<![a-z])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e?s)?(?![a-z])`));
   return notices.filter((notice) => {
-    const hay = `${notice.product} ${notice.reason}`.toLowerCase();
-    return names.some((name) => hay.includes(name));
+    // The reason names allergens and germs ("undeclared milk"), not the recalled food.
+    const product = notice.product.toLowerCase().split(/\bdue to\b/)[0];
+    return names.some((name) => name.test(product));
   });
 }
 

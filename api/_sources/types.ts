@@ -42,6 +42,8 @@ export interface DailyBrainSummary {
 export interface SourcePollContext {
   householdId: string;
   localDay: string;
+  /** Household IANA time zone. */
+  timeZone?: string;
   members: SourcePollMember[];
   memberSettingsById: Map<string, Pick<HermesMemberSettingsRow, 'email_visibility' | 'private_mode'>>;
   cursors: Map<string, string>;

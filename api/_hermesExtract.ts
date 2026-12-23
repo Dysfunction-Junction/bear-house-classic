@@ -121,6 +121,8 @@ export interface ExtractInput {
 export interface ExtractResult {
   candidates: ExtractedCandidate[];
   purgedObservationIds: string[];
+  /** Never read by a rule or a model in this call, so a later pass must try them again. */
+  unprocessedObservationIds: string[];
   stoppedReason?: string;
 }
 
@@ -170,6 +172,7 @@ export async function extractHermesActions(
 
   const candidates: ExtractedCandidate[] = [];
   const purgedObservationIds: string[] = [];
+  const unprocessedObservationIds: string[] = [];
   let stoppedReason: string | undefined;
 
   for (let i = 0; i < input.observations.length; i += EXTRACT_BATCH_SIZE) {
@@ -257,7 +260,9 @@ export async function extractHermesActions(
       if (routeRes.status === 'ok' && routeRes.text) {
         let parsed: { items?: RawModelItem[] } = {};
         try {
-          parsed = JSON.parse(routeRes.text) as { items?: RawModelItem[] };
+          const value = JSON.parse(routeRes.text) as { items?: RawModelItem[] } | null;
+          if (!Array.isArray(value?.items)) throw new Error('no items list');
+          parsed = value;
           extracted = true;
         } catch {
           parsed = {};
@@ -340,13 +345,19 @@ export async function extractHermesActions(
             purgedObservationIds.push(obs.id);
           }
         }
+      } else if (routeRes.status !== 'micro') {
+        // The micro lane never calls a model, so there is nothing to try again.
+        unprocessedObservationIds.push(...allowedBatchObs.map((obs) => obs.id));
       }
     }
 
-    if (stoppedReason) break;
+    if (stoppedReason) {
+      unprocessedObservationIds.push(...input.observations.slice(i + EXTRACT_BATCH_SIZE).map((obs) => obs.id));
+      break;
+    }
   }
 
-  return { candidates, purgedObservationIds, stoppedReason };
+  return { candidates, purgedObservationIds, unprocessedObservationIds, stoppedReason };
 }
 
 function rehydrateTitleOrMask(originalTitle: string, maskedCombined: string): string {

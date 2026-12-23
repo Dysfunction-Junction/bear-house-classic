@@ -36,18 +36,43 @@ type AuthState = 'loading' | 'signed_out' | 'needs_setup' | 'ready';
 // sufficient regardless of how it got set, no other bypass.
 const AuthedApp: React.FC = () => {
   const { subscriptionStatus, bypassBilling } = useAppContext();
-  const incomingShare = typeof window !== 'undefined'
+  // Read once: the share screen clears the address bar, and a later render must not lose the share.
+  const [incomingShare, setIncomingShare] = useState(() => (typeof window !== 'undefined'
     ? readShareFromLocation({ pathname: window.location.pathname, search: window.location.search })
-    : null;
+    : null));
   const [nativeShare, setNativeShare] = useState<Awaited<ReturnType<typeof consumeNativeShare>>>(null);
+  const [shareCount, setShareCount] = useState(0);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    void consumeNativeShare().then((share) => {
-      if (share) setNativeShare(share);
+    let active = true;
+    const takeShare = () => void consumeNativeShare().then((share) => {
+      if (!share || !active) return;
+      setIncomingShare(null);
+      setNativeShare(share);
+      setShareCount((n) => n + 1);
     });
+    takeShare();
+    // A share while the app is already open arrives with a resume, not a new mount.
+    const listener = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) takeShare();
+    });
+    return () => {
+      active = false;
+      void listener.then((handle) => handle.remove());
+    };
   }, []);
   if (incomingShare || nativeShare) {
-    return <HermesShareTarget incoming={incomingShare} nativePayload={nativeShare} />;
+    return (
+      <HermesShareTarget
+        key={shareCount}
+        incoming={incomingShare}
+        nativePayload={nativeShare}
+        onDone={() => {
+          setIncomingShare(null);
+          setNativeShare(null);
+        }}
+      />
+    );
   }
 
   // Google is waiting on the user to approve account linking (see googleHomeLink.ts).

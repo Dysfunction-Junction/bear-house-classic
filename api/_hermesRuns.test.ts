@@ -204,5 +204,15 @@ describe('canMemberSeeChatRun & buildChatRunSummaries', () => {
       undoable: true,
     });
     expect(summaries[0]).not.toHaveProperty('reasoning');
+
+    // The run is shared, its action is not: another member sees the step without its contents.
+    const shared = buildChatRunSummaries(
+      [{ ...runs[0], visibility: 'household' as const }], steps,
+      new Map([...actionsById].map(([id, action]) => [id, { ...action, visibility: 'owner' as const }])),
+      { id: 'm2', role: 'child' }, memberSettings,
+    );
+    expect(shared[0].steps[0]).toMatchObject({ toolName: 'addShopping', label: null, targetKey: null, targetItemId: null, undoable: false });
+    const missing = buildChatRunSummaries([{ ...runs[0], visibility: 'household' as const }], steps, new Map(), { id: 'm2', role: 'child' }, memberSettings);
+    expect(missing[0].steps[0].label).toBeNull();
   });
 });

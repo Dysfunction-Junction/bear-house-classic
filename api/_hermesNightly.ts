@@ -1,5 +1,5 @@
 import { zonedParts } from '../src/lib/householdDates.js';
-import { dbGetHouseholdMembersByHouseholdId } from './_db.js';
+import { dbGet, dbGetHouseholdMembersByHouseholdId } from './_db.js';
 import { applyHermesAction, type ApplyDeps } from './_hermesApply.js';
 import {
   dbGetHermesCircuit,
@@ -7,6 +7,8 @@ import {
   dbGetHermesSettings,
   dbGetHermesSourceCursor,
   dbGetHouseholdMemberSettings,
+  dbListActedHermesObservationIds,
+  dbPurgeHermesObservationRaw,
   dbUpsertHermesCircuit,
   dbUpsertHermesDigest,
   dbUpsertHermesRun,
@@ -14,7 +16,7 @@ import {
   dbUpsertHermesSourceCursor,
 } from './_hermesDb.js';
 import { buildMemberDigest } from './_hermesDigest.js';
-import { extractHermesActions, type ExtractDeps } from './_hermesExtract.js';
+import { extractHermesActions, type ExtractDeps, type ExtractedCandidate } from './_hermesExtract.js';
 import {
   HERMES_HOUSEHOLD_DEFAULTS,
   HERMES_MEMBER_DEFAULTS,
@@ -64,6 +66,7 @@ export interface NightlyDeps {
   upsertCursor?: typeof dbUpsertHermesSourceCursor;
   getSourceCircuit?: typeof dbGetHermesCircuit;
   upsertSourceCircuit?: typeof dbUpsertHermesCircuit;
+  listActedObservationIds?: typeof dbListActedHermesObservationIds;
   ingestDeps?: IngestDeps;
   extractDeps?: ExtractDeps;
   applyDeps?: ApplyDeps;
@@ -118,6 +121,26 @@ function toMemberSettings(
   };
 }
 
+/** How long an item that a pass could not finish is tried again. */
+const RETRY_WINDOW_MS = 3 * 24 * 3_600_000;
+
+/** The Home Assistant webhook already added its task. The queued copy must not add it again. */
+async function withoutKnownHaTasks(
+  observations: HermesObservationRow[],
+  householdId: string,
+  getKey: (key: string, householdId: string) => Promise<unknown>,
+): Promise<HermesObservationRow[]> {
+  if (!observations.some((o) => o.source_key === 'ha')) return observations;
+  try {
+    const tasks = await getKey('household_tasks', householdId);
+    if (!Array.isArray(tasks)) return observations;
+    const known = new Set(tasks.map((task) => String((task as { text?: unknown })?.text ?? '').trim().toLowerCase()));
+    return observations.filter((o) => o.source_key !== 'ha' || !known.has((o.title ?? '').trim().toLowerCase()));
+  } catch {
+    return observations;
+  }
+}
+
 export async function runHermesNightlyPass(
   householdId: string,
   opts: {
@@ -143,6 +166,7 @@ export async function runHermesNightlyPass(
   const getCursor = deps.getCursor ?? dbGetHermesSourceCursor;
   const upsertCursor = deps.upsertCursor ?? dbUpsertHermesSourceCursor;
   const getSourceCircuit = deps.getSourceCircuit ?? dbGetHermesCircuit;
+  const listActedObservationIds = deps.listActedObservationIds ?? dbListActedHermesObservationIds;
   const upsertSourceCircuit = deps.upsertSourceCircuit ?? dbUpsertHermesCircuit;
 
   const settingsRow = await getSettings(householdId);
@@ -202,7 +226,13 @@ export async function runHermesNightlyPass(
 
   let partial = false;
   const reconnectMembers = new Set<string>();
-  const ingestedObs: HermesObservationRow[] = [];
+  let observationsIngested = 0;
+  const pendingAcks: Array<{ observationId: string; ack: () => Promise<void> }> = [];
+  const pendingCursors: Array<{ observationIds: string[]; save: () => Promise<void> }> = [];
+  const newObs: HermesObservationRow[] = [];
+  const seenBefore: HermesObservationRow[] = [];
+  const queuedIds = new Set<string>();
+  const toPurge = new Set<string>();
   const createdActions: HermesActionRow[] = [];
 
   try {
@@ -215,6 +245,8 @@ export async function runHermesNightlyPass(
     for (const m of members) {
       memberSettingsById.set(m.id, toMemberSettings(rawSettingsById.get(m.id), m.role));
     }
+    const purgesAfterExtract = (o: HermesObservationRow) =>
+      (memberSettingsById.get(o.owner_member_id)?.rawEmailRetention ?? 'purge_after_extract') === 'purge_after_extract';
 
     for (const plugin of plugins) {
       if (nowFn() >= deadline) {
@@ -259,6 +291,8 @@ export async function runHermesNightlyPass(
         pollResults = await plugin.poll({
           householdId,
           localDay,
+          // Unset stays unset: Google then answers in the calendar's own zone, which beats UTC.
+          timeZone: householdSettings.timezone?.trim() || undefined,
           members,
           memberSettingsById: new Map(
             members.map((m) => {
@@ -315,61 +349,147 @@ export async function runHermesNightlyPass(
           });
           continue;
         }
-        if (plugin.usesCursor && res.nextCursor !== undefined) {
-          try {
-            await upsertCursor(householdId, plugin.key, res.ownerMemberId, res.nextCursor);
-          } catch {
-            partial = true;
-          }
-        }
+        const observationIds: string[] = [];
+        let cutShort = false;
         for (const obsInput of res.observations) {
           if (nowFn() >= deadline || nowFn() >= pluginDeadline) {
             partial = true;
+            cutShort = true;
             break;
           }
-          const ing = await ingestObservation(obsInput, deps.ingestDeps);
-          if (ing.created) ingestedObs.push(ing.observation);
+          const { observation, created } = await ingestObservation(obsInput, deps.ingestDeps);
+          observationIds.push(observation.id);
+          const givenUp = !created && startMs - Date.parse(observation.created_at) > RETRY_WINDOW_MS;
+          if (givenUp) {
+            // Tried for days. Let it leave the queue so newer items are not held up behind it.
+            if (!observation.raw_purged_at && purgesAfterExtract(observation)) toPurge.add(observation.id);
+          } else if (created) {
+            observationsIngested++;
+            newObs.push(observation);
+          } else if (plugin.ack) {
+            // Still queued, so an earlier pass stopped before finishing it. Its raw text may be
+            // purged already; the queue still has it.
+            seenBefore.push({
+              ...observation,
+              title: observation.title ?? obsInput.title,
+              body: observation.body ?? obsInput.body,
+              extract_hint: observation.extract_hint ?? obsInput.extractHint ?? null,
+            });
+          } else if (
+            !observation.raw_purged_at && purgesAfterExtract(observation)
+          ) {
+            // Extraction purges the raw text, so raw text still here means it never ran.
+            seenBefore.push(observation);
+          }
           if (plugin.ack) {
-            try {
-              await plugin.ack(obsInput.externalId, householdId);
-            } catch {
-              partial = true;
-            }
+            const { ack } = plugin;
+            queuedIds.add(observation.id);
+            pendingAcks.push({ observationId: observation.id, ack: () => ack.call(plugin, obsInput.externalId, householdId) });
+          }
+        }
+        const { nextCursor } = res;
+        if (plugin.usesCursor && nextCursor !== undefined && !cutShort) {
+          pendingCursors.push({
+            observationIds,
+            save: () => upsertCursor(householdId, plugin.key, res.ownerMemberId, nextCursor),
+          });
+        }
+      }
+    }
+
+    // Not finished in this pass: stay queued, and keep the cursor behind them.
+    const unfinished = new Set<string>();
+    let toExtract = newObs;
+    if (seenBefore.length > 0) {
+      try {
+        const acted = new Set(await listActedObservationIds(householdId, seenBefore.map((o) => o.id)));
+        toExtract = [...newObs, ...seenBefore.filter((o) => !acted.has(o.id))];
+      } catch {
+        // Unknown whether they were handled. Retrying could add the same item twice.
+        for (const o of seenBefore) unfinished.add(o.id);
+      }
+    }
+
+    toExtract = await withoutKnownHaTasks(toExtract, householdId, deps.applyDeps?.dbGetKey ?? dbGet);
+
+    if (toExtract.length > 0 && nowFn() >= deadline) {
+      for (const o of toExtract) unfinished.add(o.id);
+    } else if (toExtract.length > 0) {
+      const extractRes = await extractHermesActions(
+        {
+          householdId,
+          runId: run.id,
+          observations: toExtract,
+          members,
+          householdSettings,
+          memberSettingsById,
+        },
+        // The raw text is erased after the items are saved, so an unfinished item can be retried.
+        { ...deps.extractDeps, purgeRaw: async (id) => { toPurge.add(id); } },
+      );
+
+      for (const id of extractRes.unprocessedObservationIds) unfinished.add(id);
+
+      // All items of one note are applied together: a later pass skips a note that already has an action.
+      const byObservation = new Map<string, ExtractedCandidate[]>();
+      for (const candidate of extractRes.candidates) {
+        const group = byObservation.get(candidate.observationId);
+        if (group) group.push(candidate);
+        else byObservation.set(candidate.observationId, [candidate]);
+      }
+      for (const [observationId, group] of byObservation) {
+        if (nowFn() >= deadline) {
+          unfinished.add(observationId);
+          continue;
+        }
+        for (const candidate of group) {
+          const owner = members.find((m) => m.id === candidate.ownerMemberId);
+          try {
+            createdActions.push(await applyHermesAction(
+              {
+                householdId,
+                runId: run.id,
+                candidate,
+                householdSettings,
+                defaultPersonName: owner?.name ?? 'General',
+              },
+              deps.applyDeps,
+            ));
+          } catch (e) {
+            // Not retried: the item may be saved already, and a retry would add it again each night.
+            partial = true;
+            console.error('[hermes-nightly] could not apply an item:', e instanceof Error ? e.message : 'unknown error');
           }
         }
       }
     }
 
-    if (ingestedObs.length > 0 && nowFn() < deadline) {
-      const extractRes = await extractHermesActions(
-        {
-          householdId,
-          runId: run.id,
-          observations: ingestedObs,
-          members,
-          householdSettings,
-          memberSettingsById,
-        },
-        deps.extractDeps,
-      );
+    const purgeRaw = deps.extractDeps?.purgeRaw ?? dbPurgeHermesObservationRaw;
+    for (const id of toPurge) {
+      // A queued item keeps its own copy, so only a feed item needs its raw text for the retry.
+      if (unfinished.has(id) && !queuedIds.has(id)) continue;
+      try {
+        await purgeRaw(id);
+      } catch {
+        partial = true;
+      }
+    }
 
-      for (const candidate of extractRes.candidates) {
-        if (nowFn() >= deadline) {
-          partial = true;
-          break;
-        }
-        const owner = members.find((m) => m.id === candidate.ownerMemberId);
-        const action = await applyHermesAction(
-          {
-            householdId,
-            runId: run.id,
-            candidate,
-            householdSettings,
-            defaultPersonName: owner?.name ?? 'General',
-          },
-          deps.applyDeps,
-        );
-        createdActions.push(action);
+    if (unfinished.size > 0) partial = true;
+    for (const { observationId, ack } of pendingAcks) {
+      if (unfinished.has(observationId)) continue;
+      try {
+        await ack();
+      } catch {
+        partial = true;
+      }
+    }
+    for (const { observationIds, save } of pendingCursors) {
+      if (observationIds.some((id) => unfinished.has(id))) continue;
+      try {
+        await save();
+      } catch {
+        partial = true;
       }
     }
 
@@ -408,7 +528,7 @@ export async function runHermesNightlyPass(
       householdId,
       localDay,
       status: finalStatus,
-      observationsIngested: ingestedObs.length,
+      observationsIngested,
       actionsCreated: createdActions.length,
       digestsCreated,
     };
@@ -427,7 +547,7 @@ export async function runHermesNightlyPass(
       householdId,
       localDay,
       status: 'error',
-      observationsIngested: ingestedObs.length,
+      observationsIngested,
       actionsCreated: createdActions.length,
       digestsCreated: 0,
     };
