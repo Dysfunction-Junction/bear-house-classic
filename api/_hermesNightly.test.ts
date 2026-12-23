@@ -252,10 +252,12 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
     const START = Date.parse('2026-12-08T06:00:00Z');
     /** Feed items with server-built hints. No model is involved. */
     async function pass(opts: {
-      titles: string[]; ha?: boolean; ack?: boolean; failOn?: string; stopAfter?: number; tasks?: unknown[];
+      titles: string[]; ha?: boolean; ack?: boolean; failOn?: string; readFailsFor?: number; stopAfter?: number; tasks?: unknown[];
     }) {
       let clock = START;
+      let reads = 0;
       const saved: string[] = [];
+      const undo: unknown[] = [];
       const purged: string[] = [];
       const acked: string[] = [];
       const callModel = vi.fn();
@@ -269,35 +271,39 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
           poll: async () => [{
             status: 'ok', ownerMemberId: null,
             observations: opts.titles.map((title) => ({
-              householdId: 'hh-1', sourceKey: key, ownerMemberId: 'm-parent-a', externalId: title, title, body: title, link: null,
+              householdId: 'hh-1', sourceKey: key, ownerMemberId: 'm-parent-a', externalId: `${key}:${title}`, title, body: title, link: null,
             })),
           }],
         }],
         ingestDeps: {
-          insertObservation: async (input: { external_id: string }) => ({
+          insertObservation: async ({ title }: { title: string }) => ({
             created: true,
             row: {
-              id: `obs-${input.external_id}`, household_id: 'hh-1', source_key: key, owner_member_id: 'm-parent-a',
-              visibility: 'household', external_id: input.external_id, title: input.external_id, body: input.external_id,
+              id: `obs-${title}`, household_id: 'hh-1', source_key: key, owner_member_id: 'm-parent-a',
+              visibility: 'household', external_id: `${key}:${title}`, title, body: title,
               link: null, observed_at: '2026-12-08T05:00:00Z', raw_purged_at: null, created_at: '2026-12-08T05:00:00Z',
-              extract_hint: { action_type: 'addTask', title: input.external_id, quote: input.external_id, confidence: 0.9 },
+              extract_hint: { action_type: 'addTask', title, quote: title, confidence: 0.9 },
             },
           }),
         } as never,
         extractDeps: { purgeRaw: async (id) => { purged.push(id); }, routerDeps: { callModel } as never },
         applyDeps: {
-          dbGetKey: async (k) => store.get(k) ?? [],
+          dbGetKey: async (k) => {
+            if (reads++ < (opts.readFailsFor ?? 0)) throw new Error('read failed');
+            return store.get(k) ?? [];
+          },
           upsertItem: async (_h, k, item) => { store.set(k, [...(store.get(k) ?? []), item]); return []; },
           insertAction: async (action) => {
             const title = String((action.payload as { title: string }).title);
             if (title === opts.failOn) throw new Error('insert failed');
             saved.push(title);
+            undo.push(action.undo_payload);
             if (saved.length === opts.stopAfter) clock = START + 3_600_000;
             return { ...action, id: `act-${title}`, created_at: '', updated_at: '' } as never;
           },
         },
       });
-      return { result: await runHermesNightlyPass('hh-1', {}, deps), saved, purged, acked };
+      return { result: await runHermesNightlyPass('hh-1', {}, deps), saved, purged, acked, undo, tasks: store.get('household_tasks') ?? [] };
     }
 
     it('keeps the raw text of a feed item it had no time to save, so the next pass can', async () => {
@@ -317,11 +323,23 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
       expect(result.digestsCreated).toBe(1);
     });
 
-    it('does not repeat a task the Home Assistant webhook already added', async () => {
-      const { saved, acked } = await pass({
-        titles: ['Check leak at Kitchen', 'Close door'], ha: true, ack: true, tasks: [{ id: 't1', text: 'Check leak at Kitchen', completed: true }],
+    it('keeps an item queued when its save failed before anything was written', async () => {
+      const { saved, acked, purged, result } = await pass({ titles: ['TEST Soccer', 'TEST Dentist'], ack: true, readFailsFor: 1 });
+      expect(saved).toEqual(['TEST Dentist']);
+      expect(acked).toEqual(['ics:TEST Dentist']);
+      expect(purged).toContain('obs-TEST Dentist');
+      expect(result.status).toBe('partial');
+    });
+
+    it('shows a Home Assistant alert in the morning without adding its task twice', async () => {
+      const { result, saved, acked, undo, tasks } = await pass({
+        titles: ['Check leak at Kitchen', 'Close door'], ha: true, ack: true,
+        tasks: [{ id: 't1', text: 'Check leak at Kitchen', completed: false }, { id: 't2', text: 'Close door', completed: true }],
       });
-      expect(saved).toEqual(['Close door']);
+      expect(saved).toEqual(['Check leak at Kitchen']);
+      expect(tasks).toHaveLength(2);
+      expect(undo).toMatchObject([{ itemId: 't1', mode: 'remove' }]);
+      expect(result.digestsCreated).toBe(1);
       expect(acked).toHaveLength(2);
     });
   });

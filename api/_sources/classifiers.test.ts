@@ -48,7 +48,7 @@ describe('inbound email classifiers', () => {
     ]);
     const names = (lines: string[]) => classifyInboundEmail({ subject: 'TEST Kroger receipt', text: lines.join('\n') }).map((row) => row.title);
     expect(names(['TOTAL 6.89', 'Service fee $3.99', 'Tip $5.00', 'EBT 6.89', 'You owe $12.00', 'Cash 20.00'])).toEqual([]);
-    const real = ['Organic Whole Store Brand Eggs', 'Cash-Back Ground Beef', '100 Calorie Snack Packs'];
+    const real = ['Organic Whole Store Brand Eggs', 'Cash-Back Ground Beef', '100 Calorie Snack Packs', 'Snap Peas', 'Balance Bar', 'Store Brand Eggs'];
     expect(names(real.map((name) => `${name} 4.00`))).toEqual(real);
   });
 

@@ -85,7 +85,7 @@ function itemLines(text: string, limit = 8): string[] {
     .slice(0, limit);
 }
 
-const RECEIPT_NOISE = /^(cash|credit|debit|visa|mastercard|amex|discover|payment|paid|tender|tips?|ebt|snap|store|order|cashier|register|transaction|points|rewards|welcome|hi|hello|dear|view|items?|qty|kroger|safeway|whole foods|instacart)\b(?!-)|\b(sub ?total|total|tax|balance|change due|amount due|you owe|savings|you saved|coupons?|discounts?|receipt|thank(s| you)|unsubscribe|grocery|(service|delivery|bag|bottle) (fee|deposit)|fees?)\b|https?:|www\.|@/i;
+const RECEIPT_NOISE = /^(cash|credit|debit|visa|mastercard|amex|discover|payment|paid|tender|tips?|ebt|snap|store|order|cashier|register|transaction|points|rewards|balance|items?|qty|kroger|safeway|whole foods|instacart)(\s+(card|tend(er)?|due|total|number|no\.?|id|market))?\s*([#:$\d]|$)|^(welcome|hi|hello|dear|view)\b|\b(sub ?total|total|tax|change due|amount due|you owe|savings|you saved|coupons?|discounts?|receipt|thank(s| you)|unsubscribe|grocery|(service|delivery|bag|bottle) (fee|deposit)|fees?)\b|https?:|www\.|@/i;
 const TRAILING_PRICE = /\s*\$?\s*\d{1,4}\.\d{2}(\s*[a-z])?$/i;
 
 /** Item lines of a grocery receipt. A line with a price is an item; without one it is only a guess. */

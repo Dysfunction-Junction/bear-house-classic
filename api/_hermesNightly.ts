@@ -2,6 +2,7 @@ import { zonedParts } from '../src/lib/householdDates.js';
 import { dbGet, dbGetHouseholdMembersByHouseholdId } from './_db.js';
 import { applyHermesAction, type ApplyDeps } from './_hermesApply.js';
 import {
+  dbFamilyDataUpsertItem,
   dbGetHermesCircuit,
   dbGetHermesRun,
   dbGetHermesSettings,
@@ -124,8 +125,8 @@ function toMemberSettings(
 /** How long an item that a pass could not finish is tried again. */
 const RETRY_WINDOW_MS = 3 * 24 * 3_600_000;
 
-/** The Home Assistant webhook already added its task. The queued copy must not add it again. */
-async function withoutKnownHaTasks(
+/** An alert whose task is already done does not need to come back. An open one is matched when it is applied. */
+async function withoutFinishedHaTasks(
   observations: HermesObservationRow[],
   householdId: string,
   getKey: (key: string, householdId: string) => Promise<unknown>,
@@ -134,8 +135,11 @@ async function withoutKnownHaTasks(
   try {
     const tasks = await getKey('household_tasks', householdId);
     if (!Array.isArray(tasks)) return observations;
-    const known = new Set(tasks.map((task) => String((task as { text?: unknown })?.text ?? '').trim().toLowerCase()));
-    return observations.filter((o) => o.source_key !== 'ha' || !known.has((o.title ?? '').trim().toLowerCase()));
+    const textOf = (task: unknown) => String((task as { text?: unknown })?.text ?? '').trim().toLowerCase();
+    const isDone = (task: unknown) => (task as { completed?: unknown })?.completed === true;
+    const open = new Set(tasks.filter((task) => !isDone(task)).map(textOf));
+    const done = new Set(tasks.filter(isDone).map(textOf).filter((text) => !open.has(text)));
+    return observations.filter((o) => o.source_key !== 'ha' || !done.has((o.title ?? '').trim().toLowerCase()));
   } catch {
     return observations;
   }
@@ -232,6 +236,7 @@ export async function runHermesNightlyPass(
   const newObs: HermesObservationRow[] = [];
   const seenBefore: HermesObservationRow[] = [];
   const queuedIds = new Set<string>();
+  let gaveUp = 0;
   const toPurge = new Set<string>();
   const createdActions: HermesActionRow[] = [];
 
@@ -361,6 +366,7 @@ export async function runHermesNightlyPass(
           observationIds.push(observation.id);
           const givenUp = !created && startMs - Date.parse(observation.created_at) > RETRY_WINDOW_MS;
           if (givenUp) {
+            gaveUp++;
             // Tried for days. Let it leave the queue so newer items are not held up behind it.
             if (!observation.raw_purged_at && purgesAfterExtract(observation)) toPurge.add(observation.id);
           } else if (created) {
@@ -397,6 +403,8 @@ export async function runHermesNightlyPass(
       }
     }
 
+    if (gaveUp > 0) console.warn(`[hermes-nightly] stopped retrying ${gaveUp} item(s) after three days`);
+
     // Not finished in this pass: stay queued, and keep the cursor behind them.
     const unfinished = new Set<string>();
     let toExtract = newObs;
@@ -410,19 +418,29 @@ export async function runHermesNightlyPass(
       }
     }
 
-    toExtract = await withoutKnownHaTasks(toExtract, householdId, deps.applyDeps?.dbGetKey ?? dbGet);
+    const wanted = await withoutFinishedHaTasks(toExtract, householdId, deps.applyDeps?.dbGetKey ?? dbGet);
+    for (const o of toExtract) {
+      if (!wanted.includes(o) && purgesAfterExtract(o)) toPurge.add(o.id);
+    }
+    toExtract = wanted;
 
-    if (toExtract.length > 0 && nowFn() >= deadline) {
-      for (const o of toExtract) unfinished.add(o.id);
-    } else if (toExtract.length > 0) {
+    // Items with a ready-made hint need no model, so a slow model must not hold them up.
+    const seenTitles: string[] = [];
+    for (const part of [toExtract.filter((o) => o.extract_hint), toExtract.filter((o) => !o.extract_hint)]) {
+      if (part.length === 0) continue;
+      if (nowFn() >= deadline) {
+        for (const o of part) unfinished.add(o.id);
+        continue;
+      }
       const extractRes = await extractHermesActions(
         {
           householdId,
           runId: run.id,
-          observations: toExtract,
+          observations: part,
           members,
           householdSettings,
           memberSettingsById,
+          existingOpenLabels: seenTitles,
         },
         // The raw text is erased after the items are saved, so an unfinished item can be retried.
         { ...deps.extractDeps, purgeRaw: async (id) => { toPurge.add(id); } },
@@ -433,6 +451,7 @@ export async function runHermesNightlyPass(
       // All items of one note are applied together: a later pass skips a note that already has an action.
       const byObservation = new Map<string, ExtractedCandidate[]>();
       for (const candidate of extractRes.candidates) {
+        seenTitles.push(candidate.payload.title);
         const group = byObservation.get(candidate.observationId);
         if (group) group.push(candidate);
         else byObservation.set(candidate.observationId, [candidate]);
@@ -442,6 +461,8 @@ export async function runHermesNightlyPass(
           unfinished.add(observationId);
           continue;
         }
+        let failed = false;
+        let mayBeSaved = false;
         for (const candidate of group) {
           const owner = members.find((m) => m.id === candidate.ownerMemberId);
           try {
@@ -453,14 +474,23 @@ export async function runHermesNightlyPass(
                 householdSettings,
                 defaultPersonName: owner?.name ?? 'General',
               },
-              deps.applyDeps,
+              {
+                ...deps.applyDeps,
+                upsertItem: (...args) => {
+                  mayBeSaved = true;
+                  return (deps.applyDeps?.upsertItem ?? dbFamilyDataUpsertItem)(...args);
+                },
+              },
             ));
+            mayBeSaved = true;
           } catch (e) {
-            // Not retried: the item may be saved already, and a retry would add it again each night.
+            failed = true;
             partial = true;
             console.error('[hermes-nightly] could not apply an item:', e instanceof Error ? e.message : 'unknown error');
           }
         }
+        // Retry only when nothing of this note was written. Otherwise a retry could add an item twice.
+        if (failed && !mayBeSaved) unfinished.add(observationId);
       }
     }
 
