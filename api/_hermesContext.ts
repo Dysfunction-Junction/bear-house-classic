@@ -175,7 +175,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'If asked what you can do, answer only from the role-scoped capability list below.',
   ].filter(Boolean).join('\n');
   const objectRule = tools.some((tool) => tool.name === 'findObject')
-    ? 'For any question about where a household object is, call findObject every time. Never answer from earlier messages or MY MEMORY, because the object may have moved or been forgotten. Save object locations with rememberObject, never updateMemory or genericAction.'
+    ? 'For any question about where a household object is, call findObject every time. Never answer from earlier messages or MY MEMORY, because the object may have moved or been forgotten. Save object locations with rememberObject, never updateMemory or genericAction. A location the user wants kept private goes in rememberObject with private true, not in the five private-item tools.'
     : '';
   const truthRules = [
     '═══ TRUTH RULES ═══',
