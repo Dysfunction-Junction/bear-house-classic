@@ -265,3 +265,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Undo sends the ID of the report the user was looking at, so a newer report from someone else is never removed.
 - Phase 5 (camera) is not started: it needs Home Assistant, which is down.
 - Migration `20261224180000_hermes_object_history.sql` goes to production before the merge.
+
+## 2026-12-24 — Muse (Dude) — SonarCloud replaced by Actions quality gate (pilot)
+**Metrics:** not metered · files touched: .github/workflows/quality-gate.yml (new), .github/workflows/ci.yml, LEDGER.md
+- New Quality Gate workflow: diff-cover changed-line coverage ≥80% (same gate Sonar enforced on new code; overall coverage ~53% so no global threshold), Semgrep CE ERROR-only (new-vs-base on PRs), gitleaks CLI on changed commits, OSV-Scanner on lockfiles. Actions SHA-pinned, images digest-pinned, contents:read.
+- Removed Sonar scan steps from ci.yml before SonarCloud cancellation can turn the test job red via a stale SONAR_TOKEN.
+- Lost vs Sonar: dashboard/history, PR decoration, taint tracking, duplication metrics.
+- Pending owner approval: required-check swap, sonar-project.properties/docs cleanup, sweep to seamless/exocortex/driver-coach/triad.
