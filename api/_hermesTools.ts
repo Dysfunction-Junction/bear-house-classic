@@ -512,6 +512,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         name: { type: 'string', maxLength: 80, description: 'The object, in the user\'s words. Keep "my" if they said it.' },
+        history: { type: 'boolean', description: 'Set true only when the user asks where it was before or for its past places. Adults only.' },
       },
     },
   },
@@ -524,6 +525,29 @@ export const HERMES_TOOLS: ToolDefinition[] = [
         name: { type: 'string', maxLength: 80, description: 'The exact saved name of the object.' },
       },
       required: ['name'],
+    },
+  },
+  {
+    name: 'undoObjectMove',
+    description: 'Take back the newest report of where an object is, so the place before it counts again. Use when the user says to undo it or that it was a mistake, and gives no new place. If they give the right place, use rememberObject instead.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'The object, if the user named it. Leave out for "undo that".' },
+      },
+    },
+  },
+  {
+    name: 'nameObject',
+    description: 'Give a saved object a second name, or remove one, for example "the clicker is also called the garage remote". Use only when the user asks for it.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'The saved name of the object.' },
+        otherName: { type: 'string', maxLength: 80, description: 'The second name, in the user\'s words.' },
+        remove: { type: 'boolean', description: 'Set true to remove this second name.' },
+      },
+      required: ['name', 'otherName'],
     },
   },
   {

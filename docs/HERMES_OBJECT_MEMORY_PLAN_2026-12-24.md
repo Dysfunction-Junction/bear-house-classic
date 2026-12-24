@@ -8,8 +8,8 @@ Each phase is one pull request, works on its own, and is used before the next on
 | 1 | Save, move, find, list and forget shared objects | Adults | Done, PR #119 |
 | 3 | Keep an object private | Adults | Done, PR #120. Built before phase 2, so adults can hide something before children can look |
 | 2 | Save and find shared objects | Children | Done, PR #121 |
-| 4 | Undo a wrong report, see past places, use a second name | Adults | Only if missed in use |
-| 5 | See a "possible" camera sighting and confirm it | Adults | Only when there is a camera feed |
+| 4 | Undo a wrong report, see past places, use a second name | Adults | Done, PR #124 |
+| 5 | See a "possible" camera sighting and confirm it | Adults | Waiting for a camera feed. The cameras come through Home Assistant, which is down until its machine is replaced |
 
 ## Rules for every phase
 
@@ -62,13 +62,26 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - To share a private object, forget it and save it again.
 - If the owner leaves the household, their private objects are deleted.
 
+## Phase 4 details
+
+- Migration: `supabase/migrations/20261224180000_hermes_object_history.sql`. One column for second names and three functions. The list function returns more fields, which older server code ignores.
+- Undo removes the newest report only, one for each message, and only when the user's words ask for it. "Undo that" means the report in the user's message just before, if it names the object and the whole place, is theirs and is less than an hour old. Otherwise Hermes asks for the name. The only report of an object cannot be undone; forget the object instead.
+- Past places: the last 10, newest first.
+- An object can have up to 5 second names. A save or a lookup by a second name goes to that object. The user must say the second name; the model cannot make one up.
+- A second name of a private object is private too. It keeps a report private, just as the full name does.
+- A private report by the second name of a shared object becomes a private object with that second name. While both exist, Hermes asks when a report could mean either.
+- Forget still needs the object's own name. A second name deletes nothing.
+- Children cannot undo, see past places or add names.
+
 ## Known limits
 
+- "Undo that" can remove a report that the user did not mean. This needs a move in the last hour, then a request that names the object and its whole place ("charge the drill in the garage"), and a model that picks this tool. The reply names what it removed. The lasting fix is to accept "undo that" only right after a saved location.
+- "Undo that" is refused after a report that starts like a question or contains a request word ("the shopping list is on the fridge"). Say the object's name instead.
 - "My scooter" and "the scooter" are two objects. Use the same name each time.
 - A secrecy request makes the next save private too, even if it is about something else. The reply says so.
 - "My keys are in the shared keys bowl" can save a shared copy, because it contains the words "shared keys".
 - "Don't tell Dana" on an earlier line of a long message is missed if the next message names a new object.
 
-## Before starting phase 4 or 5
+## Before starting phase 5
 
-Use the earlier phases for two weeks. Build only what was missed.
+Home Assistant must be back, with at least one camera that sends pictures. Rule 8 applies: a camera sighting never counts until a person confirms it.

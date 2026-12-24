@@ -8,7 +8,8 @@ import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
 import type { HermesCallerContext } from './_hermesExec.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
-export const OBJECT_TOOLS = new Set(['rememberObject', 'findObject', 'forgetObject']);
+export const OBJECT_TOOLS = new Set(['rememberObject', 'findObject', 'forgetObject', 'undoObjectMove', 'nameObject']);
+const ADULT_TOOLS = new Set(['forgetObject', 'undoObjectMove', 'nameObject']);
 
 /** Replaces the user's words as the goal of any run in a turn that uses an object tool. */
 export const OBJECT_TURN_GOAL = 'Object memory turn';
@@ -21,6 +22,11 @@ export interface ObjectRecord {
   seenAt: string;
   reportedBy: string | null;
   private?: boolean;
+  /** Normalized second names. */
+  otherNames?: string[];
+  /** The newest report. Undo removes only this one. */
+  sightingId?: number;
+  reportedByMe?: boolean;
 }
 
 export interface ObjectToolResult {
@@ -37,6 +43,10 @@ export interface ObjectTurnState {
   forgottenNames: Set<string>;
   /** Hermes asked which object is meant. Only the user can answer, so another try by the model saves nothing. */
   askedWhich: boolean;
+  /** One undo for each message, or a retry would remove an older report too. */
+  undone?: boolean;
+  /** A place was saved in this turn. An undo now would remove the correction. */
+  saved?: boolean;
 }
 
 type ObjectCaller = Pick<HermesCallerContext, 'householdId' | 'memberId' | 'memberName' | 'role'>;
@@ -83,6 +93,7 @@ export function resolveObjectName(raw: unknown, memberName: string | undefined):
 
 const words = (text: string): string[] => split(text).map(singular);
 const covers = (a: string[], b: string[]): boolean => b.every((w) => a.includes(w));
+const namesOf = (o: ObjectRecord): string[] => [o.normalizedName, ...(o.otherNames ?? [])];
 
 /**
  * matches: the exact name, or every object whose name contains all the words asked for.
@@ -95,13 +106,13 @@ export function matchObjects(
 ): { matches: ObjectRecord[]; similar: ObjectRecord[] } {
   const plain = clean(raw).replace(/^my\s+(?=\S)/i, '');
   for (const name of [resolveObjectName(raw, memberName), plain]) {
-    const exact = objects.filter((o) => o.normalizedName === normalizeObjectName(name));
+    const exact = objects.filter((o) => namesOf(o).includes(normalizeObjectName(name)));
     if (exact.length) return { matches: exact, similar: [] };
   }
   const asked = words(normalizeObjectName(plain));
   if (!asked.length) return { matches: [], similar: [] };
-  const matches = objects.filter((o) => covers(words(o.normalizedName), asked));
-  return { matches, similar: matches.length ? [] : objects.filter((o) => covers(asked, words(o.normalizedName))) };
+  const matches = objects.filter((o) => namesOf(o).some((n) => covers(words(n), asked)));
+  return { matches, similar: matches.length ? [] : objects.filter((o) => namesOf(o).some((n) => covers(asked, words(n)))) };
 }
 
 const GIFT = /\bgifts?\b(?!\s+(?:wrap|bag|box|tag|card|paper))|(?:['’]s|\b(?:his|her|their|the|a|birthday|christmas|xmas|holiday))\s+present\b|\bpresents\b/i;
@@ -216,13 +227,27 @@ export function userAskedToForget(
 function forgetTargets(
   raw: string, userText: string, memberName: string | undefined, objects: ObjectRecord[], forgottenNames: Iterable<string> = [],
 ): ObjectRecord[] {
-  const saved = [...objects.map((o) => o.normalizedName), ...forgottenNames];
+  // A second name counts as a saved name here, so it is never split into two others. It does not delete anything itself.
+  const saved = [...objects.flatMap(namesOf), ...forgottenNames];
   const key = (name: string) => normalizeObjectName(resolveObjectName(name, memberName));
   const requests = forgetRequests(userText, memberName, saved).filter((request) =>
     request.key === key(raw)
     || (request.scope !== undefined && request.scope === scopeOf(raw) && request.key === key(stripScope(raw))));
   return objects.filter((o) => requests.some((request) =>
     request.key === o.normalizedName && (!request.scope || (request.scope === 'private') === (o.private === true))));
+}
+
+/** The text as words, with "my" as the owner's name, because that is how "my watch" is saved. */
+const spokenWords = (text: string, memberName: string | undefined): string[] =>
+  words(text.replace(/\bprivate\s+/gi, '').replace(/\bmy\b/gi, () => `${clean(memberName)}'s`));
+
+/** The objects that the text calls by a full name. "The shared keys" is not the private "keys". */
+function namedInFull(text: string, objects: ObjectRecord[], memberName: string | undefined): ObjectRecord[] {
+  const said = spokenWords(text, memberName);
+  return objects.filter((o) => namesOf(o).some((n) => {
+    const wanted = words(n);
+    return said.some((_, i) => said[i - 1] !== 'shared' && wanted.every((w, k) => said[i + k] === w));
+  }));
 }
 
 /** Two names that could mean one thing: "watch" and "Sam's watch", or "Dana's necklace" and "birthday necklace". */
@@ -232,6 +257,23 @@ function couldBeSame(a: string, b: string): boolean {
   const things = (name: string[]) => [name[name.length - 1], name[name.indexOf('for') - 1]].filter(Boolean);
   return covers(x, y) || covers(y, x) || things(x).some((thing) => things(y).includes(thing));
 }
+
+const UNDO = /\b(?:undo|revert|take\s+(?:that|it)\s+back|scratch\s+that|by\s+mistake|(?:was|is|that['’]s)\s+(?:a\s+)?(?:wrong|mistake|incorrect))\b/i;
+const NOT_UNDO = new RegExp(String.raw`${NOT}\s+(?:\w+\s+){0,2}?(?:undo|revert)\b`, 'i');
+const RECENT_MS = 60 * 60_000;
+/** "Add batteries for the drill to the list" names an object, but does not say where it is. */
+const REQUEST = /\b(?:add|buy|order|remind|schedule|list)\b/i;
+const FILLER = new Set(['the', 'a', 'an', 'my', 'our', 'your', 'in', 'on', 'at', 'of', 'to', 'by', 'and']);
+
+/** Every meaningful word of the place is in the message. The model saves "the garage" as well as "garage". */
+function saysPlace(said: string[], place: string, memberName: string | undefined): boolean {
+  const wanted = spokenWords(place, memberName).filter((w) => !FILLER.has(w));
+  return wanted.length > 0 && covers(said, wanted);
+}
+
+/** "Did you undo that?" and "Don't undo it" are not requests to undo. */
+export const askedToUndo = (text: string): boolean =>
+  UNDO.test(text) && !NOT_UNDO.test(text) && !(/\?\s*$/.test(text) && !/\b(?:can|could|would|will)\s+you\b|\bplease\b/i.test(text));
 
 export function formatAge(seenAt: string, now: number): string {
   const minutes = Math.floor((now - Date.parse(seenAt)) / 60_000);
@@ -243,8 +285,10 @@ export function formatAge(seenAt: string, now: number): string {
   return ago(Math.floor(minutes / (24 * 60)), 'day');
 }
 
+const alsoCalled = (o: ObjectRecord): string => (o.otherNames?.length ? ` (also called ${o.otherNames.join(', ')})` : '');
+
 const describe = (o: ObjectRecord, now: number): string =>
-  `${o.name}: ${o.place} (${o.reportedBy ?? 'a former member'} said so ${formatAge(o.seenAt, now)}${o.private ? '; only you can see this' : ''})`;
+  `${o.name}${alsoCalled(o)}: ${o.place} (${o.reportedBy ?? 'a former member'} said so ${formatAge(o.seenAt, now)}${o.private ? '; only you can see this' : ''})`;
 
 const flag = (objects: { private?: boolean }[]): { private?: true } => (objects.some((o) => o.private) ? { private: true } : {});
 
@@ -274,8 +318,8 @@ export async function executeObjectTool(
   if (!isChild && !ADULT_ROLES.has(caller.role)) {
     return { ok: false, kind: 'report', result: 'You cannot use object locations.' };
   }
-  if (isChild && tool === 'forgetObject') {
-    return { ok: false, kind: 'report', result: 'Nothing was forgotten. Only adults can delete an object. If it moved, tell me where it is now.' };
+  if (isChild && ADULT_TOOLS.has(tool)) {
+    return { ok: false, kind: 'report', result: 'Nothing was changed. Only adults can delete, undo or rename an object. If it moved, tell me where it is now.' };
   }
 
   // Without a name, "my keys" would act on the shared "keys".
@@ -292,11 +336,15 @@ export async function executeObjectTool(
     }
     const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
     const mine = objects.filter((o) => o.private);
-    const isSaved = objects.some((o) => o.normalizedName === normalized);
+    const like = (o: ObjectRecord, k: string) => namesOf(o).some((n) => couldBeSame(n, k));
+    const isSaved = objects.some((o) => namesOf(o).includes(normalized));
     const bare = stripScope(name);
     const bareKey = normalizeObjectName(bare);
     // "Shared" and "private" say which object is meant only if that is unclear without them. "Shared drive" can be a name.
-    const dropScope = !isSaved && (scopeOf(name) === 'private' || mine.some((o) => couldBeSame(o.normalizedName, bareKey)));
+    // The question below tells the user to say "the shared clicker", so that must find the clicker.
+    const mayBeMine = (o: ObjectRecord) => mine.some((m) => namesOf(m).some((n) => namesOf(o).includes(n)));
+    const dropScope = !isSaved && (scopeOf(name) === 'private' || mine.some((o) => like(o, bareKey))
+      || objects.some((o) => !o.private && namesOf(o).includes(bareKey) && mayBeMine(o)));
     const saveAs = dropScope ? { name: bare, key: bareKey } : { name, key: normalized };
     const plain = stripScope(named).replace(/^my\s+/i, '');
     const key = saveAs.key;
@@ -304,12 +352,8 @@ export async function executeObjectTool(
 
     // Which private objects did the user call by their full name? "The shared keys" is not the private "keys".
     const spoken = mentions(userText, plain) ? userText : `${earlier}\n${userText}`;
-    const said = words(spoken.replace(/\bprivate\s+/gi, '').replace(/\bmy\b/gi, () => `${clean(caller.memberName)}'s`));
-    const namedMine = mine.filter((o) => {
-      const wanted = words(o.normalizedName);
-      return said.some((_, i) => said[i - 1] !== 'shared' && wanted.every((w, k) => said[i + k] === w));
-    });
-    const saysMine = namedMine.some((o) => o.normalizedName === key);
+    const namedMine = namedInFull(spoken, mine, caller.memberName);
+    const saysMine = namedMine.some((o) => namesOf(o).includes(key));
     const saysShared = !saysMine && !/\bmine\b/i.test(userText)
       && [plain, bare].some((n) => mentions(userText.replace(NOT_SHARED, ' '), `shared ${n}`));
 
@@ -327,13 +371,19 @@ export async function executeObjectTool(
     }
 
     // The model can shorten "Dana's necklace" to "necklace", which may be the name of a shared one.
-    const shortened = namedMine.filter((o) => couldBeSame(o.normalizedName, key) && !(longer(key, o.normalizedName) && mentions(userText, plain)));
+    const shortened = namedMine.filter((o) => like(o, key) && !(namesOf(o).some((n) => longer(key, n)) && mentions(userText, plain)));
     // Any other saved name is enough only if the user said it and it is not short for a private one.
-    const settled = saysShared || mine.some((o) => o.normalizedName === key)
-      || (objects.some((o) => o.normalizedName === key) && mentions(spoken, plain) && !mine.some((o) => longer(o.normalizedName, key)));
+    const called = (some: ObjectRecord[]) => some.find((o) => o.normalizedName === key) ?? some.find((o) => namesOf(o).includes(key));
+    const own = called(mine);
+    const open = called(objects.filter((o) => !o.private));
+    const settled = saysShared || own !== undefined
+      || (open !== undefined && mentions(spoken, plain) && !mine.some((o) => namesOf(o).some((n) => longer(n, key))));
+    // Your private "garage remote" and a shared "clicker" that is also called "garage remote" may be one thing.
+    const linked = own || !open ? [] : mine.filter((o) => namesOf(o).some((n) => namesOf(open).includes(n)));
     const unclear = isPrivate || saysMine ? []
       : shortened.length ? shortened
-        : settled ? [] : mine.filter((o) => couldBeSame(o.normalizedName, key));
+        : linked.length && !saysShared ? linked
+        : settled ? [] : mine.filter((o) => like(o, key));
     if (deps.turn?.askedWhich) {
       return { ok: false, kind: 'report', result: `Not saved: ${saveAs.name}. Please answer the question first, then tell me again.` };
     }
@@ -346,15 +396,22 @@ export async function executeObjectTool(
         result: `Not saved yet, because you keep something similar private: ${nameList(unclear)}. If you mean that one, tell me again with its full name. If the family can see this one, call it "the shared ${saveAs.name}".`,
       };
     }
+    // A second name is saved under the object's own name. Your private object comes before a shared one, unless you said "shared".
+    // A private save never uses the name of a shared object: a later report by the name you used must find it.
+    const target = saysShared && !isPrivate ? open : own ?? (isPrivate ? undefined : open);
+    const bySecondName = !isPrivate && target === open && open !== undefined && open.normalizedName !== key;
     const saved = (await rpc('hermes_object_remember', {
-      ...scope, p_name: saveAs.name, p_normalized_name: saveAs.key, p_place: place,
+      ...scope, p_name: target?.name ?? saveAs.name, p_normalized_name: target?.normalizedName ?? key, p_place: place,
       // null: the database keeps it private if you already have a private object with this name.
-      p_private: isPrivate ? true : saysShared ? false : null,
+      p_private: isPrivate ? true : saysShared || bySecondName ? false : null,
     })) as { name: string; previousPlace: string | null; private: boolean; sharedCopy: boolean };
+    if (deps.turn) deps.turn.saved = true;
     const moved = saved.previousPlace && saved.previousPlace.toLowerCase() !== place.toLowerCase();
     const notes = [
       saved.private ? ' Only you can see this.' : '',
       saved.sharedCopy ? ` An older shared location for it is still visible to the rest of the family. To delete that one, say "forget the shared ${saved.name}".` : '',
+      // No advice to delete: the shared object can be a different thing.
+      isPrivate && !own && open && open.normalizedName !== key ? ` This is also a name for the shared ${open.name}, which the family can still see.` : '',
     ].join('');
     return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}${notes && '.'}${notes}`, ...flag([saved]) };
   }
@@ -378,8 +435,17 @@ export async function executeObjectTool(
     }
     // Not found and ambiguous are successful lookups. A failure here would trip the loop's failure limit.
     if (!found.length) return { ok: true, kind: 'read', result: `No saved location for ${asked}.${similar.length ? ` Similar names: ${nameList(similar)}.` : ''}`, ...flag(similar) };
-    // A shared and a private object with one name are both answers.
-    if (new Set(found.map((o) => o.normalizedName)).size === 1) {
+    // Every object with exactly this name is an answer, for example a shared and a private one.
+    const exactKeys = [asked, stripScope(asked)].flatMap((n) => [resolveObjectName(n, caller.memberName), n.replace(/^my\s+(?=\S)/i, '')]).map(normalizeObjectName);
+    if (new Set(found.map((o) => o.normalizedName)).size === 1 || found.every((o) => namesOf(o).some((n) => exactKeys.includes(n)))) {
+      if (params.history === true && !isChild) {
+        const parts = await Promise.all(found.map(async (o) => {
+          const past = (await rpc('hermes_object_history', { ...scope, p_object_id: o.id })) as Pick<ObjectRecord, 'place' | 'seenAt' | 'reportedBy'>[];
+          const lines = past.map((s) => `- ${s.place} (${s.reportedBy ?? 'a former member'} said so ${formatAge(s.seenAt, now)})`);
+          return [`${o.name}${o.private ? ' (only you can see this)' : ''}, newest first:`, ...lines].join('\n');
+        }));
+        return { ok: true, kind: 'read', result: parts.join('\n'), ...flag(found) };
+      }
       return { ok: true, kind: 'read', result: found.map((o) => describe(o, now)).join('\n'), ...flag(found) };
     }
     return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?`, ...flag(found) };
@@ -407,6 +473,15 @@ export async function executeObjectTool(
         ...flag(near),
       };
     }
+    const alias = objects.find((o) => o !== target && o.otherNames?.includes(target.normalizedName));
+    if (alias && !scopeOf(userText)) {
+      return {
+        ok: false,
+        kind: 'report',
+        result: `Nothing was forgotten. ${alias.name} is also called ${target.name}. To delete the other one, send only "forget the ${target.private ? 'private' : 'shared'} ${target.name}".`,
+        ...flag([alias, target]),
+      };
+    }
     const deleted = await rpc('hermes_object_forget', { ...scope, p_object_id: target.id });
     deps.turn?.forgottenNames.add(target.normalizedName);
     if (deleted !== true) return { ok: false, kind: 'report', result: `${target.name} was already forgotten.` };
@@ -416,6 +491,87 @@ export async function executeObjectTool(
       result: `Forgot ${target.private ? 'the private ' : ''}${target.name} and everywhere it was seen. Earlier chat messages may still mention it.`,
       ...flag([target]),
     };
+  }
+
+  /** The objects with this name. "Shared" or "private" picks one if two have it. */
+  const pick = (name: string): ObjectRecord[] => {
+    const { matches } = matchObjects(name, caller.memberName, objects);
+    if (matches.length) return matches;
+    const wanted = scopeOf(name);
+    return wanted ? matchObjects(stripScope(name), caller.memberName, objects).matches.filter((o) => (o.private === true) === (wanted === 'private')) : [];
+  };
+  const which = (found: ObjectRecord[]): string =>
+    new Set(found.map((o) => o.normalizedName)).size === 1
+      ? `There is a shared ${found[0].name} and a private one. Say which one you mean.`
+      : `Which one: ${nameList(found)}?`;
+
+  if (tool === 'undoObjectMove') {
+    const nothing = (result: string, about: ObjectRecord[] = []): ObjectToolResult =>
+      ({ ok: false, kind: 'report', result: `Nothing was undone. ${result}`, ...flag(about) });
+    if (deps.turn?.undone) return nothing('I undo one report for each message.');
+    if (deps.turn?.saved) return nothing('I just saved the place you gave me.');
+    if (!askedToUndo(userText)) return nothing('If the last report was wrong, say "undo that" or tell me the right place.');
+    const spokenName = stripScope(named).replace(/^my\s+/i, '');
+    let found = asked ? pick(asked) : [];
+    const scopeSaid = scopeOf(userText);
+    if (found.length > 1 && scopeSaid) found = found.filter((o) => (o.private === true) === (scopeSaid === 'private'));
+    if (!spokenName || !mentions(userText, spokenName)) {
+      // "Undo that" is the report in the message just before: yours, recent, and with this object and place in it.
+      const justBefore = earlier.split('\n').pop() ?? '';
+      const isReport = !QUESTION.test(justBefore) && !REQUEST.test(justBefore) && !askedToUndo(justBefore) && !forgetPhrases(justBefore).length;
+      const said = spokenWords(justBefore, caller.memberName);
+      const reported = !isReport ? [] : namedInFull(justBefore, objects, caller.memberName).filter((o) =>
+        o.reportedByMe && now - Date.parse(o.seenAt) <= RECENT_MS && saysPlace(said, o.place, caller.memberName));
+      if (reported.length !== 1 || (found.length > 0 && !found.includes(reported[0]))) return nothing('Tell me the name of the object.');
+      found = reported;
+    }
+    if (!found.length) return nothing(`No saved location for ${asked}.`);
+    if (found.length > 1) return nothing(which(found), found);
+    const [target] = found;
+    if (deps.turn) deps.turn.undone = true;
+    const done = (await rpc('hermes_object_undo', { ...scope, p_object_id: target.id, p_sighting_id: target.sightingId })) as {
+      status: 'undone' | 'only' | 'changed'; place: string; seenAt: string; reportedBy: string | null;
+    };
+    if (done.status === 'only') return nothing(`${target.name} has only one saved place. To delete it, send only "forget the ${target.name}".`, [target]);
+    if (done.status !== 'undone') return nothing(`${target.name} changed just now. Please look at it again first.`, [target]);
+    return { ok: true, kind: 'report', result: `Removed the report "${target.place}". ${describe({ ...target, ...done }, now)}`, ...flag([target]) };
+  }
+
+  if (tool === 'nameObject') {
+    const other = withoutArticle(clean(params.otherName));
+    const plainOther = other.replace(/^my\s+/i, '');
+    const otherName = resolveObjectName(keepMine(other, userText), caller.memberName);
+    const otherKey = normalizeObjectName(otherName);
+    if (!asked || !otherKey) return { ok: false, kind: 'report', result: 'Tell me the object and its other name.' };
+    // The model must not invent a name: it decides which object a later report changes.
+    if (!mentions(userText, plainOther)) return { ok: false, kind: 'report', result: `Nothing was changed. Tell me the other name for ${asked} yourself.` };
+    const key = normalizeObjectName(resolveObjectName(stripScope(asked), caller.memberName));
+    const found = pick(asked).filter((o) => namesOf(o).includes(key) || namesOf(o).includes(normalizeObjectName(asked)));
+    if (found.length !== 1) {
+      return { ok: false, kind: 'report', result: `Nothing was changed. ${found.length ? which(found) : `No saved location for ${asked}. Use its full name.`}`, ...flag(found) };
+    }
+    const [target] = found;
+    // The model can shorten your private "Dana's necklace" to "necklace", which may be the name of a shared one.
+    const hidden = objects.filter((o) => o.private && o !== target);
+    const maybe = target.private || mentions(userText, `shared ${stripScope(named)}`) ? [] : hidden.filter((o) =>
+      namesOf(o).some((n) => covers(words(n), words(key))) || namedInFull(userText, [o], caller.memberName).length > 0);
+    if (maybe.length) {
+      return { ok: false, kind: 'report', result: `Nothing was changed. Do you mean ${nameList(maybe)}, or "the shared ${target.name}"? Tell me again with that name.`, private: true };
+    }
+    const remove = params.remove === true;
+    if (!remove && !target.private && (soundsSecret(userText) || mentionsGift(`${userText}\n${otherName}`))) {
+      return { ok: false, kind: 'report', result: `Nothing was changed. The rest of the family can see ${target.name} and its names, and this sounds private.` };
+    }
+    const status = await rpc('hermes_object_other_name', { ...scope, p_object_id: target.id, p_normalized_name: otherKey, p_remove: remove });
+    const results: Record<string, string> = {
+      added: `You can now also call ${target.name} "${otherName}".`,
+      removed: `${target.name} is no longer called "${otherName}".`,
+      exists: `${target.name} already has the name "${otherName}".`,
+      taken: `Nothing was changed. Another object is already called "${otherName}".`,
+      full: `Nothing was changed. ${target.name} already has 5 other names.`,
+      missing: `Nothing was changed. ${target.name} is not called "${otherName}".`,
+    };
+    return { ok: status === 'added' || status === 'removed' || status === 'exists', kind: 'report', result: results[String(status)] ?? 'Nothing was changed.', ...flag([target]) };
   }
 
   return { ok: false, kind: 'report', result: 'Unknown object tool.' };
