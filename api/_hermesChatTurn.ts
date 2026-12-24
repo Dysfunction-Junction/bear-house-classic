@@ -23,7 +23,7 @@ import {
   type PrivateMember,
   type SavePrivateItemDeps,
 } from './_hermesPrivateCore.js';
-import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL, type ObjectTurnState } from './_hermesObjects.js';
+import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL, savesPrivateObject, type ObjectTurnState } from './_hermesObjects.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
 import { logError } from './_log.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
@@ -212,7 +212,7 @@ export async function executeHermesChatTurn(
     now: deps.now,
   };
 
-  const privateTurn = input.forcePrivateTurn === true || hasPrivateRequest(actions, userText);
+  const privateTurn = input.forcePrivateTurn === true || hasPrivateRequest(actions, userText) || savesPrivateObject(actions, userText);
   const needsSharedRun = !input.existingRunId && actions.some((action) => {
     const p = action.params ?? {};
     if (isPrivateAction(p)) return false;

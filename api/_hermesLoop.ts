@@ -10,7 +10,7 @@ import {
   type ServerExecutedAction,
 } from './_hermesChatTurn.js';
 import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
-import { OBJECT_TOOLS, OBJECT_TURN_GOAL, type ObjectTurnState } from './_hermesObjects.js';
+import { OBJECT_TOOLS, OBJECT_TURN_GOAL, savesPrivateObject, type ObjectTurnState } from './_hermesObjects.js';
 import { SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { logError } from './_log.js';
 import { createHermesChatRun, setHermesChatRunGoal, transitionHermesChatRun } from './_hermesRuns.js';
@@ -214,7 +214,7 @@ export async function runHermesAgentLoop(
         break;
       }
 
-      turnPrivate = turnPrivate || hasPrivateRequest(allowedBatch, input.userText);
+      turnPrivate = turnPrivate || hasPrivateRequest(allowedBatch, input.userText) || savesPrivateObject(allowedBatch, input.userText);
 
       if (!objectTurn && allowedBatch.some((a) => OBJECT_TOOLS.has(a.type))) {
         objectTurn = true;

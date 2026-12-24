@@ -128,6 +128,10 @@ const QUESTION = /\?|^\s*(?:any|what|which|where|who|when|how|can|could|should|d
 const NOT_SHARED = new RegExp(String.raw`(?:${NOT}|\b(?:instead\s+of|rather\s+than))\s+(?:[\w'’]+\s+){0,3}?shared\b`, 'gi');
 export const mentionsGift = (text: string): boolean => GIFT.test(text);
 
+/** This save will be private even if the model did not mark it, so nothing else in the reply may write to a shared list. */
+export const savesPrivateObject = (actions: { type: string }[], userText: string): boolean =>
+  actions.some((a) => a.type === 'rememberObject') && (soundsSecret(userText) || mentionsGift(userText));
+
 /** True when the words of the name appear together in the text. */
 function mentions(text: string, name: string): boolean {
   const said = words(text);
