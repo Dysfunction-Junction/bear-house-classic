@@ -20,6 +20,8 @@ import { DisallowedUrlError, canonicalHaBase } from './_urlAllowlist.js';
 export async function resolveHaConfig(householdId: string): Promise<{
   haUrl: string | undefined;
   haToken: string | undefined;
+  /** The app's own connection, not one that this household saved. */
+  shared?: true;
 }> {
   const sharedUrl = process.env.HOME_ASSISTANT_URL;
   const sharedToken = process.env.HOME_ASSISTANT_TOKEN;
@@ -41,5 +43,5 @@ export async function resolveHaConfig(householdId: string): Promise<{
   }
 
   logInfo('_haConfig', 'household using shared fallback HA token', { householdId });
-  return { haUrl: sharedUrl, haToken: sharedToken };
+  return { haUrl: sharedUrl, haToken: sharedToken, shared: true };
 }

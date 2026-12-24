@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, ONE_OF_TOOL_FIELDS, isValidCall, sanitizeToolParams } from './_hermesTools';
 
 describe('HERMES_TOOLS catalog', () => {
-  it('contains all 35 expected Hermes tools', () => {
-    expect(HERMES_TOOLS.length).toBe(35);
+  it('contains all 36 expected Hermes tools', () => {
+    expect(HERMES_TOOLS.length).toBe(36);
   });
 
   it('exposes the single canonical non-admin allowlist (22 tools)', () => {

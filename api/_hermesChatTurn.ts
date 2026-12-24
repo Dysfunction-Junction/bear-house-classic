@@ -262,7 +262,7 @@ export async function executeHermesChatTurn(
       const params = action.params ?? {};
 
       if (OBJECT_TOOLS.has(action.type)) {
-        const isRead = action.type === 'findObject';
+        const isRead = action.type === 'findObject' || action.type === 'lookForObject';
         if (isRead) hadReads = true;
         try {
           const outcome = await objectTool(caller, action.type, params, {
