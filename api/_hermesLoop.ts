@@ -124,6 +124,7 @@ export async function runHermesAgentLoop(
   let objectTurn = false;
   let goalNeedsRewrite = false;
   const forgotten = new Set<string>();
+  const forgottenNames = new Set<string>();
   const earlierUserText = input.messages.filter((m) => m.role === 'user').slice(-3, -1).map((m) => m.content).join('\n');
   let runId: string | null = null;
   const logFailure = (op: string, error: unknown) =>
@@ -268,6 +269,7 @@ export async function runHermesAgentLoop(
           forcePrivateTurn: turnPrivate,
           objectTurn,
           earlierUserText,
+          forgottenNames,
         },
         deps,
       );
@@ -280,7 +282,9 @@ export async function runHermesAgentLoop(
       totalSharedFailed += turn.sharedFailed;
       totalProposalsCreated += turn.proposalsCreated;
       accumulatedPendingProposals.push(...turn.pendingProposals);
-      accumulatedServerActions.push(...turn.serverExecutedActions);
+      // The model tries other names after a refused forget. The user needs to read the refusal once.
+      accumulatedServerActions.push(...turn.serverExecutedActions.filter((a) =>
+        a.type !== 'forgetObject' || a.ok || !accumulatedServerActions.some((b) => b.type === a.type && b.result === a.result)));
       for (const done of turn.serverExecutedActions) {
         if (done.type === 'forgetObject' && done.ok) forgotten.add(canonicalActionKey(done));
       }
