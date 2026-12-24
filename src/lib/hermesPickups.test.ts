@@ -25,8 +25,9 @@ describe('postHermesActionOp', () => {
       .toEqual({ ok: false, error: 'This step is no longer awaiting approval' });
   });
 
-  it('uses a general message for an unreadable reply and for no connection', async () => {
+  it('uses a general message for a 401, an unreadable reply and for no connection', async () => {
     const general = { ok: false, error: expect.stringContaining('try again') };
+    expect(await run(async () => Response.json({ error: 'Unauthorized' }, { status: 401 }))).toEqual(general);
     expect(await run(async () => new Response('<html>', { status: 502 }))).toEqual(general);
     expect(await run(async () => { throw new TypeError('Failed to fetch'); })).toEqual(general);
   });

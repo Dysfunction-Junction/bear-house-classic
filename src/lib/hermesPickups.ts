@@ -76,7 +76,7 @@ export async function fetchHermesPickups(deliver = false): Promise<HermesPickups
 
 export type HermesActionOpResult = { ok: true } | { ok: false; error: string };
 
-const ACTION_OP_FAILED = 'That did not go through. Check your connection and try again.';
+const ACTION_OP_FAILED = 'That did not go through. Please try again.';
 
 /** Never throws. On failure, `error` is a message to show to the person. */
 export async function postHermesActionOp(
@@ -95,7 +95,8 @@ export async function postHermesActionOp(
   }).catch(() => null);
   if (res?.ok) return { ok: true };
   const body = (await res?.json().catch(() => null)) as { error?: unknown } | null | undefined;
-  const error = typeof body?.error === 'string' && body.error ? body.error : ACTION_OP_FAILED;
+  // A 401 says only "Unauthorized", also when the member lookup failed on the server.
+  const error = res?.status !== 401 && typeof body?.error === 'string' && body.error ? body.error : ACTION_OP_FAILED;
   return { ok: false, error };
 }
 
