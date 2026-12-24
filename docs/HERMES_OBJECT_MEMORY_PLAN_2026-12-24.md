@@ -75,6 +75,8 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 
 ## Known limits
 
+- "Undo that" can remove a report that the user did not mean. This needs a move in the last hour, then a request that names the object and its whole place ("charge the drill in the garage"), and a model that picks this tool. The reply names what it removed. The lasting fix is to accept "undo that" only right after a saved location.
+- "Undo that" is refused after a report that starts like a question or contains a request word ("the shopping list is on the fridge"). Say the object's name instead.
 - "My scooter" and "the scooter" are two objects. Use the same name each time.
 - A secrecy request makes the next save private too, even if it is about something else. The reply says so.
 - "My keys are in the shared keys bowl" can save a shared copy, because it contains the words "shared keys".
