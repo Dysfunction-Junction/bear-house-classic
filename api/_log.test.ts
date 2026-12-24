@@ -68,6 +68,14 @@ describe('redaction', () => {
     expect(last().stack).toContain('_log.test.ts');
   });
 
+  it('keeps frames whose line number looks like an HTTP status', () => {
+    const err = new Error('boom');
+    const frames = ['    at x (/var/task/api/chat.js:455:17)', '    at markFailed (/var/task/x.js:123:4)', '    at y (/var/task/y.js:12:3)'];
+    err.stack = ['Error: boom', ...frames].join('\n');
+    logError('t', err);
+    expect(last().stack).toBe(frames.join('\n'));
+  });
+
   it('stays fast on a huge body', () => {
     const start = performance.now();
     for (const unit of ['-eyJ', 'a', 'Bearer ', '{ ', 'failed']) redactText(unit.repeat(200_000 / unit.length));

@@ -44,9 +44,9 @@ function bodySummary(body: string): string {
   return codes ? `code=${codes}` : REDACTED;
 }
 
-/** Remove secrets and quoted user data from free text such as an error message. */
+/** Remove quoted user data and secrets from free text such as an error message. */
 export function redactText(input: string): string {
-  return input
+  const text = input
     .slice(0, MAX_INPUT)
     // JSON.parse quotes the text that it could not read.
     .replace(/Unexpected [\s\S]*is not valid JSON/g, 'Invalid JSON')
@@ -56,7 +56,14 @@ export function redactText(input: string): string {
     // Any other JSON body.
     .replace(/[{[]\s*[{"][\s\S]*$/, bodySummary)
     .replace(/Failing row contains[\s\S]*/i, `Failing row contains ${REDACTED}`)
-    .replace(/Key \(([^)]*)\)=\([^)]*\)/g, `Key ($1)=(${REDACTED})`)
+    .replace(/Key \(([^)]*)\)=\([^)]*\)/g, `Key ($1)=(${REDACTED})`);
+  return scrubSecrets(text);
+}
+
+/** Secrets only. Safe for stack frames, whose line numbers can look like an HTTP status. */
+function scrubSecrets(input: string): string {
+  return input
+    .slice(0, MAX_INPUT)
     .replace(/-----BEGIN [\s\S]*?(-----END [^-]+-----|$)/g, REDACTED)
     .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, `$1 ${REDACTED}`)
     .replace(/\beyJ[\w-]+\.[\w-]+(\.[\w-]*)?/g, REDACTED)
@@ -112,7 +119,7 @@ function errorStack(err: unknown): string | undefined {
     .split('\n')
     .filter((line) => /^\s+at .*(:\d+:\d+|native|<anonymous>)\)?$/.test(line))
     .slice(0, MAX_STACK_FRAMES);
-  return frames.length > 0 ? redactText(frames.join('\n')) : undefined;
+  return frames.length > 0 ? scrubSecrets(frames.join('\n')) : undefined;
 }
 
 function write(level: 'error' | 'warn' | 'info', route: string, fields: () => LogContext, context?: LogContext): void {
