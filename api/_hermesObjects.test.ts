@@ -53,34 +53,76 @@ describe('object names', () => {
   });
 
   it.each([
-    ['forget the keys', 'keys', true],
-    ['Please delete the spare keys, thanks', 'spare keys', true],
-    ['forget my keys', "Sam's keys", true],
-    ['Forget the passport and the spare keys', 'spare keys', true],
-    ['forget where the spare keys are', 'spare keys', true],
-    ['forget the keys', "Dana's keys", false],
-    ['forget the keys', 'spare keys', false],
-    ['forget the spare keys', 'keys', false],
-    ['forget the car keys', 'car', false],
-    ["don't forget the keys are in the car", 'keys', false],
-    ['the keys are in the car', 'keys', false],
-    ['yes', 'keys', false],
-  ])('%s -> may delete %s: %s', (text, name, expected) => {
-    expect(userAskedToForget(text, normalizeObjectName(name), 'Sam')).toBe(expected);
+    ['forget the keys', 'keys'],
+    ['Please delete the spare keys, thanks', 'spare keys'],
+    ['Can you delete the spare keys?', 'spare keys'],
+    ['never mind, forget the keys', 'keys'],
+    ['get rid of the spare keys for me', 'spare keys'],
+    ['forget my keys', "Sam's keys"],
+    ["forget James' keys", "James's keys"],
+    ['They are gone. Forget the spare keys.', 'spare keys'],
+    ["forget the ladder, we don't have it anymore", 'ladder'],
+    ['Forget the passport and the spare keys', 'spare keys', 'passport'],
+    ['forget the salt and pepper shakers', 'salt and pepper shakers', 'salt', 'pepper shakers'],
+    ['forget where the spare keys are', 'spare keys'],
+    ['delete the car keys, not the house keys', 'car keys', 'house keys'],
+  ])('%s -> deletes %s', (text, name, ...others) => {
+    expect(userAskedToForget(text, normalizeObjectName(name), 'Sam', [name, ...others].map(normalizeObjectName))).toBe(true);
+  });
+
+  it.each([
+    ['forget the keys', "Dana's keys"],
+    ['forget the keys', 'spare keys'],
+    ['forget the spare keys', 'keys'],
+    ['forget the car keys', 'car'],
+    ["don't forget the keys are in the car", 'keys'],
+    ['the keys are in the car', 'keys'],
+    ['yes', 'keys'],
+    ['Forget it, the keys are in the car', 'keys'],
+    ['Remove milk from the list. Where are the keys?', 'keys'],
+    ['forget the passport, keep the keys', 'keys'],
+    ['I forget where the keys are', 'keys'],
+    ['Did you delete the keys?', 'keys'],
+    ['delete the keys?', 'keys'],
+    ['What happens if I delete the keys?', 'keys'],
+    ['Dana said "forget the keys"', 'keys'],
+    ["you shouldn't delete the keys", 'keys'],
+    ["Don't let me forget the keys", 'keys'],
+    ['Remind me not to forget the keys', 'keys'],
+    ["Forget the keys. Actually, don't.", 'keys'],
+    ['forget the keys, but only if Dana has them', 'keys'],
+    ['forget the keys if Dana has them', 'keys'],
+    ['delete the car keys, not the house keys', 'house keys'],
+    ['forget the salt and pepper shakers', 'salt'],
+    ['forget the salt and pepper shakers', 'salt', 'pepper shakers', 'salt and pepper shakers'],
+    ['forget the sports bag', 'sport bag'],
+  ])('%s -> never deletes %s', (text, name, ...others) => {
+    expect(userAskedToForget(text, normalizeObjectName(name), 'Sam', [name, ...others].map(normalizeObjectName))).toBe(false);
   });
 
   it.each([
     'this is private: my passport is in the safe',
     'secret: the ring is in my sock drawer',
     "don't tell Sam, his gift is in the closet",
+    'dont tell sam the ring is in the closet',
     "Don't let the others know the cash is in the freezer",
+    "I don't want Sam to find the ring, it's in the closet",
     'nobody should know the cash is in the freezer',
+    "put the ring in the sock drawer so Sam doesn't find out",
+    "Sam shouldn't know the ring is in the closet",
+    'keep this to yourself, the cash is in the freezer',
+    'between you and me, the cash is in the freezer',
   ])('treats as secret: %s', (text) => expect(soundsSecret(text)).toBe(true));
 
-  it('does not treat an ordinary report as secret', () => {
-    expect(soundsSecret('The spare keys are in the junk drawer')).toBe(false);
-    expect(soundsSecret("I don't need the ladder, it's in the garage")).toBe(false);
-  });
+  it.each([
+    'The spare keys are in the junk drawer',
+    "I don't need the ladder, it's in the garage",
+    "I never know where the scissors are, they're in the drawer now",
+    "Don't let me forget, the passport is in the desk",
+    "I don't know if I told you, but the ladder is in the garage",
+    'I do not know who moved it, but the ladder is in the garage',
+    'The private school forms are in the desk',
+  ])('treats as ordinary: %s', (text) => expect(soundsSecret(text)).toBe(false));
 
   it('describes age from the sighting time', () => {
     expect(formatAge('2026-12-24T11:59:50Z', NOW)).toBe('just now');
@@ -113,7 +155,7 @@ describe('executeObjectTool', () => {
   it('forgets only on an exact name', async () => {
     const rpc = vi.fn().mockResolvedValue([obj('spare keys')]);
     const out = await run1('forgetObject', { name: 'keys' }, rpc, caller, 'forget the keys');
-    expect(out).toMatchObject({ ok: false, result: 'Nothing was forgotten. To delete one, say "forget" and its full name: spare keys.' });
+    expect(out).toMatchObject({ ok: false, result: 'Nothing was forgotten. To delete one, send only "forget" and its full name: spare keys.' });
     expect(rpc).toHaveBeenCalledTimes(1);
 
     rpc.mockResolvedValueOnce([obj('spare keys')]).mockResolvedValueOnce(true);
@@ -133,6 +175,24 @@ describe('executeObjectTool', () => {
     expect((await run1('rememberObject', { name: 'my keys', place: 'car' }, rpc, unnamed)).ok).toBe(false);
     expect((await run1('forgetObject', { name: 'my keys' }, rpc, unnamed, 'forget my keys')).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('puts back a "my" that the model dropped', async () => {
+    const rpc = vi.fn().mockResolvedValue({ name: "Sam's keys", previousPlace: null });
+    await run1('rememberObject', { name: 'keys', place: 'car' }, rpc, caller, 'My keys are in the car');
+    expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams key' }));
+    const found = await run1('findObject', { name: 'keys' }, vi.fn().mockResolvedValue([obj('keys', 'hook'), obj("Sam's keys", 'car')]), caller, 'where are my keys?');
+    expect(found.result).toContain("Sam's keys: car");
+    const unnamed = { ...caller, memberName: undefined };
+    expect((await run1('rememberObject', { name: 'keys', place: 'car' }, rpc, unnamed, 'My keys are in the car')).ok).toBe(false);
+  });
+
+  it('checks the earlier message when a short answer does not name the object', async () => {
+    const rpc = vi.fn().mockResolvedValue({ name: 'x', previousPlace: null });
+    const say = (userText: string, name: string) => executeObjectTool(caller, 'rememberObject', { name, place: 'sock drawer' },
+      { rpc, userText, earlierUserText: "Don't tell Sam where I put the ring" });
+    expect((await say('the sock drawer', 'ring')).ok).toBe(false);
+    expect((await say('the spare keys are in the sock drawer', 'spare keys')).ok).toBe(true);
   });
 
   it('does not save a location the user calls secret', async () => {
@@ -226,6 +286,24 @@ describe('object tools in a chat turn', () => {
     d.objectTool.mockResolvedValue({ ok: true, kind: 'report', result: 'Forgot keys.' });
     const res = await loop(d, [forget], [forget]);
     expect(res.serverExecutedActions).toHaveLength(1);
+  });
+
+  it('runs a forget again after a database error', async () => {
+    const d = deps();
+    const forget = { type: 'forgetObject', params: { name: 'keys' } };
+    d.objectTool.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ ok: true, kind: 'report', result: 'Forgot keys.' });
+    const res = await loop(d, [forget], [forget], [forget]);
+    expect(res.serverExecutedActions.map((a) => a.ok)).toEqual([false, true]);
+  });
+
+  it('passes the earlier user message to the object tool', async () => {
+    const d = deps();
+    const callModel = vi.fn().mockResolvedValueOnce(step([find])).mockResolvedValue(step([], 'ok'));
+    await runHermesAgentLoop({
+      caller, userText: 'the sock drawer', callModel,
+      messages: [{ role: 'user', content: 'keep a secret?' }, { role: 'assistant', content: 'Sure' }, { role: 'user', content: 'the sock drawer' }],
+    }, d);
+    expect(d.objectTool.mock.calls[0][3]).toMatchObject({ earlierUserText: 'keep a secret?' });
   });
 
   it('holds back a shared save in a private turn, but still allows a lookup', async () => {

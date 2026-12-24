@@ -49,7 +49,7 @@ const singular = (word: string): string => (word.length > 3 ? word.replace(/([^s
 
 /** Lowercase words. Keeps + and # so "C++ book" and "C# book" differ, and marks so non-Latin names survive. */
 const split = (text: string): string[] =>
-  text.normalize('NFKC').toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}+#]+/u).filter(Boolean);
+  text.normalize('NFKC').toLowerCase().replace(/s['’]s(?![\p{L}\p{N}])/gu, 's').replace(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}+#]+/u).filter(Boolean);
 
 /** The stored key. "The spare keys" and "spare key" are one object. */
 export function normalizeObjectName(name: string): string {
@@ -89,32 +89,75 @@ export function matchObjects(
   return { matches, similar: matches.length ? [] : objects.filter((o) => covers(asked, words(o.normalizedName))) };
 }
 
-const SECRECY = /\b(?:private(?:ly)?|secret(?:ly|s)?|surprise|confidential|hush|hid(?:e|es|ing|den)?|between us|(?:don['’]?t|do not|never|no one|nobody)\b[^.?!\n]{0,30}\b(?:tell|let|show|mention|say|know|knows|find out))\b/i;
+// "I don't know where it is" is about the speaker, so it is not a request for secrecy.
+const SECRECY = new RegExp([
+  /\bprivate(?:ly)?\b(?!\s+(?:school|lesson|practice|parking|property))/,
+  /\b(?:secret(?:ly|s)?|surprise|confidential|hush|hid(?:e|es|ing|den)?)\b/,
+  /\bbetween\s+(?:us|you\s+and\s+me|me\s+and\s+you)\b/,
+  /\bto\s+(?:yourself|ourselves|myself)\b/,
+  /\b(?:do\s+not|don['’]?t|never)\s+(?:ever\s+)?(?:let(?!\s+me\b)|tell|show|mention|say)\b/,
+  /\b(?:do\s+not|don['’]?t)\s+want\b[^.?!\n]{0,40}\b(?:know|see|find|finding)\b/,
+  /(?<!\b(?:i|we)\s+(?:(?:do|did|can|could)\s+)?)\b(?:\w+n['’]t|(?:do|does|did|ca|wo|should|could|must)nt|can\s?not|not|never|no\s?one|nobody)\b[^.?!\n]{0,30}\b(?:tell|know|knows|see|sees|finds?\s+out)\b/,
+  /\bso\s+(?:that\s+)?[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\b(?:find|look)\b/,
+].map((pattern) => pattern.source).join('|'), 'i');
 
 /** Wider than hasPrivateRequest on purpose: holding back a save is safer than showing it to every adult. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText);
 
-const DELETE_VERB = /\b(?:forget|delete|remove|erase)\b/i;
-const NEGATED_DELETE = /\b(?:don['’]?t|do not|never|didn['’]?t|did not)\s+(?:\w+\s+)?(?:forget|delete|remove|erase)\b/i;
-const MAY_PRECEDE = new Set(['forget', 'delete', 'remove', 'erase', 'about', 'the', 'a', 'an', 'our', 'and', 'or', 'where']);
-const MAY_FOLLOW = new Set(['and', 'or', 'please', 'now', 'too', 'also', 'are', 'is', 'was', 'were', 'completely', 'permanently'].map(singular));
+/** True when the words of the name appear together in the text. */
+function mentions(text: string, name: string): boolean {
+  const said = words(text);
+  const wanted = words(name);
+  return said.some((_, i) => wanted.every((w, k) => said[i + k] === w));
+}
+
+/** The model can drop "my". Put it back when the user said it, or "keys" would mean the shared keys. */
+function keepMine(name: string, userText: string): string {
+  return name && !isMine(name) && mentions(userText, `my ${name}`) ? `my ${name}` : name;
+}
+
+const DELETE_COMMAND = new RegExp([
+  /^(?:(?:ok|okay|yes|yeah|no|hey|hi|please|now|actually|also|and|then|just|hermes|never\s?mind|go\s+ahead\s+and|(?:can|could|would|will)\s+you|you\s+can|i(?:['’]d|\s+would)\s+like\s+you\s+to|i\s+(?:want|need)\s+you\s+to)[\s,]+)*/,
+  /(?:forget|delete|remove|erase|get\s+rid\s+of)\s+(.+)$/,
+].map((pattern) => pattern.source).join(''), 'i');
+const ASKS_HERMES = /\b(?:please|(?:can|could|would|will)\s+you)\b/i;
+const COMMAND_TAIL = /[\s,]+(?:please|now|too|also|thanks|thank\s+you|completely|permanently|entirely|for\s+(?:me|good)|anymore|hermes|from\s+(?:your|the)\s+memory)$/i;
+const CONDITION = /^\s*(?:if|unless|when|but|only|after|once|until|or|except)\b/i;
+const TAKEN_BACK = /\b(?:wait|kidding|cancel)\b|(?:n['’]t|\bdont|\bnot|\bnever(?!\s?mind))\b[^.?!\n]{0,15}\b(?:forget|delete|remove|erase|get\s+rid|do\s+(?:it|that))\b|\bactually[\s,]+(?:no|not|do\s?n['’]?t)\b/i;
+
+/** The object of each sentence that is, as a whole, a command to delete something. */
+function deleteTargets(userText: string): string[] {
+  if (TAKEN_BACK.test(userText)) return [];
+  return (userText.match(/[^.?!;\n]+[.?!;]*/g) ?? []).flatMap((sentence) => {
+    if (/\?\s*$/.test(sentence) && !ASKS_HERMES.test(sentence)) return [];
+    let target = sentence.replace(/[.?!;\s]+$/, '').trim().match(DELETE_COMMAND)?.[1];
+    if (!target) return [];
+    for (let next = target.replace(COMMAND_TAIL, ''); next !== target; next = target.replace(COMMAND_TAIL, '')) target = next;
+    const [first, ...rest] = target.split(',');
+    if (rest.length && CONDITION.test(rest.join(','))) return [];
+    const where = first.trim().match(/^where\s+(.+?)\s+(?:are|is|was|were)$/i);
+    return [where ? where[1] : first.trim()];
+  });
+}
 
 /**
- * True only when the user's own message asks to delete this object by its full name.
- * The model picks the tool input, so without this it could turn "forget the keys"
- * into deleting "Dana's keys".
+ * True only when the user's own message is a command to delete this object by its
+ * full name. The model picks the tool input, and it does retry a refused "keys"
+ * with "Dana's keys", so a loose match here would delete something nobody named.
  */
-export function userAskedToForget(userText: string, normalizedName: string, memberName: string | undefined): boolean {
-  if (!DELETE_VERB.test(userText) || NEGATED_DELETE.test(userText)) return false;
-  const owner = clean(memberName);
-  const text = owner ? userText.replace(/\bmy\b/gi, () => `${owner}'s`) : userText;
-  const name = words(normalizedName);
-  return [text, ...text.split(/[.,;:!?\n"“”()]+/)].some((clause) => {
-    const said = words(clause);
-    return said.some((_, i) =>
-      name.every((w, k) => said[i + k] === w)
-      && (i === 0 || MAY_PRECEDE.has(said[i - 1]))
-      && (i + name.length === said.length || MAY_FOLLOW.has(said[i + name.length])));
+export function userAskedToForget(
+  userText: string,
+  normalizedName: string,
+  memberName: string | undefined,
+  savedNames: string[] = [normalizedName],
+): boolean {
+  const key = (phrase: string) => normalizeObjectName(resolveObjectName(phrase, memberName));
+  return deleteTargets(userText).some((target) => {
+    if (key(target) === normalizedName) return true;
+    // "salt and pepper shakers" is one object unless every part is saved under its own name.
+    const parts = target.split(/\s+and\s+/i).map(key);
+    return parts.length > 1 && !savedNames.includes(key(target))
+      && parts.every((part) => savedNames.includes(part)) && parts.includes(normalizedName);
   });
 }
 
@@ -140,11 +183,13 @@ export async function executeObjectTool(
   caller: ObjectCaller,
   tool: string,
   params: Record<string, unknown>,
-  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string } = {},
+  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; earlierUserText?: string } = {},
 ): Promise<ObjectToolResult> {
   const rpc = deps.rpc ?? callObjectRpc;
   const now = (deps.now ?? Date.now)();
   const scope = { p_household_id: caller.householdId, p_member_id: caller.memberId };
+  const userText = deps.userText ?? '';
+  const asked = keepMine(clean(params.name), userText);
 
   // The database checks the stored role. This also covers an adult using a child surface.
   if (!ADULT_ROLES.has(caller.role)) {
@@ -152,15 +197,17 @@ export async function executeObjectTool(
   }
 
   // Without a name, "my keys" would act on the shared "keys".
-  if (tool !== 'findObject' && isMine(clean(params.name)) && !clean(caller.memberName)) {
+  if (tool !== 'findObject' && isMine(asked) && !clean(caller.memberName)) {
     return { ok: false, kind: 'report', result: 'Nothing was changed. I could not check your name just now, so I cannot tell which one is yours.' };
   }
 
   if (tool === 'rememberObject') {
-    if (soundsSecret(deps.userText ?? '')) {
+    // "The sock drawer" answers an earlier question, so the earlier message says if it is secret.
+    const context = mentions(userText, clean(params.name)) ? userText : `${deps.earlierUserText ?? ''}\n${userText}`;
+    if (soundsSecret(context)) {
       return { ok: false, kind: 'report', result: 'Not saved. Every adult here can see object locations, and this sounds private.' };
     }
-    const name = resolveObjectName(params.name, caller.memberName);
+    const name = resolveObjectName(asked, caller.memberName);
     const place = clean(params.place);
     const normalized = normalizeObjectName(name);
     if (!normalized || !place) {
@@ -174,7 +221,6 @@ export async function executeObjectTool(
   }
 
   const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
-  const asked = clean(params.name);
 
   if (tool === 'findObject') {
     if (!asked) {
@@ -193,14 +239,14 @@ export async function executeObjectTool(
   if (tool === 'forgetObject') {
     const wanted = normalizeObjectName(resolveObjectName(asked, caller.memberName));
     const target = objects.find((o) => o.normalizedName === wanted);
-    if (!target || !userAskedToForget(deps.userText ?? '', target.normalizedName, caller.memberName)) {
+    if (!target || !userAskedToForget(userText, target.normalizedName, caller.memberName, objects.map((o) => o.normalizedName))) {
       const { matches, similar } = matchObjects(asked, caller.memberName, objects);
       const near = matches.length ? matches : similar;
       return {
         ok: false,
         kind: 'report',
         result: near.length
-          ? `Nothing was forgotten. To delete one, say "forget" and its full name: ${nameList(near)}.`
+          ? `Nothing was forgotten. To delete one, send only "forget" and its full name: ${nameList(near)}.`
           : `Nothing was forgotten. No saved location for ${asked || 'that'}.`,
       };
     }

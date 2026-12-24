@@ -35,6 +35,17 @@ const TEXT_FOLLOWUP = [
 
 export const TOOL_ONLY_TEXT_FALLBACK = 'Sending that update to the app now — it will verify and confirm the result.';
 
+/**
+ * Object tools have already run on the server and the app shows their results under
+ * the reply. Asking the model again would not show it those results, so it would
+ * either guess or fall back to "Sending that update to the app now", which is not true.
+ */
+export function objectOnlyText(turn: { text: string; actions: unknown[]; serverExecutedActions: { type: string }[] }): string {
+  const done = turn.serverExecutedActions;
+  if (turn.text.trim() || turn.actions.length || !done.length || !done.every((a) => OBJECT_TOOLS.has(a.type))) return turn.text;
+  return 'Here is the result:';
+}
+
 /** When a provider returns tools and no text, ask once more for the real answer. */
 export async function ensureAnswerText(
   text: string,
@@ -564,9 +575,10 @@ The current user is a child member of the family. Keep answers age-appropriate, 
             success: false,
           });
         }
-        const answered = wantJson || loopRes.text.trim().length > 0
-          ? loopRes.text
-          : await ensureAnswerText(loopRes.text, totalActions, async () => {
+        const loopText = objectOnlyText(loopRes);
+        const answered = wantJson || loopText.trim().length > 0
+          ? loopText
+          : await ensureAnswerText(loopText, totalActions, async () => {
               const again = await callClaude(
                 messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, anthropicKey, chosenModel,
                 Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin, requestId,
@@ -723,9 +735,10 @@ The current user is a child member of the family. Keep answers age-appropriate, 
           success: usedGeminiFallback && !loopResG.toolsDegraded && loopResG.droppedActions === 0,
         });
       }
-      const answeredG = wantJson || loopResG.text.trim().length > 0
-        ? loopResG.text
-        : await ensureAnswerText(loopResG.text, totalActionsG, async () => {
+      const loopTextG = objectOnlyText(loopResG);
+      const answeredG = wantJson || loopTextG.trim().length > 0
+        ? loopTextG
+        : await ensureAnswerText(loopTextG, totalActionsG, async () => {
             const again = await callGemini(
               messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, geminiKey!, geminiModel,
               Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin, requestId,
