@@ -254,6 +254,24 @@ export async function executeHermesChatTurn(
       const action = actions[actionIndex];
       const params = action.params ?? {};
 
+      if (OBJECT_TOOLS.has(action.type)) {
+        const isRead = action.type === 'findObject';
+        if (isRead) hadReads = true;
+        try {
+          const outcome = await objectTool(caller, action.type, params, { now: deps.now, userText, privateTurn });
+          serverExecutedActions.push({ ...action, ...outcome });
+          modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
+        } catch (error) {
+          logFailure('objectTool', error, { tool: action.type });
+          const msg = isRead
+            ? 'Could not look up object locations right now.'
+            : 'Could not update that object right now. Please try again.';
+          serverExecutedActions.push({ ...action, result: msg, ok: false, kind: isRead ? 'read' : 'report' });
+          modelToolFeedback.push(`${action.type}: failed — ${msg}`);
+        }
+        continue;
+      }
+
       if (isPrivateAction(params)) {
         if (Object.hasOwn(PRIVATE_UPDATE_LIST_BY_TOOL, action.type)) {
           if (!PRIVATE_ITEM_ROLES.has(caller.role)) {
@@ -373,24 +391,6 @@ export async function executeHermesChatTurn(
             kind: 'read',
           });
           modelToolFeedback.push(`queryHousehold: failed — ${msg}`);
-        }
-        continue;
-      }
-
-      if (OBJECT_TOOLS.has(action.type)) {
-        const isRead = action.type === 'findObject';
-        if (isRead) hadReads = true;
-        try {
-          const outcome = await objectTool(caller, action.type, params, { now: deps.now, userText });
-          serverExecutedActions.push({ ...action, ...outcome });
-          modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
-        } catch (error) {
-          logFailure('objectTool', error, { tool: action.type });
-          const msg = isRead
-            ? 'Could not look up object locations right now.'
-            : 'Could not update that object right now. Please try again.';
-          serverExecutedActions.push({ ...action, result: msg, ok: false, kind: isRead ? 'read' : 'report' });
-          modelToolFeedback.push(`${action.type}: failed — ${msg}`);
         }
         continue;
       }

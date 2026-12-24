@@ -1,6 +1,7 @@
 /**
  * Hermes object memory: where a household object was last seen.
- * Phase 1: shared household objects, adults only. These tools never create a
+ * Adults only. An object is shared, or private to the adult who saved it; the
+ * database hides private ones from everyone else. These tools never create a
  * chat run or step, so the object text is stored only in the object tables.
  */
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
@@ -18,6 +19,7 @@ export interface ObjectRecord {
   place: string;
   seenAt: string;
   reportedBy: string | null;
+  private?: boolean;
 }
 
 export interface ObjectToolResult {
@@ -89,9 +91,9 @@ export function matchObjects(
   return { matches, similar: matches.length ? [] : objects.filter((o) => covers(asked, words(o.normalizedName))) };
 }
 
-const SECRECY = /\b(?:private(?:ly)?|secret(?:ly|s)?|surprise|confidential|hush|hid(?:e|es|ing|den)?|between us|(?:don['’]?t|do not|never|no one|nobody)\b[^.?!\n]{0,30}\b(?:tell|let|show|mention|say|know|knows|find out))\b/i;
+const SECRECY = /\b(?:gifts?\b(?!\s+(?:wrap|bag|box|tag|card|paper))|(?:birthday|christmas|xmas|holiday)\s+presents?|presents|private(?:ly)?|secret(?:ly|s)?|surprise|confidential|hush|hid(?:e|es|ing|den)?|between us|(?:don['’]?t|do not|never|no one|nobody)\b[^.?!\n]{0,30}\b(?:tell|let|show|mention|say|know|knows|find out))\b/i;
 
-/** Wider than hasPrivateRequest on purpose: holding back a save is safer than showing it to every adult. */
+/** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one every adult can see. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText);
 
 const DELETE_VERB = /\b(?:forget|delete|remove|erase)\b/i;
@@ -118,6 +120,24 @@ export function userAskedToForget(userText: string, normalizedName: string, memb
   });
 }
 
+const stripScope = (text: string): string => text.replace(/\b(?:private|shared)\s+(?=\S)/gi, '');
+
+/** The objects the user's own message asks to delete. More than one only when a shared and a private object have the same name. */
+function forgetTargets(raw: string, userText: string, memberName: string | undefined, objects: ObjectRecord[]): ObjectRecord[] {
+  const named = (name: string, text: string) => {
+    const wanted = normalizeObjectName(resolveObjectName(name, memberName));
+    return objects.filter((o) => o.normalizedName === wanted && userAskedToForget(text, wanted, memberName));
+  };
+  const literal = named(raw, userText);
+  // "private diary" can be the object's own name. Otherwise the word says which of the two to delete.
+  if (literal.length && /\b(?:private|shared)\b/.test(literal[0].normalizedName)) return literal;
+  const found = literal.length ? literal : named(stripScope(raw), stripScope(userText));
+  const saysPrivate = /\bprivate\b/i.test(userText);
+  const saysShared = /\bshared\b/i.test(userText);
+  if (saysPrivate && saysShared) return [];
+  return found.filter((o) => (saysPrivate ? o.private === true : saysShared ? !o.private : true));
+}
+
 export function formatAge(seenAt: string, now: number): string {
   const minutes = Math.floor((now - Date.parse(seenAt)) / 60_000);
   const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
@@ -129,18 +149,19 @@ export function formatAge(seenAt: string, now: number): string {
 }
 
 const describe = (o: ObjectRecord, now: number): string =>
-  `${o.name}: ${o.place} (${o.reportedBy ?? 'a former member'} said so ${formatAge(o.seenAt, now)})`;
+  `${o.name}: ${o.place} (${o.reportedBy ?? 'a former member'} said so ${formatAge(o.seenAt, now)}${o.private ? '; only you can see this' : ''})`;
 
 const nameList = (objects: ObjectRecord[]): string => {
-  const more = objects.length - MAX_LISTED;
-  return objects.slice(0, MAX_LISTED).map((o) => o.name).join(', ') + (more > 0 ? `, and ${more} more` : '');
+  const names = [...new Set(objects.map((o) => o.name))];
+  const more = names.length - MAX_LISTED;
+  return names.slice(0, MAX_LISTED).join(', ') + (more > 0 ? `, and ${more} more` : '');
 };
 
 export async function executeObjectTool(
   caller: ObjectCaller,
   tool: string,
   params: Record<string, unknown>,
-  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string } = {},
+  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; privateTurn?: boolean } = {},
 ): Promise<ObjectToolResult> {
   const rpc = deps.rpc ?? callObjectRpc;
   const now = (deps.now ?? Date.now)();
@@ -157,9 +178,6 @@ export async function executeObjectTool(
   }
 
   if (tool === 'rememberObject') {
-    if (soundsSecret(deps.userText ?? '')) {
-      return { ok: false, kind: 'report', result: 'Not saved. Every adult here can see object locations, and this sounds private.' };
-    }
     const name = resolveObjectName(params.name, caller.memberName);
     const place = clean(params.place);
     const normalized = normalizeObjectName(name);
@@ -168,9 +186,14 @@ export async function executeObjectTool(
     }
     const saved = (await rpc('hermes_object_remember', {
       ...scope, p_name: name, p_normalized_name: normalized, p_place: place,
-    })) as { name: string; previousPlace: string | null };
+      p_private: Boolean(params.private) || deps.privateTurn === true || soundsSecret(deps.userText ?? ''),
+    })) as { name: string; previousPlace: string | null; private: boolean; sharedCopy: boolean };
     const moved = saved.previousPlace && saved.previousPlace.toLowerCase() !== place.toLowerCase();
-    return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}` };
+    const notes = [
+      saved.private ? ' Only you can see this.' : '',
+      saved.sharedCopy ? ` An older shared location for it is still visible to other adults. To delete that one, say "forget the shared ${saved.name}".` : '',
+    ].join('');
+    return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}${notes && '.'}${notes}` };
   }
 
   const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
@@ -186,15 +209,24 @@ export async function executeObjectTool(
     const { matches: found, similar } = matchObjects(asked, caller.memberName, objects);
     // Not found and ambiguous are successful lookups. A failure here would trip the loop's failure limit.
     if (!found.length) return { ok: true, kind: 'read', result: `No saved location for ${asked}.${similar.length ? ` Similar names: ${nameList(similar)}.` : ''}` };
-    if (found.length > 1) return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?` };
-    return { ok: true, kind: 'read', result: describe(found[0], now) };
+    // A shared and a private object with one name are both answers.
+    if (new Set(found.map((o) => o.normalizedName)).size === 1) {
+      return { ok: true, kind: 'read', result: found.map((o) => describe(o, now)).join('\n') };
+    }
+    return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?` };
   }
 
   if (tool === 'forgetObject') {
-    const wanted = normalizeObjectName(resolveObjectName(asked, caller.memberName));
-    const target = objects.find((o) => o.normalizedName === wanted);
-    if (!target || !userAskedToForget(deps.userText ?? '', target.normalizedName, caller.memberName)) {
-      const { matches, similar } = matchObjects(asked, caller.memberName, objects);
+    const [target, ...others] = forgetTargets(asked, deps.userText ?? '', caller.memberName, objects);
+    if (others.length) {
+      return {
+        ok: false,
+        kind: 'report',
+        result: `Nothing was forgotten. There is a shared ${target.name} and a private one. Say "forget the shared ${target.name}" or "forget the private ${target.name}".`,
+      };
+    }
+    if (!target) {
+      const { matches, similar } = matchObjects(stripScope(asked), caller.memberName, objects);
       const near = matches.length ? matches : similar;
       return {
         ok: false,
@@ -209,7 +241,7 @@ export async function executeObjectTool(
     return {
       ok: true,
       kind: 'report',
-      result: `Forgot ${target.name} and everywhere it was seen. Earlier chat messages may still mention it.`,
+      result: `Forgot ${target.private ? 'the private ' : ''}${target.name} and everywhere it was seen. Earlier chat messages may still mention it.`,
     };
   }
 

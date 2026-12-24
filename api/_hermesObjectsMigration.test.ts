@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 
-const sql = readFileSync(resolve(import.meta.dirname, '../supabase/migrations/20261224150000_hermes_objects.sql'), 'utf8');
+const migration = (file: string) => readFileSync(resolve(import.meta.dirname, '../supabase/migrations', file), 'utf8');
+const sharedSql = migration('20261224150000_hermes_objects.sql');
+const privateSql = migration('20261224160000_hermes_private_objects.sql');
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const SAM = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -12,6 +14,7 @@ const KID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const OUTSIDER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 let db: PGlite;
+let upgraded: Row[];
 
 beforeAll(async () => {
   db = new PGlite();
@@ -27,7 +30,15 @@ beforeAll(async () => {
       role text not null
     );
   `);
-  await db.exec(sql);
+  await db.exec(sharedSql);
+  // Rows saved before private objects existed must survive the change and stay shared.
+  await db.exec(`
+    insert into public.households values ('${A}');
+    insert into public.household_members values ('${SAM}', '${A}', 'Sam', 'admin');
+    select public.hermes_object_remember('${A}', '${SAM}', 'old keys', 'old keys', 'hook');
+  `);
+  await db.exec(privateSql);
+  upgraded = await list();
 }, 60_000);
 
 afterAll(async () => { await db?.close(); });
@@ -43,7 +54,7 @@ beforeEach(async () => {
   `);
 });
 
-type Row = { id: string; name: string; place: string; reportedBy: string | null };
+type Row = { id: string; name: string; place: string; reportedBy: string | null; private: boolean };
 async function rpc<T>(call: string): Promise<T> {
   await db.exec('set role service_role');
   try {
@@ -54,6 +65,9 @@ async function rpc<T>(call: string): Promise<T> {
 }
 const remember = (member: string, place: string, house = A, name = 'spare keys') =>
   rpc<{ name: string; previousPlace: string | null }>(`hermes_object_remember('${house}', '${member}', '${name}', '${name}', '${place}')`);
+const keep = (member: string, place: string, name = 'spare keys') =>
+  rpc<{ private: boolean; sharedCopy: boolean; previousPlace: string | null }>(
+    `hermes_object_remember('${A}', '${member}', '${name}', '${name}', '${place}', true)`);
 const list = (member = SAM, house = A) => rpc<Row[]>(`hermes_object_list('${house}', '${member}')`);
 const count = async (table: string) =>
   (await db.query<{ n: number }>(`select count(*)::int as n from public.${table}`)).rows[0].n;
@@ -118,12 +132,52 @@ describe('Hermes objects migration', () => {
     expect(await list()).toMatchObject([{ place: 'garage', reportedBy: null }]);
   });
 
+  it('keeps objects saved before private objects existed', () => {
+    expect(upgraded).toMatchObject([{ name: 'old keys', place: 'hook', private: false }]);
+  });
+
+  it('shows a private object only to its owner, whoever else uses the name', async () => {
+    expect(await keep(SAM, 'safe')).toMatchObject({ private: true, sharedCopy: false });
+    expect(await list(ALEX)).toEqual([]);
+    expect(await remember(ALEX, 'hook')).toMatchObject({ previousPlace: null, private: false, sharedCopy: false });
+    expect(await keep(ALEX, 'purse')).toMatchObject({ previousPlace: null, sharedCopy: true });
+    expect((await list(SAM)).map((o) => o.place).sort()).toEqual(['hook', 'safe']);
+    expect((await list(ALEX)).map((o) => o.place).sort()).toEqual(['hook', 'purse']);
+  });
+
+  it('keeps a private object private when a later report leaves out the word', async () => {
+    await keep(SAM, 'safe');
+    expect(await remember(SAM, 'desk')).toMatchObject({ previousPlace: 'safe', private: true });
+    expect(await list(ALEX)).toEqual([]);
+    expect(await count('hermes_objects')).toBe(1);
+  });
+
+  it('refuses to let another adult forget a private object, even by ID', async () => {
+    await keep(SAM, 'safe');
+    const [{ id }] = await list(SAM);
+    expect(await rpc(`hermes_object_forget('${A}', '${ALEX}', '${id}')`)).toBe(false);
+    expect(await rpc(`hermes_object_forget('${A}', '${SAM}', '${id}')`)).toBe(true);
+    expect(await count('hermes_object_sightings')).toBe(0);
+  });
+
+  it('deletes private objects when their owner leaves', async () => {
+    await keep(ALEX, 'purse');
+    await db.exec(`delete from public.household_members where id = '${ALEX}'`);
+    expect(await count('hermes_objects')).toBe(0);
+  });
+
+  it('leaves one save function, so the server version before the deploy still works', async () => {
+    const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from pg_proc where proname = 'hermes_object_remember'`);
+    expect(rows[0].n).toBe(1);
+  });
+
   it('gives signed-in browsers no access to the tables or functions', async () => {
     for (const statement of [
       'select * from public.hermes_objects',
       'select * from public.hermes_object_sightings',
       `select public.hermes_object_list('${A}', '${SAM}')`,
       `select public.hermes_object_remember('${A}', '${SAM}', 'x', 'x', 'y')`,
+      `select public.hermes_object_remember('${A}', '${SAM}', 'x', 'x', 'y', true)`,
       `select public.hermes_object_forget('${A}', '${SAM}', '${A}')`,
     ]) {
       await db.exec('set role authenticated');

@@ -75,10 +75,13 @@ describe('object names', () => {
     "don't tell Sam, his gift is in the closet",
     "Don't let the others know the cash is in the freezer",
     'nobody should know the cash is in the freezer',
+    'his gift is in the closet',
+    'the birthday present is under the bed',
   ])('treats as secret: %s', (text) => expect(soundsSecret(text)).toBe(true));
 
   it('does not treat an ordinary report as secret', () => {
     expect(soundsSecret('The spare keys are in the junk drawer')).toBe(false);
+    expect(soundsSecret('The gift wrap is in the closet')).toBe(false);
     expect(soundsSecret("I don't need the ladder, it's in the garage")).toBe(false);
   });
 
@@ -94,7 +97,7 @@ describe('executeObjectTool', () => {
     const rpc = vi.fn().mockResolvedValue({ name: "Sam's passport", previousPlace: 'safe' });
     const out = await run1('rememberObject', { name: 'my passport', place: ' desk ' }, rpc);
     expect(rpc).toHaveBeenCalledWith('hermes_object_remember', {
-      p_household_id: 'hh-1', p_member_id: 'm-sam', p_name: "Sam's passport", p_normalized_name: 'sams passport', p_place: 'desk',
+      p_household_id: 'hh-1', p_member_id: 'm-sam', p_name: "Sam's passport", p_normalized_name: 'sams passport', p_place: 'desk', p_private: false,
     });
     expect(out).toEqual({ ok: true, kind: 'write', result: "Sam's passport: desk (was: safe)" });
   });
@@ -135,11 +138,56 @@ describe('executeObjectTool', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('does not save a location the user calls secret', async () => {
-    const rpc = vi.fn();
-    const out = await run1('rememberObject', { name: 'ring', place: 'sock drawer' }, rpc, caller, 'secret: the ring is in my sock drawer');
-    expect(out.ok).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
+  it('saves privately when the model, the turn or the words ask for it, and says so', async () => {
+    const ring = { name: 'ring', place: 'sock drawer' };
+    for (const [params, text, privateTurn] of [
+      [ring, 'secret: the ring is in my sock drawer', false],
+      [{ ...ring, private: true }, 'the ring is in my sock drawer', false],
+      [ring, 'the ring is in my sock drawer', true],
+    ] as const) {
+      const rpc = vi.fn().mockResolvedValue({ name: 'ring', previousPlace: null, private: true, sharedCopy: false });
+      const out = await executeObjectTool(caller, 'rememberObject', params, { rpc, userText: text, privateTurn });
+      expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_private: true }));
+      expect(out.result).toBe('ring: sock drawer. Only you can see this.');
+    }
+  });
+
+  it('warns when an older shared location for the same object is still visible', async () => {
+    const rpc = vi.fn().mockResolvedValue({ name: 'ring', previousPlace: null, private: true, sharedCopy: true });
+    const out = await run1('rememberObject', { name: 'ring', place: 'safe', private: true }, rpc);
+    expect(out.result).toContain('still visible to other adults');
+    expect(out.result).toContain('"forget the shared ring"');
+  });
+
+  it('answers with both when a shared and a private object have the same name', async () => {
+    const both = [{ ...obj('ring', 'safe'), private: true }, obj('ring', 'desk')];
+    const out = await run1('findObject', { name: 'ring' }, vi.fn().mockResolvedValue(both));
+    expect(out.result).toBe('ring: safe (Alex said so 3 days ago; only you can see this)\nring: desk (Alex said so 3 days ago)');
+  });
+
+  it.each([
+    ['forget the ring', 'ring', null],
+    ['forget the private ring', 'ring', 'private-id'],
+    ['forget the shared ring', 'shared ring', 'id-ring'],
+    ['forget the shared ring, keep the private ring', 'ring', null],
+  ])('%s deletes %s only when it is clear which one', async (text, name, id) => {
+    const both = [{ ...obj('ring', 'safe'), id: 'private-id', private: true }, obj('ring', 'desk')];
+    const rpc = vi.fn().mockResolvedValueOnce(both).mockResolvedValue(true);
+    const out = await run1('forgetObject', { name }, rpc, caller, text);
+    expect(out.ok).toBe(id !== null);
+    if (id) expect(rpc).toHaveBeenLastCalledWith('hermes_object_forget', expect.objectContaining({ p_object_id: id }));
+    else expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not delete the only copy when the user named the other kind', async () => {
+    const rpc = vi.fn().mockResolvedValue([{ ...obj('ring'), private: true }]);
+    expect((await run1('forgetObject', { name: 'ring' }, rpc, caller, 'forget the shared ring')).ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('can delete an object whose own name says private', async () => {
+    const rpc = vi.fn().mockResolvedValueOnce([obj('private diary')]).mockResolvedValue(true);
+    expect((await run1('forgetObject', { name: 'private diary' }, rpc, caller, 'forget the private diary')).ok).toBe(true);
   });
 
   it('refuses an adult who is using a child surface, before any database call', async () => {
@@ -228,15 +276,16 @@ describe('object tools in a chat turn', () => {
     expect(res.serverExecutedActions).toHaveLength(1);
   });
 
-  it('holds back a shared save in a private turn, but still allows a lookup', async () => {
+  it('saves an object privately in a private turn, and never through the private list path', async () => {
     const d = deps();
     const res = await executeHermesChatTurn({
       caller, userText: 'Keep this private: the gift is in the closet',
-      actions: [{ type: 'rememberObject', params: { name: 'gift', place: 'closet' } }, find],
+      actions: [{ type: 'rememberObject', params: { name: 'gift', place: 'closet', private: true } }, find, milk],
     }, d);
-    expect(d.objectTool).toHaveBeenCalledTimes(1);
-    expect(d.objectTool.mock.calls[0][1]).toBe('findObject');
-    expect(res.serverExecutedActions[0].ok).toBe(false);
+    expect(d.objectTool.mock.calls.map((c) => c[1])).toEqual(['rememberObject', 'findObject']);
+    expect(d.objectTool.mock.calls[0][3]).toMatchObject({ privateTurn: true });
+    expect(res.serverExecutedActions[2].ok).toBe(false);
+    expect(d.createRun).not.toHaveBeenCalled();
   });
 
   it('reports a database failure without sending the action to the browser', async () => {
