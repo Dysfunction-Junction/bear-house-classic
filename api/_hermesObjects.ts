@@ -407,14 +407,16 @@ export async function executeObjectTool(
       p_private: isPrivate ? true : saysShared || bySecondName ? false : null,
     })) as { name: string; previousPlace: string | null; private: boolean; sharedCopy: boolean };
     if (deps.turn) deps.turn.saved = true;
+    const sharedPlace = objects.find((o) => !o.private && o.normalizedName === (target?.normalizedName ?? key))?.place;
     const moved = saved.previousPlace && saved.previousPlace.toLowerCase() !== place.toLowerCase();
     const notes = [
       saved.private ? ' Only you can see this.' : '',
-      saved.sharedCopy ? ` An older shared location for it is still visible to the rest of the family. To delete that one, say "forget the shared ${saved.name}".` : '',
+      // With its place: the model took the old private place for the one that the family sees.
+      saved.sharedCopy ? ` The rest of the family still sees a shared ${saved.name}${sharedPlace ? `: ${sharedPlace}` : ''}. To delete that one, say "forget the shared ${saved.name}".` : '',
       // No advice to delete: the shared object can be a different thing.
       isPrivate && !own && open && !saved.sharedCopy ? ` This is also a name for the shared ${open.name}, which the family can still see.` : '',
     ].join('');
-    return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}${notes && '.'}${notes}`, ...flag([saved]) };
+    return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace}${saved.private && saved.sharedCopy ? ', also private' : ''})` : ''}${notes && '.'}${notes}`, ...flag([saved]) };
   }
 
   const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
