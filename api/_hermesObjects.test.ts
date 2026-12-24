@@ -247,7 +247,7 @@ describe('executeObjectTool', () => {
   it('warns when an older shared location for the same object is still visible', async () => {
     const rpc = saving({ name: 'ring', previousPlace: null, private: true, sharedCopy: true });
     const out = await run1('rememberObject', { name: 'ring', place: 'safe', private: true }, rpc);
-    expect(out.result).toContain('still visible to other adults');
+    expect(out.result).toContain('still visible to the rest of the family');
     expect(out.result).toContain('"forget the shared ring"');
   });
 
@@ -464,9 +464,22 @@ describe('executeObjectTool', () => {
     expect(rpc.mock.calls.filter(([fn]) => fn === 'hermes_object_remember').map(([, args]) => args.p_private)).toEqual([true, true, true, true]);
   });
 
-  it('refuses an adult who is using a child surface, before any database call', async () => {
+  it('lets a child save and find, but not forget or keep a secret', async () => {
+    const kid = { ...caller, memberName: 'Kid', role: 'child' };
+    const rpc = saving({ name: 'ball', previousPlace: null, private: false, sharedCopy: false });
+    expect(await run1('rememberObject', { name: 'ball', place: 'shed' }, rpc, kid, 'the ball is in the shed')).toMatchObject({ ok: true, result: 'ball: shed' });
+    expect((await run1('findObject', { name: 'ball' }, vi.fn().mockResolvedValue([obj('ball', 'shed')]), kid)).result).toContain('ball: shed');
+
+    const untouched = saving({ name: 'vase', previousPlace: null });
+    expect((await run1('forgetObject', { name: 'ball' }, untouched, kid, 'forget the ball')).ok).toBe(false);
+    expect((await run1('rememberObject', { name: 'vase', place: 'bin', private: true }, untouched, kid, 'the vase is in the bin')).ok).toBe(false);
+    expect((await run1('rememberObject', { name: 'vase', place: 'bin' }, untouched, kid, "don't tell mom the vase is in the bin")).ok).toBe(false);
+    expect(untouched.mock.calls.every(([fn]) => fn === 'hermes_object_list')).toBe(true);
+  });
+
+  it('refuses any other role before a database call', async () => {
     const rpc = vi.fn();
-    expect((await run1('findObject', { name: 'keys' }, rpc, { ...caller, role: 'child' })).ok).toBe(false);
+    expect((await run1('findObject', { name: 'keys' }, rpc, { ...caller, role: 'pet' })).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -614,13 +627,13 @@ describe('who is offered object tools', () => {
       householdId: 'hh-1', viewerMemberId: 'm-sam', callerRole: 'admin', canControlDevices: true,
       surface: 'hermes-chat', enableTools: true, objectMemory: true, modelId: 'm', clientSnapshot: 'x', ...over,
     } as Parameters<typeof buildHermesContext>[0]);
-    return context.tools.filter((t) => OBJECT_TOOLS.has(t.name)).length;
+    return context.tools.map((t) => t.name).filter((name) => OBJECT_TOOLS.has(name));
   };
 
-  it('offers them only to adults, and only when the server loop runs', async () => {
-    expect(await offered({})).toBe(3);
-    expect(await offered({ objectMemory: false })).toBe(0);
-    expect(await offered({ callerRole: 'child' })).toBe(0);
-    expect(await offered({ requestedRole: 'child' })).toBe(0);
+  it('offers forget only to adults, and nothing when the server loop does not run', async () => {
+    expect(await offered({})).toEqual(['rememberObject', 'findObject', 'forgetObject']);
+    expect(await offered({ callerRole: 'child' })).toEqual(['rememberObject', 'findObject']);
+    expect(await offered({ objectMemory: false })).toEqual([]);
+    expect(await offered({ callerRole: 'child', objectMemory: false })).toEqual([]);
   });
 });

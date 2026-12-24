@@ -429,10 +429,11 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   // Object tools run only in the server loop. The browser cannot execute them.
-  const objectMemory = serverExec === true && caller !== null;
+  // Adults and children only. An adult account on a child screen gets none: the database would answer it as an adult.
+  const objectMemory = serverExec === true && caller !== null && (effectiveIsAdmin || callerRole === 'child');
   let scopedTools = tools?.filter((t) => {
     if (t.name === 'controlDevice' || t.name === 'discoverSmartHome') return effectiveCanControl;
-    if (OBJECT_TOOLS.has(t.name)) return objectMemory && effectiveIsAdmin;
+    if (OBJECT_TOOLS.has(t.name) && !objectMemory) return false;
     if (!effectiveIsAdmin) return NON_ADMIN_ALLOWED_TOOLS.has(t.name);
     return true;
   });

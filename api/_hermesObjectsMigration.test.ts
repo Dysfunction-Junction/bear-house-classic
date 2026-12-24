@@ -6,11 +6,13 @@ import { PGlite } from '@electric-sql/pglite';
 const migration = (file: string) => readFileSync(resolve(import.meta.dirname, '../supabase/migrations', file), 'utf8');
 const sharedSql = migration('20261224150000_hermes_objects.sql');
 const privateSql = migration('20261224160000_hermes_private_objects.sql');
+const childSql = migration('20261224170000_hermes_objects_children.sql');
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const SAM = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ALEX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const KID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const PET = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OUTSIDER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 let db: PGlite;
@@ -38,6 +40,7 @@ beforeAll(async () => {
     select public.hermes_object_remember('${A}', '${SAM}', 'old keys', 'old keys', 'hook');
   `);
   await db.exec(privateSql);
+  await db.exec(childSql);
   upgraded = await list();
 }, 60_000);
 
@@ -50,7 +53,7 @@ beforeEach(async () => {
     insert into public.households values ('${A}'), ('${B}');
     insert into public.household_members values
       ('${SAM}', '${A}', 'Sam', 'admin'), ('${ALEX}', '${A}', 'Alex', 'superadmin'),
-      ('${KID}', '${A}', 'Kid', 'child'), ('${OUTSIDER}', '${B}', 'Out', 'admin');
+      ('${KID}', '${A}', 'Kid', 'child'), ('${PET}', '${A}', 'Rex', 'pet'), ('${OUTSIDER}', '${B}', 'Out', 'admin');
   `);
 });
 
@@ -100,10 +103,10 @@ describe('Hermes objects migration', () => {
     expect(await count('hermes_object_sightings')).toBe(2);
   });
 
-  it('refuses children and members of another household, and writes nothing', async () => {
-    await expect(remember(KID, 'garage')).rejects.toThrow(/not_authorized/);
+  it('refuses pets and members of another household, and writes nothing', async () => {
+    await expect(remember(PET, 'garage')).rejects.toThrow(/not_authorized/);
     await expect(remember(OUTSIDER, 'garage')).rejects.toThrow(/not_authorized/);
-    await expect(list(KID)).rejects.toThrow(/not_authorized/);
+    await expect(list(PET)).rejects.toThrow(/not_authorized/);
     await expect(list(OUTSIDER)).rejects.toThrow(/not_authorized/);
     expect(await count('hermes_objects')).toBe(0);
   });
@@ -176,6 +179,23 @@ describe('Hermes objects migration', () => {
     expect(await count('hermes_object_sightings')).toBe(0);
   });
 
+  it('lets a child save and find shared objects only', async () => {
+    await keep(SAM, 'safe');
+    expect(await remember(KID, 'hook')).toEqual({ name: 'spare keys', previousPlace: null, private: false, sharedCopy: false });
+    expect(await list(KID)).toMatchObject([{ place: 'hook', reportedBy: 'Kid', private: false }]);
+    await expect(keep(KID, 'bin')).rejects.toThrow(/not_authorized/);
+    const [{ id }] = await list(KID);
+    await expect(rpc(`hermes_object_forget('${A}', '${KID}', '${id}')`)).rejects.toThrow(/not_authorized/);
+    expect(await count('hermes_objects')).toBe(2);
+  });
+
+  it('ignores private objects left over from when a child account was an adult', async () => {
+    await keep(ALEX, 'purse');
+    await db.exec(`update public.household_members set role = 'child' where id = '${ALEX}'`);
+    expect(await list(ALEX)).toEqual([]);
+    expect(await remember(ALEX, 'hook')).toMatchObject({ previousPlace: null, private: false });
+  });
+
   it('deletes private objects when their owner leaves', async () => {
     await keep(ALEX, 'purse');
     await db.exec(`delete from public.household_members where id = '${ALEX}'`);
@@ -195,6 +215,7 @@ describe('Hermes objects migration', () => {
       `select public.hermes_object_remember('${A}', '${SAM}', 'x', 'x', 'y')`,
       `select public.hermes_object_remember('${A}', '${SAM}', 'x', 'x', 'y', true)`,
       `select public.hermes_object_forget('${A}', '${SAM}', '${A}')`,
+      `select public.hermes_object_member_role('${A}', '${SAM}')`,
     ]) {
       await db.exec('set role authenticated');
       await expect(db.query(statement)).rejects.toThrow(/permission denied/);

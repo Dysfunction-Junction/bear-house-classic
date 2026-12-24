@@ -1,7 +1,7 @@
 /**
  * Hermes object memory: where a household object was last seen.
- * Adults only. An object is shared, or private to the adult who saved it; the
- * database hides private ones from everyone else. These tools never create a
+ * An object is shared with the family, or private to the adult who saved it; the
+ * database hides private ones from everyone else. Children use shared ones only. These tools never create a
  * chat run or step, so the object text is stored only in the object tables.
  */
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
@@ -122,7 +122,7 @@ const SECRECY = new RegExp([
   String.raw`\b(?:so|where|somewhere)\s+(?:that\s+)?(?!i\b|we\b)[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\bfind\b`,
 ].join('|'), 'i');
 
-/** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one every adult can see. */
+/** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one the whole family can see. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText) || hasPrivateRequest([], userText);
 const QUESTION = /\?|^\s*(?:any|what|which|where|who|when|how|can|could|should|do|does|did|is|are)\b/i;
 const NOT_SHARED = new RegExp(String.raw`(?:${NOT}|\b(?:instead\s+of|rather\s+than))\s+(?:[\w'’]+\s+){0,3}?shared\b`, 'gi');
@@ -265,9 +265,13 @@ export async function executeObjectTool(
   // "In the car" answers "Where did I put my keys?", so that message says whose keys they are.
   const asked = keepMine(named, mentions(userText, named) ? userText : earlier);
 
-  // The database checks the stored role. This also covers an adult using a child surface.
-  if (!ADULT_ROLES.has(caller.role)) {
-    return { ok: false, kind: 'report', result: 'Only adults can use object locations right now.' };
+  // The database checks the stored role again.
+  const isChild = caller.role === 'child';
+  if (!isChild && !ADULT_ROLES.has(caller.role)) {
+    return { ok: false, kind: 'report', result: 'You cannot use object locations.' };
+  }
+  if (isChild && tool === 'forgetObject') {
+    return { ok: false, kind: 'report', result: 'Nothing was forgotten. Only adults can delete an object. If it moved, tell me where it is now.' };
   }
 
   // Without a name, "my keys" would act on the shared "keys".
@@ -314,6 +318,9 @@ export async function executeObjectTool(
     const giftBefore = mentionsGift(about ? earlier : QUESTION.test(justBefore) ? '' : justBefore);
     const isPrivate = soundsSecret(userText) || mentionsGift(`${userText}\n${name}`)
       || (!saysShared && (Boolean(params.private) || soundsSecret(before) || giftBefore));
+    if (isChild && isPrivate) {
+      return { ok: false, kind: 'report', result: 'Not saved. Your whole family can see where things are, and this sounds private.' };
+    }
 
     // The model can shorten "Dana's necklace" to "necklace", which may be the name of a shared one.
     const shortened = namedMine.filter((o) => couldBeSame(o.normalizedName, key) && !(longer(key, o.normalizedName) && mentions(userText, plain)));
@@ -343,7 +350,7 @@ export async function executeObjectTool(
     const moved = saved.previousPlace && saved.previousPlace.toLowerCase() !== place.toLowerCase();
     const notes = [
       saved.private ? ' Only you can see this.' : '',
-      saved.sharedCopy ? ` An older shared location for it is still visible to other adults. To delete that one, say "forget the shared ${saved.name}".` : '',
+      saved.sharedCopy ? ` An older shared location for it is still visible to the rest of the family. To delete that one, say "forget the shared ${saved.name}".` : '',
     ].join('');
     return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}${notes && '.'}${notes}`, ...flag([saved]) };
   }

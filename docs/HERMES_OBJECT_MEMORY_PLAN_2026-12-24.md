@@ -5,9 +5,9 @@ Each phase is one pull request, works on its own, and is used before the next on
 
 | Phase | What you can do after it | Who | Status |
 |---|---|---|---|
-| 1 | Save, move, find, list and forget shared objects | Adults | Done: pull request 119 |
-| 3 | Keep an object private | Adults | Built before phase 2, so adults can hide something before children can look |
-| 2 | Save and find shared objects | Children | Next |
+| 1 | Save, move, find, list and forget shared objects | Adults | Done, PR #119 |
+| 3 | Keep an object private | Adults | Done, PR #120. Built before phase 2, so adults can hide something before children can look |
+| 2 | Save and find shared objects | Children | Done, PR #121 |
 | 4 | Undo a wrong report, see past places, use a second name | Adults | Only if missed in use |
 | 5 | See a "possible" camera sighting and confirm it | Adults | Only when there is a camera feed |
 
@@ -39,10 +39,13 @@ Forget does not cover saved chat history on a device, provider backups, or separ
 Release order: apply the migration to production, then merge to `master`, which deploys. Both need owner approval.
 Rollback: revert the merge. The two tables can stay, because nothing else uses them.
 
-## Phase 2 notes
+## Phase 2 details
 
-- Let the save and list functions accept the `child` role. Forget stays adults only.
-- Add the save and find tools to `NON_ADMIN_ALLOWED_TOOLS`, and update the role checks in `api/_hermesObjects.ts`, `api/_hermesContext.ts` and `api/chat.ts`.
+- Migration: `supabase/migrations/20261224170000_hermes_objects_children.sql`. The function signatures do not change.
+- A child can save, move, find and list shared objects. A child cannot forget one.
+- A child cannot keep a private object. If the message sounds secret, Hermes saves nothing and says why.
+- The database never tells a child that a private object exists.
+- An adult account on a child screen gets no object tools, because the database would answer it as an adult.
 
 ## Phase 3 details
 

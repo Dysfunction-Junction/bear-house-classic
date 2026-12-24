@@ -494,13 +494,13 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'rememberObject',
-    description: 'Save where a household object is now, for example "the spare keys are in the junk drawer". Use it again when the object moves or the saved place was wrong. Every adult in the household can see it unless private is true.',
+    description: 'Save where a household object is now, for example "the spare keys are in the junk drawer". Use it again when the object moves or the saved place was wrong. The whole family can see it unless private is true.',
     input_schema: {
       type: 'object',
       properties: {
         name: { type: 'string', maxLength: 80, description: 'The object, in the user\'s words. Keep "my" if they said it, e.g. "my passport".' },
         place: { type: 'string', maxLength: 200, description: 'Where it is, e.g. "junk drawer in the kitchen".' },
-        private: { type: 'boolean', description: 'Set true when the user asks to keep it private or secret, or when it is a hidden gift or surprise, even if they do not say so. Then only they can see it.' },
+        private: { type: 'boolean', description: 'Set true when the user asks to keep it private or secret, or when it is a hidden gift or surprise, even if they do not say so. Then only they can see it. Adults only.' },
       },
       required: ['name', 'place'],
     },
@@ -670,6 +670,8 @@ export const NON_ADMIN_ALLOWED_TOOLS = new Set([
   'addMealsToShopping',
   'saveHouseholdBatch',
   'queryHousehold',
+  'rememberObject',
+  'findObject',
 ]);
 
 export const ONE_OF_TOOL_FIELDS: Record<string, string[]> = {
