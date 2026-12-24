@@ -8,6 +8,7 @@ import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, ChatBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
+import { logError, logWarn, newRequestId } from './_log.js';
 
 import { handleCorsPreflight } from './_cors.js';
 import { GEMINI_MODEL as DEFAULT_GEMINI_MODEL, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
@@ -38,13 +39,14 @@ export async function ensureAnswerText(
   text: string,
   actionCount: number,
   refill: () => Promise<string>,
+  requestId?: string,
 ): Promise<string> {
   if (text.trim() || actionCount === 0) return text;
   try {
     const next = stripUnverifiedClaims(await refill());
     return next.trim() || TOOL_ONLY_TEXT_FALLBACK;
   } catch (err) {
-    console.warn('[chat] text follow-up failed', err instanceof Error ? err.message : err);
+    logError('chat', err, { op: 'textFollowUp', requestId });
     return TOOL_ONLY_TEXT_FALLBACK;
   }
 }
@@ -123,6 +125,7 @@ async function callClaude(
   tools?: ToolDefinition[],
   allowedTools: Set<string> = new Set(),
   isAdmin: boolean = true,
+  requestId?: string,
 ): Promise<{
   text: string;
   actions: HermesActionPayload[];
@@ -155,7 +158,8 @@ async function callClaude(
   if (tools && tools.length > 0 && candidateBlocks.length === 0) {
     // Diagnostic: tools were offered but the model returned none. Helps tell a provider/gateway
     // that drops `tools` apart from a model that simply answered in text.
-    console.warn('[chat] tools offered, none returned', {
+    logWarn('chat', 'tools offered, none returned', {
+      requestId,
       host: new URL(target.url).host,
       stopReason,
       blockTypes: content.map((b: any) => b?.type),
@@ -210,6 +214,7 @@ async function callGemini(
   tools?: ToolDefinition[],
   allowedTools: Set<string> = new Set(),
   isAdmin: boolean = true,
+  requestId?: string,
 ): Promise<{ text: string; actions: HermesActionPayload[]; truncated: boolean; droppedActions: number; toolsDegraded?: boolean }> {
   // Gemini requires strictly alternating user/model turns; merge consecutive same-role messages
   const geminiMessages: ChatMessage[] = [];
@@ -260,8 +265,8 @@ async function callGemini(
     // Only drop tools when Gemini rejects the declarations themselves. A thinking
     // or auth 400 must not silently turn a meal-plan request into plain text.
     if (res.status === 400 && functionDeclarations && /schema|functionDeclaration|parameters|tool/i.test(errText)) {
-      console.warn('[Gemini] Tool schema rejected with 400, downgrading to text-only:', errText.slice(0, 200));
-      const fallback = await callGemini(messages, system, apiKey, model, maxTokens, jsonMode, undefined, allowedTools, isAdmin);
+      logWarn('chat', 'Gemini rejected the tool schema; using text only', { requestId, detail: errText.slice(0, 200) });
+      const fallback = await callGemini(messages, system, apiKey, model, maxTokens, jsonMode, undefined, allowedTools, isAdmin, requestId);
       return { ...fallback, toolsDegraded: true };
     }
     throw new ProviderError(`Gemini ${res.status}`, res.status, errText.slice(0, 300));
@@ -323,6 +328,7 @@ export default async function handler(req: Request): Promise<Response> {
     }
   }
 
+  const requestId = newRequestId();
   const authHeader = req.headers.get('authorization') || '';
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
   let caller: Awaited<ReturnType<typeof resolveCallerMember>> = null;
@@ -332,7 +338,7 @@ export default async function handler(req: Request): Promise<Response> {
       caller = await resolveCallerMember(accessToken);
     } catch (e) {
       callerError = true;
-      console.error('[Chat] resolveCallerMember failed:', e);
+      logError('chat', e, { op: 'resolveCaller', requestId });
     }
   }
   let householdId = caller?.householdId ?? null;
@@ -342,7 +348,7 @@ export default async function handler(req: Request): Promise<Response> {
       householdId = await resolveHouseholdId(accessToken);
     } catch (e) {
       fallbackError = true;
-      console.error('[Chat] resolveHouseholdId fallback failed:', e);
+      logError('chat', e, { op: 'resolveHousehold', requestId });
     }
   }
   if (!householdId) {
@@ -404,7 +410,7 @@ export default async function handler(req: Request): Promise<Response> {
     try {
       await dbSetHermesModelTier(householdId, 'opus');
     } catch (e) {
-      console.error('Opus enable failed:', e);
+      logError('chat', e, { op: 'enableOpus', requestId, householdId });
       return j({ error: 'Could not enable Opus. Please try again.' }, 500);
     }
     return j({ text: OPUS_ENABLED_TEXT, actions: [] });
@@ -485,7 +491,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   const resolveLoopCaller = async () => {
     if (!useTools || serverExec !== true || !caller) return null;
     const members = await dbGetHouseholdMembersByHouseholdId(householdId).catch((err) => {
-      console.warn('[chat] member lookup failed:', err);
+      logError('chat', err, { op: 'getMembers', requestId, householdId });
       return [] as Awaited<ReturnType<typeof dbGetHouseholdMembersByHouseholdId>>;
     });
     const memberName = members.find((m) => m.id === caller.memberId)?.name;
@@ -517,8 +523,9 @@ The current user is a child member of the family. Keep answers age-appropriate, 
             messages,
             userText: lastUserText,
             clientRequestId,
+            requestId,
             callModel: (msgs) =>
-              callClaude(msgs, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin),
+              callClaude(msgs, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin, requestId),
           },
           { members: loopCtx.members },
         );
@@ -557,12 +564,12 @@ The current user is a child member of the family. Keep answers age-appropriate, 
           : await ensureAnswerText(loopRes.text, totalActions, async () => {
               const again = await callClaude(
                 messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, anthropicKey, chosenModel,
-                Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+                Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin, requestId,
               );
               return again.text;
-            });
+            }, requestId);
         const guardedC = guardUnbackedSuccess(answered, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: totalActions, droppedActions: loopRes.droppedActions });
-        if (guardedC.guarded) console.warn('[chat] reply claimed success with no action; replaced');
+        if (guardedC.guarded) logWarn('chat', 'reply claimed success with no action; replaced', { requestId, provider: 'claude' });
         return j({
           text: guardedC.text,
           hermesMeta: {
@@ -587,7 +594,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       }
 
       const { text, actions, stopReason, usage, truncated, droppedActions } = await callClaude(
-        messages, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
+        messages, effectiveSystem, anthropicKey, chosenModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin, requestId
       );
       if (!text && actions.length === 0) {
         if (droppedActions > 0) {
@@ -622,12 +629,12 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       const answered = wantJson ? text : await ensureAnswerText(text, actions.length, async () => {
         const again = await callClaude(
           messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, anthropicKey, chosenModel,
-          Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+          Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin, requestId,
         );
         return again.text;
-      });
+      }, requestId);
       const guardedC = guardUnbackedSuccess(answered, { toolsOffered: !!(scopedTools && scopedTools.length), actionCount: actions.length, droppedActions });
-      if (guardedC.guarded) console.warn('[chat] reply claimed success with no action; replaced');
+      if (guardedC.guarded) logWarn('chat', 'reply claimed success with no action; replaced', { requestId, provider: 'claude' });
       return j({
         text: guardedC.text,
         hermesMeta: { ...hermesMeta, ...(guardedC.guarded ? { unbackedClaim: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
@@ -643,7 +650,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     } catch (e: any) {
       const status = e instanceof ProviderError ? e.status : 0;
       const detail = e instanceof ProviderError ? e.detail : (e?.message || '');
-      console.error('[Chat] Claude provider error:', status, detail);
+      logError('chat', e, { op: 'claude', requestId, householdId, status, detail });
       if (!geminiKey) {
         const message = claudeFailureText(status, detail, false);
         if (status) return j({ error: message }, status);
@@ -666,8 +673,9 @@ The current user is a child member of the family. Keep answers age-appropriate, 
           messages,
           userText: lastUserText,
           clientRequestId,
+          requestId,
           callModel: (msgs) =>
-            callGemini(msgs, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin),
+            callGemini(msgs, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin, requestId),
         },
         { members: loopCtxG.members },
       );
@@ -715,12 +723,12 @@ The current user is a child member of the family. Keep answers age-appropriate, 
         : await ensureAnswerText(loopResG.text, totalActionsG, async () => {
             const again = await callGemini(
               messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, geminiKey!, geminiModel,
-              Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+              Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin, requestId,
             );
             return again.text;
-          });
+          }, requestId);
       const guardedG = guardUnbackedSuccess(answeredG, { toolsOffered: !!(scopedTools && scopedTools.length) && !loopResG.toolsDegraded, actionCount: totalActionsG, droppedActions: loopResG.droppedActions });
-      if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
+      if (guardedG.guarded) logWarn('chat', 'reply claimed success with no action; replaced', { requestId, provider: 'gemini' });
       return j({
         text: guardedG.text,
         hermesMeta: {
@@ -747,7 +755,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     }
 
     const { text, actions, truncated, droppedActions, toolsDegraded } = await callGemini(
-      messages, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin
+      messages, effectiveSystem, geminiKey!, geminiModel, tokens, wantJson, scopedTools, allowedTools, effectiveIsAdmin, requestId
     );
     if (!text && actions.length === 0) {
       if (droppedActions > 0) {
@@ -782,12 +790,12 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     const answeredG = wantJson ? text : await ensureAnswerText(text, actions.length, async () => {
       const again = await callGemini(
         messages, `${effectiveSystem}\n\n${TEXT_FOLLOWUP}`, geminiKey!, geminiModel,
-        Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin,
+        Math.min(tokens, 1024), false, undefined, allowedTools, effectiveIsAdmin, requestId,
       );
       return again.text;
-    });
+    }, requestId);
     const guardedG = guardUnbackedSuccess(answeredG, { toolsOffered: !!(scopedTools && scopedTools.length) && !toolsDegraded, actionCount: actions.length, droppedActions });
-    if (guardedG.guarded) console.warn('[chat] gemini reply claimed success with no action; replaced');
+    if (guardedG.guarded) logWarn('chat', 'reply claimed success with no action; replaced', { requestId, provider: 'gemini' });
     return j({
       text: guardedG.text,
       hermesMeta: { ...hermesMeta, ...(guardedG.guarded ? { unbackedClaim: true } : {}), model: geminiModel, ...(toolsDegraded ? { toolsDegraded: true } : {}), ...(droppedActions > 0 ? { droppedActions } : {}) },
@@ -800,9 +808,9 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       ...(toolsDegraded ? { toolsDegraded: true } : {}),
     });
   } catch (e: any) {
-    console.error('[Chat] Gemini provider error:', e?.message || e);
     const status = e instanceof ProviderError ? e.status : 0;
     const detail = e instanceof ProviderError ? e.detail : (e?.message || '');
+    logError('chat', e, { op: 'gemini', requestId, householdId, status, detail });
     const http = status === 429 || status === 503 ? status : 502;
     return j({ error: geminiFailureText(status, detail) }, http);
   }

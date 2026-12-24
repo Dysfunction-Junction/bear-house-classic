@@ -24,6 +24,7 @@ import {
   type SavePrivateItemDeps,
 } from './_hermesPrivateCore.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
+import { logError } from './_log.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
@@ -47,6 +48,8 @@ export interface ExecuteHermesChatTurnInput {
   userText: string;
   actions: ChatTurnAction[];
   clientRequestId?: string;
+  /** Links log lines only. Never part of an idempotency key. */
+  requestId?: string;
   existingRunId?: string | null;
   stepOffset?: number;
   deferTransition?: boolean;
@@ -206,6 +209,8 @@ export async function executeHermesChatTurn(
   });
 
   let runId: string | null = input.existingRunId ?? null;
+  const logFailure = (op: string, error: unknown, extra: Record<string, unknown> = {}) =>
+    logError('hermes-chat-turn', error, { op, requestId: input.requestId, runId, householdId: caller.householdId, ...extra });
   let serverExecSkipped = false;
   if (needsSharedRun) {
     try {
@@ -219,7 +224,7 @@ export async function executeHermesChatTurn(
       });
       runId = run.id;
     } catch (error) {
-      console.error('Hermes chat run creation failed; falling back to client execution:', error);
+      logFailure('createRun', error);
       serverExecSkipped = true;
     }
   }
@@ -274,7 +279,7 @@ export async function executeHermesChatTurn(
               modelToolFeedback.push(`${action.type}: failed — ${renamed.error}`);
             }
           } catch (error) {
-            console.error('Hermes private rename threw in chat turn:', error);
+            logFailure('privateRename', error);
             const msg = 'Could not rename that private item. Please try again.';
             serverExecutedActions.push({ ...action, result: msg, ok: false, kind: 'report' });
             modelToolFeedback.push(`${action.type}: failed — ${msg}`);
@@ -315,7 +320,7 @@ export async function executeHermesChatTurn(
             modelToolFeedback.push(`${action.type}: failed — ${saved.error}`);
           }
         } catch (error) {
-          console.error('Hermes private save threw in chat turn:', error);
+          logFailure('privateSave', error);
           const msg = 'Could not save that privately. Please try again.';
           serverExecutedActions.push({
             ...action,
@@ -351,7 +356,7 @@ export async function executeHermesChatTurn(
           });
           modelToolFeedback.push(q.modelSummary);
         } catch (error) {
-          console.error('Hermes server queryHousehold threw in chat turn:', error);
+          logFailure('queryHousehold', error);
           const msg = 'Could not read that household list right now.';
           serverExecutedActions.push({
             ...action,
@@ -428,7 +433,7 @@ export async function executeHermesChatTurn(
         });
         modelToolFeedback.push(`${action.type}: ${stepOk ? 'verified' : 'failed'} — ${formatted.result}`);
       } catch (error) {
-        console.error('Hermes shared tool threw in chat turn:', error);
+        logFailure('sharedTool', error, { tool: action.type });
         sharedFailed += 1;
         const msg = 'Could not save that item right now. Please try again.';
         serverExecutedActions.push({
@@ -448,7 +453,7 @@ export async function executeHermesChatTurn(
           updatedLists[targetKey] = stripForeignOwnerItems(rows, caller.memberId);
         }
       } catch (error) {
-        console.error(`Hermes updated list read failed for ${targetKey}:`, error);
+        logFailure('readUpdatedList', error, { targetKey });
       }
     }
   } finally {
@@ -464,7 +469,7 @@ export async function executeHermesChatTurn(
           currentStep: stepIndex,
           toolCallCount: stepIndex,
         }).catch((error) => {
-          console.error('Hermes chat run waiting transition failed:', error);
+          logFailure('setRunWaiting', error);
         });
       } else {
         const finalStatus = sharedFailed > 0 && sharedSucceeded === 0 ? 'failed' : 'completed';
@@ -475,7 +480,7 @@ export async function executeHermesChatTurn(
           currentStep: stepIndex,
           toolCallCount: stepIndex,
         }).catch((error) => {
-          console.error('Hermes chat run transition failed:', error);
+          logFailure('finishRun', error);
         });
       }
     }

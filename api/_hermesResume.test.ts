@@ -298,3 +298,51 @@ describe('approveChatProposal & rejectChatProposal (Increment 5)', () => {
     expect(run.status).toBe('waiting');
   });
 });
+
+describe('approval failures leave a trace', () => {
+  function setup(overrides: Partial<ChatProposalDeps>) {
+    const bills: Record<string, unknown>[] = [];
+    const statuses: string[] = [];
+    const deps: ChatProposalDeps = {
+      dbGetKey: async () => bills,
+      upsertItem: async (_hh, _key, item) => { bills.unshift(item); return bills; },
+      removeItem: async () => bills,
+      updateAction: async (_id, patch) => ({ ...makeProposal(), ...patch }),
+      getStepByActionId: async () => makeStep(),
+      getChatRun: async () => makeRun(),
+      listRunSteps: async () => [makeStep()],
+      updateStep: async (_hh, _id, patch) => ({ ...makeStep(), ...patch }),
+      transitionRun: async ({ status }) => { statuses.push(status); return makeRun({ status }); },
+      addActivity: async () => {},
+      ...overrides,
+    };
+    const lines: Record<string, unknown>[] = [];
+    const record = (line: unknown) => { lines.push(JSON.parse(String(line))); };
+    const spies = [
+      vi.spyOn(console, 'warn').mockImplementation(record),
+      vi.spyOn(console, 'error').mockImplementation(record),
+    ];
+    return { deps, statuses, lines, restore: () => spies.forEach((s) => s.mockRestore()) };
+  }
+  const input = () => ({ caller: adminCaller, actorName: 'Alex', action: makeProposal() });
+
+  it('still approves when the activity note fails, and logs it once', async () => {
+    const t = setup({ addActivity: async () => { throw new Error('offline'); } });
+    const res = await approveChatProposal(input(), t.deps);
+    t.restore();
+    expect(res.status).toBe(200);
+    expect(t.lines).toHaveLength(1);
+    expect(t.lines[0]).toMatchObject({ event: 'swallowed', op: 'approve.addActivity', runId: 'run-1', actionId: 'act-prop-1' });
+  });
+
+  it('still returns 500 and goes back to waiting when the save fails, and logs why', async () => {
+    const t = setup({ upsertItem: async () => { throw new Error('dbUpsert failed: 500 {"message":"Electric"}'); } });
+    const res = await approveChatProposal(input(), t.deps);
+    t.restore();
+    expect(res.status).toBe(500);
+    expect(t.statuses).toEqual(['active', 'waiting']);
+    expect(t.lines).toHaveLength(1);
+    expect(t.lines[0]).toMatchObject({ level: 'error', op: 'approve.apply', runId: 'run-1' });
+    expect(JSON.stringify(t.lines)).not.toContain('Electric');
+  });
+});

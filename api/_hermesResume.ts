@@ -16,10 +16,13 @@ import {
 } from './_hermesDb.js';
 import { authorizeChatTool, type HermesCallerContext } from './_hermesExec.js';
 import { safeActivityText } from './_hermesPrivacy.js';
+import { logError, swallow } from './_log.js';
 import { transitionHermesChatRun } from './_hermesRuns.js';
 import type { HermesActionRow } from './_hermesTypes.js';
 import { changedFields, findNearMatch } from '../src/lib/hermesDedupe.js';
 import { inferDateFromText, parseHouseholdDate } from '../src/lib/householdDates.js';
+
+const ROUTE = 'hermes-resume';
 
 export const SUPPORTED_CHAT_PROPOSAL_TOOLS = new Set(['addBill', 'deleteTask']);
 
@@ -100,13 +103,15 @@ export async function approveChatProposal(
   const nowMs = (deps.now ?? Date.now)();
   const nowIso = new Date(nowMs).toISOString();
 
-  const step = await getStepByActionId(caller.householdId, action.id).catch(() => null);
+  const baseLog = { householdId: caller.householdId, actionId: action.id };
+  const step = await getStepByActionId(caller.householdId, action.id).catch(swallow(ROUTE, 'approve.getStep', null, baseLog));
+  const log = { ...baseLog, runId: step?.run_id };
   if (step && step.status !== 'awaiting_approval') {
     return { status: 409, error: 'This step is no longer awaiting approval' };
   }
 
   const run = step?.run_id
-    ? await getChatRun(caller.householdId, step.run_id).catch(() => null)
+    ? await getChatRun(caller.householdId, step.run_id).catch(swallow(ROUTE, 'approve.getRun', null, log))
     : null;
   if (run && (run.status === 'cancelled' || run.status === 'failed')) {
     return { status: 409, error: 'This run was cancelled or failed' };
@@ -122,7 +127,8 @@ export async function approveChatProposal(
         blocker: null,
       });
       transitionedToActive = true;
-    } catch {
+    } catch (error) {
+      logError(ROUTE, error, { ...log, op: 'approve.activateRun' });
       return { status: 409, error: 'Run state changed; please retry' };
     }
   }
@@ -135,7 +141,7 @@ export async function approveChatProposal(
         status: 'waiting',
         waitReason: 'approval',
         blocker: run.blocker,
-      }).catch(() => {});
+      }).catch(swallow(ROUTE, 'approve.revertToWaiting', undefined, log));
     }
   };
 
@@ -192,9 +198,9 @@ export async function approveChatProposal(
       const verified = Array.isArray(after) && after.some((r) => r && typeof r === 'object' && (r as { id?: unknown }).id === targetItemId);
       if (!verified) {
         if (duplicate && previousItem) {
-          await upsertItem(caller.householdId, targetKey, previousItem, null).catch(() => {});
+          await upsertItem(caller.householdId, targetKey, previousItem, null).catch(swallow(ROUTE, 'approve.restoreItem', undefined, log));
         } else {
-          await removeItem(caller.householdId, targetKey, targetItemId).catch(() => {});
+          await removeItem(caller.householdId, targetKey, targetItemId).catch(swallow(ROUTE, 'approve.removeUnverifiedItem', undefined, log));
         }
         await revertToWaiting();
         return { status: 500, error: 'Could not verify saved bill' };
@@ -236,7 +242,8 @@ export async function approveChatProposal(
       target_item_id: targetItemId,
       undo_payload: undoPayload,
     });
-  } catch {
+  } catch (error) {
+    logError(ROUTE, error, { ...log, op: 'approve.apply', actionType: action.action_type });
     await revertToWaiting();
     return { status: 500, error: 'Could not apply approved action' };
   }
@@ -263,11 +270,11 @@ export async function approveChatProposal(
         targetItemId,
       },
       finished_at: nowIso,
-    }).catch(() => {});
+    }).catch(swallow(ROUTE, 'approve.updateStep', undefined, log));
   }
 
   if (step?.run_id && run) {
-    const allSteps = await listRunSteps(caller.householdId, [step.run_id]).catch(() => []);
+    const allSteps = await listRunSteps(caller.householdId, [step.run_id]).catch(swallow(ROUTE, 'approve.listSteps', [], log));
     const remaining = allSteps.filter((s) => s.id !== step.id && s.status === 'awaiting_approval');
     if (remaining.length > 0) {
       await transitionRun({
@@ -279,7 +286,7 @@ export async function approveChatProposal(
           type: 'approval',
           actionIds: remaining.map((s) => s.action_id).filter(Boolean),
         },
-      }).catch(() => {});
+      }).catch(swallow(ROUTE, 'approve.keepWaiting', undefined, log));
     } else {
       await transitionRun({
         caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
@@ -287,11 +294,12 @@ export async function approveChatProposal(
         status: 'completed',
         blocker: null,
         pendingWork: [],
-      }).catch(() => {});
+      }).catch(swallow(ROUTE, 'approve.completeRun', undefined, log));
     }
   }
 
-  await addActivity(caller.householdId, actorName, safeActivityText(finalAction, 'Approved')).catch(() => {});
+  await addActivity(caller.householdId, actorName, safeActivityText(finalAction, 'Approved'))
+    .catch(swallow(ROUTE, 'approve.addActivity', undefined, log));
   return { status: 200, action: finalAction };
 }
 
@@ -311,17 +319,19 @@ export async function rejectChatProposal(
   const updated = await updateAction(action.id, { decision: 'rejected' });
   const finalAction: HermesActionRow = updated ?? { ...action, decision: 'rejected' };
 
-  const step = await getStepByActionId(caller.householdId, action.id).catch(() => null);
+  const baseLog = { householdId: caller.householdId, actionId: action.id };
+  const step = await getStepByActionId(caller.householdId, action.id).catch(swallow(ROUTE, 'reject.getStep', null, baseLog));
+  const log = { ...baseLog, runId: step?.run_id };
   if (step) {
     await updateStep(caller.householdId, step.id, {
       status: 'rejected',
       finished_at: nowIso,
-    }).catch(() => {});
+    }).catch(swallow(ROUTE, 'reject.updateStep', undefined, log));
 
     if (step.run_id) {
-      const run = await getChatRun(caller.householdId, step.run_id).catch(() => null);
+      const run = await getChatRun(caller.householdId, step.run_id).catch(swallow(ROUTE, 'reject.getRun', null, log));
       if (run && (run.status === 'waiting' || run.status === 'active')) {
-        const allSteps = await listRunSteps(caller.householdId, [step.run_id]).catch(() => []);
+        const allSteps = await listRunSteps(caller.householdId, [step.run_id]).catch(swallow(ROUTE, 'reject.listSteps', [], log));
         const remaining = allSteps.filter((s) => s.id !== step.id && s.status === 'awaiting_approval');
         if (remaining.length === 0) {
           const hasVerified = allSteps.some((s) => s.id !== step.id && s.status === 'verified');
@@ -344,7 +354,7 @@ export async function rejectChatProposal(
                   pendingWork: [],
                 }),
               )
-              .catch(() => {});
+              .catch(swallow(ROUTE, 'reject.completeRun', undefined, log));
           } else {
             await transitionRun({
               caller: { householdId: caller.householdId, memberId: run.owner_member_id, role: caller.role },
@@ -352,7 +362,7 @@ export async function rejectChatProposal(
               status: 'cancelled',
               blocker: null,
               pendingWork: [],
-            }).catch(() => {});
+            }).catch(swallow(ROUTE, 'reject.cancelRun', undefined, log));
           }
         }
       }

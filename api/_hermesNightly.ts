@@ -40,9 +40,12 @@ import {
   type SourcePlugin,
 } from './_sources/index.js';
 import type { IngestDeps } from './_sources/ingest.js';
+import { logError, logSwallowed, logWarn, swallow } from './_log.js';
 import { CIRCUIT_OPEN_MS } from './_router/index.js';
 
 const DEFAULT_SOURCE_BUDGET_MS = 2_000;
+
+const ROUTE = 'hermes-nightly';
 
 export interface NightlyPassResult {
   householdId: string;
@@ -140,7 +143,8 @@ async function withoutFinishedHaTasks(
     const open = new Set(tasks.filter((task) => !isDone(task)).map(textOf));
     const done = new Set(tasks.filter(isDone).map(textOf).filter((text) => !open.has(text)));
     return observations.filter((o) => o.source_key !== 'ha' || !done.has((o.title ?? '').trim().toLowerCase()));
-  } catch {
+  } catch (error) {
+    logSwallowed(ROUTE, 'readHaTasks', error, { householdId });
     return observations;
   }
 }
@@ -228,6 +232,7 @@ export async function runHermesNightlyPass(
     resume_first: false,
   });
 
+  const log = { householdId, runId: run.id };
   let partial = false;
   const reconnectMembers = new Set<string>();
   let observationsIngested = 0;
@@ -267,7 +272,8 @@ export async function runHermesNightlyPass(
           partial = true;
           continue;
         }
-      } catch {
+      } catch (error) {
+        logSwallowed(ROUTE, 'getCircuit', error, { ...log, source: plugin.key });
         // A circuit lookup failure still lets this source try, inside its budget.
       }
 
@@ -286,7 +292,8 @@ export async function runHermesNightlyPass(
             const row = await getCursor(householdId, plugin.key, null);
             if (row?.cursor) cursors.set('', row.cursor);
           }
-        } catch {
+        } catch (error) {
+          logSwallowed(ROUTE, 'getCursor', error, { ...log, source: plugin.key });
           // Missing cursors re-read the feed. Ingest dedupes by external id.
         }
       }
@@ -309,7 +316,8 @@ export async function runHermesNightlyPass(
           dailyBrainResult: opts.dailyBrain,
           budgetMs,
         });
-      } catch {
+      } catch (error) {
+        logError(ROUTE, error, { ...log, op: 'poll', source: plugin.key });
         partial = true;
         try {
           await upsertSourceCircuit({
@@ -319,7 +327,8 @@ export async function runHermesNightlyPass(
             open_until: new Date(nowFn() + CIRCUIT_OPEN_MS).toISOString(),
             last_status: 'error',
           });
-        } catch {
+        } catch (error) {
+          logSwallowed(ROUTE, 'openCircuit', error, { ...log, source: plugin.key });
           // The pass still continues with the next source.
         }
         continue;
@@ -334,7 +343,8 @@ export async function runHermesNightlyPass(
             open_until: null,
             last_status: 'ok',
           });
-        } catch {
+        } catch (error) {
+          logSwallowed(ROUTE, 'resetCircuit', error, { ...log, source: plugin.key });
           // A failed reset leaves the breaker open until it expires.
         }
       }
@@ -403,7 +413,7 @@ export async function runHermesNightlyPass(
       }
     }
 
-    if (gaveUp > 0) console.warn(`[hermes-nightly] stopped retrying ${gaveUp} item(s) after three days`);
+    if (gaveUp > 0) logWarn(ROUTE, 'stopped retrying items after three days', { ...log, count: gaveUp });
 
     // Not finished in this pass: stay queued, and keep the cursor behind them.
     const unfinished = new Set<string>();
@@ -412,7 +422,8 @@ export async function runHermesNightlyPass(
       try {
         const acted = new Set(await listActedObservationIds(householdId, seenBefore.map((o) => o.id)));
         toExtract = [...newObs, ...seenBefore.filter((o) => !acted.has(o.id))];
-      } catch {
+      } catch (error) {
+        logSwallowed(ROUTE, 'listActed', error, log);
         // Unknown whether they were handled. Retrying could add the same item twice.
         for (const o of seenBefore) unfinished.add(o.id);
       }
@@ -486,7 +497,7 @@ export async function runHermesNightlyPass(
           } catch (e) {
             failed = true;
             partial = true;
-            console.error('[hermes-nightly] could not apply an item:', e instanceof Error ? e.message : 'unknown error');
+            logError(ROUTE, e, { ...log, op: 'applyItem', observationId });
           }
         }
         // Retry only when nothing of this note was written. Otherwise a retry could add an item twice.
@@ -500,7 +511,8 @@ export async function runHermesNightlyPass(
       if (unfinished.has(id) && !queuedIds.has(id)) continue;
       try {
         await purgeRaw(id);
-      } catch {
+      } catch (error) {
+        logSwallowed(ROUTE, 'purgeRaw', error, { ...log, observationId: id });
         partial = true;
       }
     }
@@ -510,7 +522,8 @@ export async function runHermesNightlyPass(
       if (unfinished.has(observationId)) continue;
       try {
         await ack();
-      } catch {
+      } catch (error) {
+        logSwallowed(ROUTE, 'ack', error, { ...log, observationId });
         partial = true;
       }
     }
@@ -518,7 +531,8 @@ export async function runHermesNightlyPass(
       if (observationIds.some((id) => unfinished.has(id))) continue;
       try {
         await save();
-      } catch {
+      } catch (error) {
+        logSwallowed(ROUTE, 'saveCursor', error, log);
         partial = true;
       }
     }
@@ -562,7 +576,8 @@ export async function runHermesNightlyPass(
       actionsCreated: createdActions.length,
       digestsCreated,
     };
-  } catch {
+  } catch (error) {
+    logError(ROUTE, error, { ...log, op: 'pass' });
     await upsertRun({
       household_id: householdId,
       local_day: localDay,
@@ -572,7 +587,7 @@ export async function runHermesNightlyPass(
       lease_expires_at: null,
       time_budget_ms: timeBudgetMs,
       resume_first: true,
-    }).catch(() => {});
+    }).catch(swallow(ROUTE, 'recordFailedRun', undefined, log));
     return {
       householdId,
       localDay,

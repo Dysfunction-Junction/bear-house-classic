@@ -15,21 +15,26 @@
  * Env var needed: FIREBASE_SERVICE_ACCOUNT (the service-account JSON string,
  * same file Firebase console "Generate new private key" downloads).
  */
+import { dbGetPushTokensByHouseholdId, dbDeletePushToken } from './_db.js';
+import { logError, logSwallowed, logWarn, swallow } from './_log.js';
+
+const ROUTE = 'notify';
+
 export async function notifyIFTTT(event: string, value1?: string, value2?: string, value3?: string): Promise<void> {
   const key = process.env.IFTTT_WEBHOOKS_KEY;
   if (!key) return;
   try {
-    await fetch(`https://maker.ifttt.com/trigger/${encodeURIComponent(event)}/with/key/${key}`, {
+    const res = await fetch(`https://maker.ifttt.com/trigger/${encodeURIComponent(event)}/with/key/${key}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ value1, value2, value3 }),
     });
-  } catch {
+    if (!res.ok) logWarn(ROUTE, 'IFTTT refused the event', { status: res.status });
+  } catch (error) {
+    logSwallowed(ROUTE, 'ifttt', error);
     // best-effort — never let a notification failure break the caller
   }
 }
-
-import { dbGetPushTokensByHouseholdId, dbDeletePushToken } from './_db.js';
 
 // ── FCM v1 plumbing ──────────────────────────────────────────────────────────
 
@@ -42,9 +47,14 @@ function parseServiceAccount(): { client_email: string; private_key: string; pro
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { client_email?: string; private_key?: string; project_id?: string };
-    if (!parsed.client_email || !parsed.private_key || !parsed.project_id) return null;
+    if (!parsed.client_email || !parsed.private_key || !parsed.project_id) {
+      logWarn(ROUTE, 'FIREBASE_SERVICE_ACCOUNT is incomplete; push is off');
+      return null;
+    }
     return { client_email: parsed.client_email, private_key: parsed.private_key, project_id: parsed.project_id };
   } catch {
+    // The parse error can quote the key, so it is not logged.
+    logWarn(ROUTE, 'FIREBASE_SERVICE_ACCOUNT is not valid JSON; push is off');
     return null;
   }
 }
@@ -147,23 +157,28 @@ export async function sendPushToTokens(tokens: string[], title: string, body: st
             let status = '';
             try { status = (JSON.parse(text) as any)?.error?.status ?? ''; } catch { /* keep '' */ }
             if (res.status === 404 || status === 'NOT_FOUND' || status === 'UNREGISTERED') {
-              await dbDeletePushToken(token).catch(() => {});
+              await dbDeletePushToken(token).catch(swallow(ROUTE, 'deleteDeadToken', undefined));
+            } else {
+              logWarn(ROUTE, 'FCM refused a push', { status: res.status, fcmStatus: status });
             }
           }
-        } catch {
+        } catch (error) {
+          logSwallowed(ROUTE, 'fcmSend', error);
           // one bad token must not abort the rest
         }
       })
     );
     return tokens.length;
-  } catch {
+  } catch (error) {
+    logError(ROUTE, error, { op: 'sendPush', devices: tokens.length });
     return 0;
   }
 }
 
 export async function notifyPush(householdId: string, title: string, body: string): Promise<void> {
   if (!SA) return;
-  const tokens = await dbGetPushTokensByHouseholdId(householdId).catch(() => []);
+  const tokens = await dbGetPushTokensByHouseholdId(householdId)
+    .catch(swallow(ROUTE, 'getPushTokens', [], { householdId }));
   if (!tokens.length) return;
   await sendPushToTokens(tokens, title, body);
 }

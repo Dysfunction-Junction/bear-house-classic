@@ -364,3 +364,16 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
     ]);
   });
 });
+
+describe('a failed nightly pass leaves a trace', () => {
+  it('returns error as before and logs the reason with the run ID', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { deps } = makeDeps({ getMembers: async () => { throw new Error('members offline'); } });
+    const res = await runHermesNightlyPass('hh-1', {}, deps);
+    const lines = error.mock.calls.map(([line]) => JSON.parse(String(line)));
+    error.mockRestore();
+    expect(res.status).toBe('error');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ route: 'hermes-nightly', op: 'pass', message: 'members offline', runId: 'run-1' });
+  });
+});
