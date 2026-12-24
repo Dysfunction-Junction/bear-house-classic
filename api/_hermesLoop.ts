@@ -277,6 +277,7 @@ export async function runHermesAgentLoop(
       // The turn retries run creation after a failure here. Adopt that run so it is finished too.
       runId = runId ?? turn.runId;
       stepOffset = turn.nextStepOffset;
+      turnPrivate = turnPrivate || turn.touchedPrivate === true;
       totalToolCalls += allowedBatch.length;
       totalSharedSucceeded += turn.sharedSucceeded;
       totalSharedFailed += turn.sharedFailed;

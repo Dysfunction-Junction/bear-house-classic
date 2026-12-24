@@ -155,6 +155,22 @@ describe('Hermes objects migration', () => {
     expect(await count('hermes_objects')).toBe(1);
   });
 
+  it('saves a shared one next to a private one only when told that it is shared', async () => {
+    await keep(SAM, 'safe');
+    const shared = await rpc(`hermes_object_remember('${A}', '${SAM}', 'spare keys', 'spare keys', 'hook', false)`);
+    expect(shared).toMatchObject({ previousPlace: null, private: false });
+    expect((await list(ALEX)).map((o) => o.place)).toEqual(['hook']);
+  });
+
+  it('keeps private saves working after the owner moves to another household', async () => {
+    await keep(SAM, 'safe');
+    await db.exec(`update public.household_members set household_id = '${B}' where id = '${SAM}'`);
+    const saved = await rpc(`hermes_object_remember('${B}', '${SAM}', 'spare keys', 'spare keys', 'new desk', true)`);
+    expect(saved).toMatchObject({ previousPlace: null, private: true });
+    expect(await list(SAM, B)).toMatchObject([{ place: 'new desk', private: true }]);
+    expect(await list(OUTSIDER, B)).toEqual([]);
+  });
+
   it('refuses to let another adult forget a private object, even by ID', async () => {
     await keep(SAM, 'safe');
     const [{ id }] = await list(SAM);

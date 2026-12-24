@@ -5,12 +5,13 @@
 alter table public.hermes_objects
   add column owner_member_id uuid references public.household_members(id) on delete cascade;
 
+-- The household is part of the private key because a member can move to another one.
 -- A private name must never conflict with a name that someone else can see.
 alter table public.hermes_objects drop constraint hermes_objects_household_name_key;
 create unique index hermes_objects_shared_name_key
   on public.hermes_objects (household_id, normalized_name) where owner_member_id is null;
 create unique index hermes_objects_private_name_key
-  on public.hermes_objects (owner_member_id, normalized_name) where owner_member_id is not null;
+  on public.hermes_objects (owner_member_id, household_id, normalized_name) where owner_member_id is not null;
 
 -- Dropped, not replaced: a new parameter would leave a second overload behind.
 -- The default keeps the server version that is live before the deploy working.
@@ -22,7 +23,7 @@ create function public.hermes_object_remember(
   p_name text,
   p_normalized_name text,
   p_place text,
-  p_private boolean default false
+  p_private boolean default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -35,17 +36,20 @@ declare
 begin
   perform public.hermes_object_require_adult(p_household_id, p_member_id);
 
-  -- A later report of your own private object stays private, even without the word.
-  v_private := coalesce(p_private, false) or exists (
+  -- true: private. false: the user said it is the shared one.
+  -- null: a later report of your own private object stays private, even without the word.
+  v_private := coalesce(p_private, exists (
     select 1 from public.hermes_objects o
-    where o.owner_member_id = p_member_id and o.normalized_name = p_normalized_name
-  );
+    where o.owner_member_id = p_member_id
+      and o.household_id = p_household_id
+      and o.normalized_name = p_normalized_name
+  ));
 
   -- The no-op update locks an existing row, so two reports of one object run in turn.
   if v_private then
     insert into public.hermes_objects as o (household_id, name, normalized_name, owner_member_id)
     values (p_household_id, p_name, p_normalized_name, p_member_id)
-    on conflict (owner_member_id, normalized_name) where owner_member_id is not null
+    on conflict (owner_member_id, household_id, normalized_name) where owner_member_id is not null
       do update set name = o.name
     returning * into v_object;
   else

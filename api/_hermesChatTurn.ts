@@ -71,6 +71,8 @@ export interface ExecuteHermesChatTurnResult {
   serverExecSkipped: boolean;
   modelToolFeedback: string[];
   hadReads: boolean;
+  /** An object tool named a private object, so later steps must not write to shared lists. */
+  touchedPrivate?: boolean;
   sharedSucceeded: number;
   sharedFailed: number;
   nextStepOffset: number;
@@ -247,6 +249,7 @@ export async function executeHermesChatTurn(
   const modelToolFeedback: string[] = [];
   const touchedSharedKeys = new Set<string>();
   let hadReads = false;
+  let touchedPrivate = false;
   let sharedSucceeded = 0;
   let sharedFailed = 0;
   let proposalsCreated = 0;
@@ -265,7 +268,9 @@ export async function executeHermesChatTurn(
           const outcome = await objectTool(caller, action.type, params, {
             now: deps.now, userText, earlierUserText: input.earlierUserText, forgottenNames: input.forgottenNames, privateTurn,
           });
-          serverExecutedActions.push({ ...action, ...outcome });
+          const { private: isPrivate, ...shown } = outcome;
+          if (isPrivate) touchedPrivate = true;
+          serverExecutedActions.push({ ...action, ...shown });
           modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
         } catch (error) {
           logFailure('objectTool', error, { tool: action.type });
@@ -526,6 +531,7 @@ export async function executeHermesChatTurn(
     serverExecSkipped,
     modelToolFeedback,
     hadReads,
+    touchedPrivate,
     sharedSucceeded,
     sharedFailed,
     nextStepOffset: stepIndex,

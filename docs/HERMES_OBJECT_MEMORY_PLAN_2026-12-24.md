@@ -53,6 +53,8 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - An object is saved privately when the model marks it private, when the turn is private, or when the message sounds secret or mentions a gift. Hermes then says "Only you can see this."
 - The database leaves other people's private objects out of every answer. They cannot be found, listed, suggested as a similar name, or deleted by ID.
 - A private object stays private when its owner later reports a new place without saying "private".
+- If the owner uses a shorter name ("the watch" for a private "Sam's watch"), Hermes saves nothing and asks which one. "The shared watch" means the one the family can see.
+- After a private object is named in a turn, later steps of that turn cannot write to a shared list.
 - One person can have a private object with the same name as a shared one. Hermes then shows both, and asks which one to forget. If an older shared location still exists after a private save, Hermes says so.
 - To share a private object, forget it and save it again.
 - If the owner leaves the household, their private objects are deleted.

@@ -35,7 +35,7 @@ create or replace function public.hermes_object_remember(
   p_name text,
   p_normalized_name text,
   p_place text,
-  p_private boolean default false
+  p_private boolean default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -48,23 +48,25 @@ declare
   v_last public.hermes_object_sightings;
 begin
   v_role := public.hermes_object_member_role(p_household_id, p_member_id);
-  if v_role = 'child' and coalesce(p_private, false) then
+  if v_role = 'child' and p_private then
     raise exception 'not_authorized' using errcode = '42501';
   end if;
 
-  -- A later report of your own private object stays private, even without the word.
-  v_private := coalesce(p_private, false) or exists (
+  -- true: private. false: the user said it is the shared one.
+  -- null: a later report of your own private object stays private, even without the word.
+  v_private := coalesce(p_private, exists (
     select 1 from public.hermes_objects o
     where v_role <> 'child'
       and o.owner_member_id = p_member_id
+      and o.household_id = p_household_id
       and o.normalized_name = p_normalized_name
-  );
+  ));
 
   -- The no-op update locks an existing row, so two reports of one object run in turn.
   if v_private then
     insert into public.hermes_objects as o (household_id, name, normalized_name, owner_member_id)
     values (p_household_id, p_name, p_normalized_name, p_member_id)
-    on conflict (owner_member_id, normalized_name) where owner_member_id is not null
+    on conflict (owner_member_id, household_id, normalized_name) where owner_member_id is not null
       do update set name = o.name
     returning * into v_object;
   else

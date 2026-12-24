@@ -18,6 +18,9 @@ const obj = (name: string, place = 'desk'): ObjectRecord => ({
   seenAt: '2026-12-21T12:00:00Z', reportedBy: 'Alex',
 });
 const run = { id: 'run-1' } as HermesChatRunRow;
+/** Answers a save with this result, and a list with these objects. */
+const saving = (result: Record<string, unknown>, saved: ObjectRecord[] = []) =>
+  vi.fn(async (fn: string, _args: Record<string, unknown>): Promise<unknown> => (fn === 'hermes_object_list' ? saved : result));
 const run1 = (tool: string, params: Record<string, unknown>, rpc: ReturnType<typeof vi.fn>, who = caller, userText = '') =>
   executeObjectTool(who, tool, params, { rpc, now: () => NOW, userText });
 
@@ -129,6 +132,8 @@ describe('object names', () => {
     'between you and me, the cash is in the freezer',
     'his gift is in the closet',
     'the birthday present is under the bed',
+    "Dana's present is in the closet",
+    'his present is in the closet',
     "we mustn't tell Sam the ring is in the closet",
     "We can't let Sam find out: the ring is in the closet",
     'I never want Sam to know the ring is in the closet',
@@ -162,10 +167,10 @@ describe('object names', () => {
 
 describe('executeObjectTool', () => {
   it('stores "my" as the member\'s name and reports a move', async () => {
-    const rpc = vi.fn().mockResolvedValue({ name: "Sam's passport", previousPlace: 'safe' });
+    const rpc = saving({ name: "Sam's passport", previousPlace: 'safe' });
     const out = await run1('rememberObject', { name: 'my passport', place: ' desk ' }, rpc);
     expect(rpc).toHaveBeenCalledWith('hermes_object_remember', {
-      p_household_id: 'hh-1', p_member_id: 'm-sam', p_name: "Sam's passport", p_normalized_name: 'sams passport', p_place: 'desk', p_private: false,
+      p_household_id: 'hh-1', p_member_id: 'm-sam', p_name: "Sam's passport", p_normalized_name: 'sams passport', p_place: 'desk', p_private: null,
     });
     expect(out).toEqual({ ok: true, kind: 'write', result: "Sam's passport: desk (was: safe)" });
   });
@@ -228,7 +233,7 @@ describe('executeObjectTool', () => {
       [{ ...ring, private: true }, 'the ring is in my sock drawer', false],
       [ring, 'the ring is in my sock drawer', true],
     ] as const) {
-      const rpc = vi.fn().mockResolvedValue({ name: 'ring', previousPlace: null, private: true, sharedCopy: false });
+      const rpc = saving({ name: 'ring', previousPlace: null, private: true, sharedCopy: false });
       const out = await executeObjectTool(caller, 'rememberObject', params, { rpc, userText: text, privateTurn });
       expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_private: true }));
       expect(out.result).toBe('ring: sock drawer. Only you can see this.');
@@ -236,16 +241,35 @@ describe('executeObjectTool', () => {
   });
 
   it('warns when an older shared location for the same object is still visible', async () => {
-    const rpc = vi.fn().mockResolvedValue({ name: 'ring', previousPlace: null, private: true, sharedCopy: true });
+    const rpc = saving({ name: 'ring', previousPlace: null, private: true, sharedCopy: true });
     const out = await run1('rememberObject', { name: 'ring', place: 'safe', private: true }, rpc);
     expect(out.result).toContain('still visible to the rest of the family');
     expect(out.result).toContain('"forget the shared ring"');
+  });
+
+  it('does not show where a private object is when its owner uses a shorter name', async () => {
+    const mine = [{ ...obj("Sam's watch", 'safe'), private: true }];
+    const rpc = saving({ name: 'watch', previousPlace: null, private: false, sharedCopy: false }, mine);
+    const report = (userText: string, params: Record<string, unknown>) =>
+      run1('rememberObject', { place: 'gym bag', ...params }, rpc, caller, userText);
+    const out = await report('The watch is in the gym bag now', { name: 'watch' });
+    expect(out).toMatchObject({ ok: false, private: true });
+    expect(out.result).toContain("Sam's watch");
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    await report('My watch is in the gym bag now', { name: 'my watch' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams watch', p_private: null }));
+    await report('The shared watch is in the gym bag now', { name: 'shared watch' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'watch', p_private: false }));
+    await report('The passport is in the gym bag now', { name: 'passport' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'passport' }));
   });
 
   it('answers with both when a shared and a private object have the same name', async () => {
     const both = [{ ...obj('ring', 'safe'), private: true }, obj('ring', 'desk')];
     const out = await run1('findObject', { name: 'ring' }, vi.fn().mockResolvedValue(both));
     expect(out.result).toBe('ring: safe (Alex said so 3 days ago; only you can see this)\nring: desk (Alex said so 3 days ago)');
+    expect(out.private).toBe(true);
   });
 
   it.each([
@@ -268,13 +292,32 @@ describe('executeObjectTool', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
+  it('never takes "shared" out of a name that is saved', async () => {
+    for (const name of ['drive', 'shared drive']) {
+      const rpc = vi.fn().mockResolvedValueOnce([obj('drive'), obj('shared drive')]).mockResolvedValue(true);
+      const out = await run1('forgetObject', { name }, rpc, caller, 'forget the shared drive');
+      expect(out.ok).toBe(name === 'shared drive');
+    }
+    const afterwards = vi.fn().mockResolvedValue([obj('drive')]);
+    const out = await executeObjectTool(caller, 'forgetObject', { name: 'drive' },
+      { rpc: afterwards, userText: 'forget the shared drive', forgottenNames: new Set(['shared drive']) });
+    expect(out.ok).toBe(false);
+  });
+
+  it('can still tell two objects apart when their name says shared', async () => {
+    const both = [{ ...obj('shared drive password'), id: 'private-id', private: true }, obj('shared drive password')];
+    const rpc = vi.fn().mockResolvedValueOnce(both).mockResolvedValue(true);
+    expect((await run1('forgetObject', { name: 'shared drive password' }, rpc, caller, 'forget the private shared drive password')).ok).toBe(true);
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_forget', expect.objectContaining({ p_object_id: 'private-id' }));
+  });
+
   it('can delete an object whose own name says private', async () => {
     const rpc = vi.fn().mockResolvedValueOnce([obj('private diary')]).mockResolvedValue(true);
     expect((await run1('forgetObject', { name: 'private diary' }, rpc, caller, 'forget the private diary')).ok).toBe(true);
   });
 
   it('puts back a "my" that the model dropped', async () => {
-    const rpc = vi.fn().mockResolvedValue({ name: "Sam's keys", previousPlace: null });
+    const rpc = saving({ name: "Sam's keys", previousPlace: null });
     await run1('rememberObject', { name: 'keys', place: 'car' }, rpc, caller, 'My keys are in the car');
     expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams key' }));
     const found = await run1('findObject', { name: 'keys' }, vi.fn().mockResolvedValue([obj('keys', 'hook'), obj("Sam's keys", 'car')]), caller, 'where are my keys?');
@@ -290,18 +333,20 @@ describe('executeObjectTool', () => {
   });
 
   it('checks the earlier message when a short answer does not name the object', async () => {
-    const rpc = vi.fn().mockResolvedValue({ name: 'x', previousPlace: null, private: false, sharedCopy: false });
+    const rpc = saving({ name: 'x', previousPlace: null, private: false, sharedCopy: false });
     const say = (userText: string, name: string) => executeObjectTool(caller, 'rememberObject', { name, place: 'sock drawer' },
       { rpc, userText, earlierUserText: "Don't tell Sam where I put the ring" });
     await say('the sock drawer', 'ring');
     await say('the ring is in the sock drawer', 'ring');
     await say('the spare keys are in the sock drawer', 'spare keys');
-    expect(rpc.mock.calls.map(([, args]) => args.p_private)).toEqual([true, true, false]);
+    await executeObjectTool(caller, 'rememberObject', { name: 'necklace', place: 'attic' },
+      { rpc, userText: 'the necklace is in the attic', earlierUserText: 'thanks\nCan you keep a secret?' });
+    expect(rpc.mock.calls.filter(([fn]) => fn === 'hermes_object_remember').map(([, args]) => args.p_private)).toEqual([true, true, null, true]);
   });
 
   it('lets a child save and find, but not forget or keep a secret', async () => {
     const kid = { ...caller, memberName: 'Kid', role: 'child' };
-    const rpc = vi.fn().mockResolvedValue({ name: 'ball', previousPlace: null, private: false, sharedCopy: false });
+    const rpc = saving({ name: 'ball', previousPlace: null, private: false, sharedCopy: false });
     expect(await run1('rememberObject', { name: 'ball', place: 'shed' }, rpc, kid, 'the ball is in the shed')).toMatchObject({ ok: true, result: 'ball: shed' });
     expect((await run1('findObject', { name: 'ball' }, vi.fn().mockResolvedValue([obj('ball', 'shed')]), kid)).result).toContain('ball: shed');
 
@@ -396,6 +441,15 @@ describe('object tools in a chat turn', () => {
     d.objectTool.mockResolvedValue({ ok: true, kind: 'report', result: 'Forgot keys.' });
     const res = await loop(d, [forget], [forget]);
     expect(res.serverExecutedActions).toHaveLength(1);
+  });
+
+  it('holds back a shared save in a later step once a private object was read', async () => {
+    const d = deps();
+    d.objectTool.mockResolvedValue({ ok: true, kind: 'read', result: 'keys: safe', private: true });
+    const res = await loop(d, [find], [{ type: 'addTask', params: { text: 'Get the keys from the safe' } }]);
+    expect(d.executeTool).not.toHaveBeenCalled();
+    expect(res.serverExecutedActions.map((a) => a.ok)).toEqual([true, false]);
+    expect(res.serverExecutedActions[0]).not.toHaveProperty('private');
   });
 
   it('shows the same refusal once when the model tries another name', async () => {
