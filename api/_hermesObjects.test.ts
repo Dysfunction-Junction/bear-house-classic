@@ -1020,6 +1020,10 @@ describe('looking with a camera', () => {
     expect(namedCameras("look for Mana's shoes in the kitchen", 'shoes', CAMERAS)).toEqual(['Kitchen Cam']);
     expect(namedCameras('look with Mana for my keys', 'my keys', ['Mana Cam'])).toEqual([]);
     expect(namedCameras('look with the mana cam for my keys', 'my keys', ['Mana Cam'])).toEqual(['Mana Cam']);
+    expect(namedCameras('look in my bedroom', 'my keys', ['Bedroom', 'My Bedroom'])).toEqual(['My Bedroom']);
+    expect(namedCameras('look in my bedroom', 'my keys', ['Bedroom', 'Den'])).toEqual(['Bedroom']);
+    expect(namedCameras('see I left my keys in the bedroom', 'my keys', CAMERAS)).toEqual([]);
+    expect(namedCameras('find out who has my keys in the bedroom', 'my keys', CAMERAS)).toEqual([]);
     expect(namedCameras('use the wyze cam', 'my keys', ['Wyze Cam', 'Den'])).toEqual(['Wyze Cam']);
   });
 
@@ -1072,7 +1076,7 @@ describe('looking with a camera', () => {
   it('keeps the "yes" while Hermes asks which object is meant', async () => {
     const which = `Not saved yet, because you keep something similar private: Sam's keys.`;
     expect(await saveAfter([LOOK, KEYS, 'yes, save it', which, 'the shared one'])).toContain('toaster');
-    for (const answer of ['never mind', "no, don't save it", 'cancel']) {
+    for (const answer of ['never mind', "no, don't save it", 'cancel', 'neither', 'leave it', "what's for dinner"]) {
       expect(await saveAfter([LOOK, KEYS, 'yes, save it', which, answer])).toBeNull();
     }
   });
@@ -1084,6 +1088,8 @@ describe('looking with a camera', () => {
     [['look on the kitchen counter again']], [['thanks', 'Fine.', 'remind me to clean the kitchen counter']],
     [["it's my turn to wipe the kitchen counter"]], [["they're gone from the kitchen counter"]], [["if they're on the kitchen counter I'll get them"]],
     [['you said they are on the kitchen counter']], [['I left a mess on the kitchen counter']],
+    [["They're on the kitchen counter? I'll go check."]], [["hopefully they're on the kitchen counter"]], [['put them on the kitchen counter']],
+    [["they're in my bag instead of on the kitchen counter"]], [["make sure they're on the kitchen counter"]],
     [['yeah, I doubt it']], [['yeah right']], [['yes I already looked there']], [['yes, what else do you see']],
     [['no, not on the kitchen counter', 'Fine.', 'ok thanks']],
     [['is that the kitchen counter?', 'Yes.', 'ok thanks']],
@@ -1091,6 +1097,12 @@ describe('looking with a camera', () => {
     [["what's for dinner", 'Tacos. Add milk?', 'yes please']],
   ])('does not save after %j', async (rest) => {
     expect(await saveAfter([LOOK, KEYS, ...rest])).toBeNull();
+  });
+
+  it('reads a very long answer quickly', async () => {
+    const start = Date.now();
+    await saveAfter([LOOK, KEYS, `yes ${'please save it '.repeat(500)}x`]);
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 
   it('checks every sighting, and the second names of the object', async () => {

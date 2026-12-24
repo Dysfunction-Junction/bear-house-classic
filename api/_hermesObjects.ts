@@ -307,7 +307,7 @@ export function chatSightings(messages: { role: string; content: string }[]): Ch
   return { seen, said };
 }
 
-const YES_WORDS = /(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct)|(?:please\s+)?save\s+(?:it|that|them))/.source;
+const YES_WORDS = /(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct)|save\s+(?:it|that|them))/.source;
 /** The whole message is a confirmation. "Yeah, I doubt it" is not one. */
 const YES = new RegExp(String.raw`^\s*(?:(?:ok|okay|sure|please)[\s,]+)*${YES_WORDS}(?:[\s,.!]+(?:${YES_WORDS}|please|thanks|thank\s+you|hermes|no\s+rush))*[\s.!]*$`, 'i');
 const TAKES_BACK = new RegExp(String.raw`${NOT}|\b(?:no|nope|wrong|never\s?mind|cancel|stop|wait|forget)\b`, 'i');
@@ -317,23 +317,22 @@ const THEM = new Set(['it', 'they', 'them', 'those', 'these']);
 const PUT = new Set(['left', 'put', 'found', 'moved', 'placed', 'dropped', 'kept']);
 const ADVERBS = new Set(['still', 'now', 'actually', 'both', 'all', 'just', 'back', 'right', 'over']);
 const POSITIONS = new Set(['in', 'on', 'at', 'under', 'behind', 'by', 'near', 'next', 'beside', 'inside', 'above', 'below', 'between', 'outside']);
-const NOT_A_FACT = new RegExp(String.raw`${NOT}|\b(?:no|if|when|whether|unless|maybe|gone|missing|doubt|(?:did|do|does|are|is|was)\s+(?:you|it|they)|you\s+(?!remember|save|note))\b`, 'i');
+const NOT_A_FACT = new RegExp(String.raw`${NOT}|\b(?:no|if|when|whether|unless|maybe|gone|missing|doubt|hope|hopefully|check|make\s+sure|should|always|usually|instead|(?:did|do|does|are|is|was)\s+(?:you|it|they)|you\s+(?!remember|save|note))\b`, 'i');
 
 /**
  * One part of the message says where the object is: "they're on the counter", "my keys are in the drawer" or
  * "I left them on the shelf". Any other mention of a place ("I'll check the counter") does not count.
  */
 function statesPlace(text: string, names: string[], place: string, memberName: string | undefined): boolean {
-  if (/\?\s*$/.test(text) && !/\b(?:remember|save|note)\b/i.test(text)) return false;
   const things = new Set(names.map((n) => words(n).pop()));
-  return text.split(/[,.;!?\n]+|\bbut\b/i).some((part) => {
-    if (NOT_A_FACT.test(part)) return false;
+  return text.split(/[,.;!\n]+|(?<=\?)|\bbut\b/i).some((part) => {
+    if (NOT_A_FACT.test(part) || (part.includes('?') && !/\b(?:remember|save|note)\b/i.test(part))) return false;
     const said = spokenWords(part, memberName);
     return said.some((word, i) => {
       let at = -1;
       if (IT_IS.has(word)) at = i + 1;
       else if ((THEM.has(word) || things.has(word)) && IS.has(said[i + 1])) at = i + 2;
-      else if (PUT.has(word)) {
+      else if (i > 0 && PUT.has(word)) {
         const thing = said.slice(i + 1, i + 5).findIndex((w) => THEM.has(w) || things.has(w));
         if (thing >= 0) at = i + thing + 2;
       }
@@ -350,12 +349,14 @@ function statesPlace(text: string, names: string[], place: string, memberName: s
 function confirmedPlace(chat: ChatSightings, names: string[], place: string, memberName: string | undefined): string | null {
   const about = chat.seen.filter((s) => names.some((n) => couldBeSame(n, s.name)));
   const meaning = (text: string) => spokenWords(text, memberName).filter((w) => !FILLER.has(w) && !POSITIONS.has(w));
-  const [answer, ...later] = chat.said;
   const fresh = about.find((s) => s.fresh);
-  const takenBack = later.some((text) => TAKES_BACK.test(text));
-  if (!takenBack && chat.said.some((text) => statesPlace(text, names, place, memberName))) return place;
+  // The message before this one counts only if this one answers "which one?".
+  const answersWhich = (text: string) => !TAKES_BACK.test(text)
+    && (/\b(?:shared|private|mine)\b/i.test(text) || names.some((n) => covers(words(text), words(n).slice(-1))));
+  const said = chat.said.slice(-1).every(answersWhich) ? chat.said : chat.said.slice(-1);
+  if (said.some((text) => statesPlace(text, names, place, memberName))) return place;
   // The words of the sighting, not of the model.
-  if (!takenBack && fresh && YES.test(answer)) return fresh.place;
+  if (fresh && said.length === chat.said.length && YES.test(said[0])) return fresh.place;
   // A place that has nothing in common with a sighting did not come from it.
   return about.some((s) => meaning(s.place).some((w) => meaning(place).includes(w))) ? null : place;
 }
@@ -365,6 +366,7 @@ const LOOK = new Set(['look', 'check', 'search', 'see', 'scan', 'find', 'use', '
 const INTO = new Set(['in', 'at', 'through', 'with', 'using', 'via']);
 const ARTICLES = new Set(['the', 'my', 'our']);
 const GENERIC = new Set(['camera', 'cam', 'the', 'stream', 'live', 'view', 'snapshot', 'wyze', 'hd', 'sd']);
+const NOT_IN_OBJECT = new Set([...PUT, ...IS, 'i', 'we', 'you', 'who', 'out', 'if', 'has', 'had']);
 /** "I can't find my keys, ..." and "Where are my keys? ..." can come before the command. */
 const PREFACE = /^\s*(?:(?:i|we)\s+(?:still\s+)?(?:do\s+not|don['’]?t|can['’]?t|cannot|can\s+not)\s+(?:know|find|see|remember)|where(?:['’]?s|\s+is|\s+are))\b[^,.;:!?\n]*[,.;:!?\n]+/i;
 
@@ -391,7 +393,7 @@ export function namedCameras(userText: string, object: string, cameras: string[]
     while (end < t.length && t[end] !== '|' && !INTO.has(t[end])) end += 1;
     const size = end - p;
     const last = t[end - 1];
-    if (!size || size > 5 || !(last === thing || (size === 1 && THEM.has(last)))) return false;
+    if (!size || size > 5 || t.slice(p, end).some((w) => NOT_IN_OBJECT.has(w)) || !(last === thing || (size === 1 && THEM.has(last)))) return false;
     p = end;
     return true;
   };
@@ -399,9 +401,11 @@ export function namedCameras(userText: string, object: string, cameras: string[]
   /** Reads the camera with the longest name that starts here. */
   const readCamera = (needsWord: boolean): boolean => {
     const start = p;
-    skip(ARTICLES);
-    const here = names.filter(({ name }) => name.every((w, k) => t[p + k] === w));
-    const size = Math.max(0, ...here.map(({ name }) => name.length));
+    const here = () => names.filter(({ name }) => name.every((w, k) => t[p + k] === w));
+    // "My Bedroom" can be the name of a camera.
+    if (!here().length) skip(ARTICLES);
+    const matches = here();
+    const size = Math.max(0, ...matches.map(({ name }) => name.length));
     const next = t[p + size];
     const hasWord = next === 'camera' || next === 'cam' || GENERIC.has(t[p + size - 1]);
     // "Look with Mana" is not the camera "Mana Cam".
@@ -409,7 +413,7 @@ export function namedCameras(userText: string, object: string, cameras: string[]
       p = start;
       return false;
     }
-    here.filter(({ name }) => name.length === size).forEach(({ camera }) => found.add(camera));
+    matches.filter(({ name }) => name.length === size).forEach(({ camera }) => found.add(camera));
     p += size + (next === 'camera' || next === 'cam' || next === 'one' ? 1 : 0);
     return true;
   };
