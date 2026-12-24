@@ -176,6 +176,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   ].filter(Boolean).join('\n');
   const objectRule = tools.some((tool) => tool.name === 'findObject')
     ? 'For any question about where a household object is, call findObject every time. Never answer from earlier messages or MY MEMORY, because the object may have moved or been forgotten. Save object locations with rememberObject, never updateMemory or genericAction. A location the user wants kept private goes in rememberObject with private true, not in the five private-item tools.'
+      + (tools.some((tool) => tool.name === 'lookForObject') ? ' When the user asks you to look or check with a camera, call lookForObject. It never saves. If they then say it is right, call rememberObject with the place from "Possible, not saved".' : '')
       + (tools.some((tool) => tool.name === 'forgetObject') ? '' : ' This user cannot delete or undo a saved object location, see past places, or add a second name. If they ask for that, call no tool, not even genericAction. Say that an adult can do it, and that they can tell you the new place if it moved.')
     : '';
   const truthRules = [

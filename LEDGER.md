@@ -265,3 +265,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Undo sends the ID of the report the user was looking at, so a newer report from someone else is never removed.
 - Phase 5 (camera) is not started: it needs Home Assistant, which is down.
 - Migration `20261224180000_hermes_object_history.sql` goes to production before the merge.
+
+## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: look with a camera
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 16 files
+- Adults can ask Hermes to look for an object through a camera that they name. The sighting is saved only after they confirm it.
+- There is no switch: each request contacts Home Assistant, so it works when Home Assistant answers again. No migration.
+- The daily health check sends one push when the cameras come back, or when Home Assistant refuses the saved token.
+- Checked: the live image model with drawn pictures. Not checked: a real camera, because Home Assistant is down.

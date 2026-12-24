@@ -4,12 +4,13 @@
  * database hides private ones from everyone else. Children use shared ones only. These tools never create a
  * chat run or step, so the object text is stored only in the object tables.
  */
+import { lookThroughCameras, type CameraLook } from './_haCameraLook.js';
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
 import type { HermesCallerContext } from './_hermesExec.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
-export const OBJECT_TOOLS = new Set(['rememberObject', 'findObject', 'forgetObject', 'undoObjectMove', 'nameObject']);
-const ADULT_TOOLS = new Set(['forgetObject', 'undoObjectMove', 'nameObject']);
+export const OBJECT_TOOLS = new Set(['rememberObject', 'findObject', 'forgetObject', 'undoObjectMove', 'nameObject', 'lookForObject']);
+const ADULT_TOOLS = new Set(['forgetObject', 'undoObjectMove', 'nameObject', 'lookForObject']);
 
 /** Replaces the user's words as the goal of any run in a turn that uses an object tool. */
 export const OBJECT_TURN_GOAL = 'Object memory turn';
@@ -37,6 +38,13 @@ export interface ObjectToolResult {
   kind: 'write' | 'read' | 'report';
 }
 
+export interface ChatSightings {
+  /** Newest first. fresh: the user's message is the direct answer to it. */
+  seen: { name: string; place: string; fresh: boolean }[];
+  /** The user's message, and the one before it if Hermes asked which object was meant. */
+  said: string[];
+}
+
 /** What the object tools did earlier in this turn. The model can call them again in a later step. */
 export interface ObjectTurnState {
   /** Lets "forget the keys and the passport" finish after the keys are gone. */
@@ -47,6 +55,12 @@ export interface ObjectTurnState {
   undone?: boolean;
   /** A place was saved in this turn. An undo now would remove the correction. */
   saved?: boolean;
+  /** A look was started in this turn. A second one could pass the time limit of the route. */
+  lookStarted?: boolean;
+  /** What a camera saw in this turn. Only a later message from the user can confirm it. */
+  sawNow?: string;
+  /** What cameras saw earlier in this chat. */
+  sightings?: ChatSightings;
 }
 
 type ObjectCaller = Pick<HermesCallerContext, 'householdId' | 'memberId' | 'memberName' | 'role'>;
@@ -271,6 +285,170 @@ function saysPlace(said: string[], place: string, memberName: string | undefined
   return wanted.length > 0 && covers(said, wanted);
 }
 
+const NOT_SAVED = 'Possible, not saved: ';
+const ASKS_WHICH = 'Not saved yet, because you keep something similar private';
+
+/** The camera sightings in the chat. They are read from the replies, because the server keeps no chat. */
+export function chatSightings(messages: { role: string; content: string }[]): ChatSightings {
+  let first = messages.length - 1;
+  const said = messages.slice(first).map((m) => m.content);
+  if (messages[first - 1]?.content.includes(ASKS_WHICH) && messages[first - 2]?.role === 'user') {
+    first -= 2;
+    said.unshift(messages[first].content);
+  }
+  const seen = messages.flatMap(({ role, content }, i) => {
+    const at = role === 'assistant' ? content.lastIndexOf(NOT_SAVED) : -1;
+    if (at < 0) return [];
+    const line = content.slice(at + NOT_SAVED.length).split('\n')[0].replace(/\.\s*$/, '');
+    // A place has no colon, but a name can have one.
+    const cut = line.lastIndexOf(': ');
+    return cut < 0 ? [] : [{ name: line.slice(0, cut), place: line.slice(cut + 2), fresh: i === first - 1 }];
+  }).reverse();
+  return { seen, said };
+}
+
+const YES_WORDS = /(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct)|save\s+(?:it|that|them))/.source;
+/** The whole message is a confirmation. "Yeah, I doubt it" is not one. */
+const YES = new RegExp(String.raw`^\s*(?:(?:ok|okay|sure|please)[\s,]+)*${YES_WORDS}(?:[\s,.!]+(?:${YES_WORDS}|please|thanks|thank\s+you|hermes|no\s+rush))*[\s.!]*$`, 'i');
+const TAKES_BACK = new RegExp(String.raw`${NOT}|\b(?:no|nope|wrong|never\s?mind|cancel|stop|wait|forget)\b`, 'i');
+const IS = new Set(['is', 'are']);
+const IT_IS = new Set(['theyre', 'its']);
+const THEM = new Set(['it', 'they', 'them', 'those', 'these']);
+const PUT = new Set(['left', 'put', 'found', 'moved', 'placed', 'dropped', 'kept']);
+const ADVERBS = new Set(['still', 'now', 'actually', 'both', 'all', 'just', 'back', 'right', 'over']);
+const POSITIONS = new Set(['in', 'on', 'at', 'under', 'behind', 'by', 'near', 'next', 'beside', 'inside', 'above', 'below', 'between', 'outside']);
+const NOT_A_FACT = new RegExp(String.raw`${NOT}|\b(?:no|if|when|whether|unless|maybe|gone|missing|doubt|hope|hopefully|check|make\s+sure|should|always|usually|instead|(?:did|do|does|are|is|was)\s+(?:you|it|they)|you\s+(?!remember|save|note))\b`, 'i');
+
+/**
+ * One part of the message says where the object is: "they're on the counter", "my keys are in the drawer" or
+ * "I left them on the shelf". Any other mention of a place ("I'll check the counter") does not count.
+ */
+function statesPlace(text: string, names: string[], place: string, memberName: string | undefined): boolean {
+  const things = new Set(names.map((n) => words(n).pop()));
+  return text.split(/[,.;!\n]+|(?<=\?)|\bbut\b/i).some((part) => {
+    if (NOT_A_FACT.test(part) || (part.includes('?') && !/\b(?:remember|save|note)\b/i.test(part))) return false;
+    const said = spokenWords(part, memberName);
+    return said.some((word, i) => {
+      let at = -1;
+      if (IT_IS.has(word)) at = i + 1;
+      else if ((THEM.has(word) || things.has(word)) && IS.has(said[i + 1])) at = i + 2;
+      else if (i > 0 && PUT.has(word)) {
+        const thing = said.slice(i + 1, i + 5).findIndex((w) => THEM.has(w) || things.has(w));
+        if (thing >= 0) at = i + thing + 2;
+      }
+      while (at >= 0 && ADVERBS.has(said[at])) at += 1;
+      return at >= 0 && POSITIONS.has(said[at]) && saysPlace(said.slice(at), place, memberName);
+    });
+  });
+}
+
+/**
+ * A camera sighting counts only when a person confirms it: "yes" as the direct answer, or a message that states
+ * the place. The model could also save it after "thanks". Returns the place to save, or null.
+ */
+function confirmedPlace(chat: ChatSightings, names: string[], place: string, memberName: string | undefined): string | null {
+  const about = chat.seen.filter((s) => names.some((n) => couldBeSame(n, s.name)));
+  const meaning = (text: string) => spokenWords(text, memberName).filter((w) => !FILLER.has(w) && !POSITIONS.has(w));
+  const fresh = about.find((s) => s.fresh);
+  // The message before this one counts only if this one answers "which one?".
+  const answersWhich = (text: string) => !TAKES_BACK.test(text)
+    && (/\b(?:shared|private|mine)\b/i.test(text) || names.some((n) => covers(words(text), words(n).slice(-1))));
+  const said = chat.said.slice(-1).every(answersWhich) ? chat.said : chat.said.slice(-1);
+  if (said.some((text) => statesPlace(text, names, place, memberName))) return place;
+  // The words of the sighting, not of the model.
+  if (fresh && said.length === chat.said.length && YES.test(said[0])) return fresh.place;
+  // A place that has nothing in common with a sighting did not come from it.
+  return about.some((s) => meaning(s.place).some((w) => meaning(place).includes(w))) ? null : place;
+}
+
+const POLITE = new Set(['|', 'yes', 'ok', 'okay', 'sure', 'hey', 'hi', 'hermes', 'please', 'now', 'can', 'could', 'would', 'will', 'you', 'thanks', 'again', 'too', 'quickly'].map(singular));
+const LOOK = new Set(['look', 'check', 'search', 'see', 'scan', 'find', 'use', 'try', 'peek', 'spot']);
+const INTO = new Set(['in', 'at', 'through', 'with', 'using', 'via']);
+const ARTICLES = new Set(['the', 'my', 'our']);
+const GENERIC = new Set(['camera', 'cam', 'the', 'stream', 'live', 'view', 'snapshot', 'wyze', 'hd', 'sd']);
+const NOT_IN_OBJECT = new Set([...PUT, ...IS, 'i', 'we', 'you', 'who', 'out', 'if', 'has', 'had']);
+/** "I can't find my keys, ..." and "Where are my keys? ..." can come before the command. */
+const PREFACE = /^\s*(?:(?:i|we)\s+(?:still\s+)?(?:do\s+not|don['’]?t|can['’]?t|cannot|can\s+not)\s+(?:know|find|see|remember)|where(?:['’]?s|\s+is|\s+are))\b[^,.;:!?\n]*[,.;:!?\n]+/i;
+
+/**
+ * The cameras that the user's message tells Hermes to look through. A camera can be in a bedroom, so the whole
+ * message must be one command, "look for my keys in the kitchen", or one answer, "the kitchen and the den".
+ * For anything else this returns none, and Hermes asks.
+ */
+export function namedCameras(userText: string, object: string, cameras: string[]): string[] {
+  const t = userText.replace(PREFACE, '').split(/[,.;:!?\n]+/).flatMap((part, i) => [...(i ? ['|'] : []), ...words(part)]);
+  const names = cameras.flatMap((camera) => {
+    const full = words(camera);
+    const from = full.findIndex((w) => !GENERIC.has(w));
+    const to = full.length - [...full].reverse().findIndex((w) => !GENERIC.has(w));
+    return [{ camera, name: full }, ...(from < 0 ? [] : [{ camera, name: full.slice(from, to) }])];
+  }).filter(({ name }) => name.length > 0);
+  const thing = words(object).pop();
+  while (POLITE.has(t[t.length - 1])) t.pop();
+  let p = 0;
+  const skip = (set: Set<string>) => { while (p < t.length && set.has(t[p])) p += 1; };
+  /** Reads "my car keys" or "them". It must end with the object, so "my keys Mana lost" is not one. */
+  const readObject = (): boolean => {
+    let end = p;
+    while (end < t.length && t[end] !== '|' && !INTO.has(t[end])) end += 1;
+    const size = end - p;
+    const last = t[end - 1];
+    if (!size || size > 5 || t.slice(p, end).some((w) => NOT_IN_OBJECT.has(w)) || !(last === thing || (size === 1 && THEM.has(last)))) return false;
+    p = end;
+    return true;
+  };
+  const found = new Set<string>();
+  /** Reads the camera with the longest name that starts here. */
+  const readCamera = (needsWord: boolean): boolean => {
+    const start = p;
+    const here = () => names.filter(({ name }) => name.every((w, k) => t[p + k] === w));
+    // "My Bedroom" can be the name of a camera.
+    if (!here().length) skip(ARTICLES);
+    const matches = here();
+    const size = Math.max(0, ...matches.map(({ name }) => name.length));
+    const next = t[p + size];
+    const hasWord = next === 'camera' || next === 'cam' || GENERIC.has(t[p + size - 1]);
+    // "Look with Mana" is not the camera "Mana Cam".
+    if (!size || (needsWord && !hasWord)) {
+      p = start;
+      return false;
+    }
+    matches.filter(({ name }) => name.length === size).forEach(({ camera }) => found.add(camera));
+    p += size + (next === 'camera' || next === 'cam' || next === 'one' ? 1 : 0);
+    return true;
+  };
+
+  skip(POLITE);
+  if (LOOK.has(t[p])) {
+    const verb = t[p];
+    p += 1;
+    const start = p;
+    if (t[p] === 'for') p += 1;
+    if ((p > start || verb === 'find' || verb === 'see' || verb === 'spot') && readObject()) {
+      const comma = t[p] === '|';
+      if (comma) p += 1;
+      if (!(INTO.has(t[p]) || (comma && LOOK.has(t[p])))) return [];
+      if (LOOK.has(t[p])) p += 1;
+    } else p = start;
+  }
+  const withWord = t[p] === 'with' || t[p] === 'using';
+  if (INTO.has(t[p])) p += 1;
+  if (!readCamera(withWord)) return [];
+  for (let more = true; more;) {
+    const start = p;
+    if (t[p] === '|') p += 1;
+    if (t[p] === 'and' || t[p] === 'or') p += 1;
+    if (t[p] === 'in') p += 1;
+    more = p > start && readCamera(false);
+    if (!more) p = start;
+  }
+  if (t[p] === 'for') {
+    p += 1;
+    if (!readObject()) return [];
+  }
+  return p === t.length ? cameras.filter((camera) => found.has(camera)) : [];
+}
+
 /** "Did you undo that?" and "Don't undo it" are not requests to undo. */
 export const askedToUndo = (text: string): boolean =>
   UNDO.test(text) && !NOT_UNDO.test(text) && !(/\?\s*$/.test(text) && !/\b(?:can|could|would|will)\s+you\b|\bplease\b/i.test(text));
@@ -298,11 +476,35 @@ const nameList = (objects: ObjectRecord[]): string => {
   return names.slice(0, MAX_LISTED).join(', ') + (more > 0 ? `, and ${more} more` : '');
 };
 
+/** What the user reads after a look. Every case is a complete answer, so the model has no reason to try again. */
+function describeLook(name: string, seen: CameraLook): string {
+  switch (seen.status) {
+    case 'looked': {
+      const { sighting } = seen;
+      return sighting
+        ? `${NOT_SAVED}${name}: ${sighting.place} (${sighting.camera}).\nIf that is right, say "yes, save it".`
+        : `I did not see ${name} (${seen.cameras.join(', ')}). It can be out of view.`;
+    }
+    case 'choose':
+      return seen.cameras.length
+        ? `Which camera do you want? You can name up to 3: ${seen.cameras.slice(0, MAX_LISTED).join(', ')}.`
+        : 'No camera sends a picture right now.';
+    case 'camera_off': return `No picture right now from: ${seen.cameras.join(', ')}.`;
+    case 'offline': return 'The cameras are offline, because Home Assistant does not answer. I can look when it is back.';
+    case 'bad_token': return 'Home Assistant is on, but it refused the saved access token. Add a new token in Settings, under Your Home Assistant.';
+    case 'not_connected': return 'No Home Assistant is connected for this household, so I have no cameras to look through.';
+    case 'no_cameras': return 'Home Assistant is on, but it has no cameras.';
+    case 'no_reader': return 'I cannot read pictures, because no Google AI key is set.';
+    case 'busy': return 'I looked several times just now. Try again in a minute.';
+    case 'failed': return 'I got a picture, but I could not check it this time.';
+  }
+}
+
 export async function executeObjectTool(
   caller: ObjectCaller,
   tool: string,
   params: Record<string, unknown>,
-  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; earlierUserText?: string; turn?: ObjectTurnState } = {},
+  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; earlierUserText?: string; turn?: ObjectTurnState; look?: typeof lookThroughCameras } = {},
 ): Promise<ObjectToolResult> {
   const rpc = deps.rpc ?? callObjectRpc;
   const now = (deps.now ?? Date.now)();
@@ -319,7 +521,9 @@ export async function executeObjectTool(
     return { ok: false, kind: 'report', result: 'You cannot use object locations.' };
   }
   if (isChild && ADULT_TOOLS.has(tool)) {
-    return { ok: false, kind: 'report', result: 'Nothing was changed. Only adults can delete, undo or rename an object. If it moved, tell me where it is now.' };
+    return { ok: false, kind: 'report', result: tool === 'lookForObject'
+      ? 'Only adults can look through the cameras.'
+      : 'Nothing was changed. Only adults can delete, undo or rename an object. If it moved, tell me where it is now.' };
   }
 
   // Without a name, "my keys" would act on the shared "keys".
@@ -329,12 +533,24 @@ export async function executeObjectTool(
 
   if (tool === 'rememberObject') {
     const name = resolveObjectName(asked, caller.memberName);
-    const place = clean(params.place);
+    let place = clean(params.place);
     const normalized = normalizeObjectName(name);
     if (!normalized || !place) {
       return { ok: false, kind: 'write', result: 'Tell me both the object and where it is.' };
     }
     const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
+    // A camera can have seen it under its other name.
+    const names = [name, ...objects.filter((o) => namesOf(o).some((n) => couldBeSame(n, name))).flatMap(namesOf)];
+    const { sawNow, sightings } = deps.turn ?? {};
+    const sameAs = (n: string, m: string) => covers(words(n), words(m)) || covers(words(m), words(n));
+    // "Look for my keys. The car keys are in the garage" is about two objects.
+    if (sawNow && names.some((n) => couldBeSame(n, sawNow))
+      && (names.some((n) => sameAs(n, sawNow)) || !statesPlace(userText, [name], place, caller.memberName))) {
+      return { ok: false, kind: 'report', result: `Not saved: ${name}. First tell me if the camera is right.` };
+    }
+    const confirmed = sightings ? confirmedPlace(sightings, names, place, caller.memberName) : place;
+    if (!confirmed) return { ok: false, kind: 'report', result: `Not saved: ${name}. To save it, tell me "${name} is in" and the place.` };
+    place = confirmed;
     const mine = objects.filter((o) => o.private);
     const like = (o: ObjectRecord, k: string) => namesOf(o).some((n) => couldBeSame(n, k));
     const isSaved = objects.some((o) => namesOf(o).includes(normalized));
@@ -393,7 +609,7 @@ export async function executeObjectTool(
         ok: false,
         kind: 'report',
         private: true,
-        result: `Not saved yet, because you keep something similar private: ${nameList(unclear)}. If you mean that one, tell me again with its full name. If the family can see this one, call it "the shared ${saveAs.name}".`,
+        result: `${ASKS_WHICH}: ${nameList(unclear)}. If you mean that one, tell me again with its full name. If the family can see this one, call it "the shared ${saveAs.name}".`,
       };
     }
     // A second name is saved under the object's own name. Your private object comes before a shared one, unless you said "shared".
@@ -455,6 +671,23 @@ export async function executeObjectTool(
       return { ok: true, kind: 'read', result: shown.map((o) => describe(o, now)).join('\n'), ...flag(shown) };
     }
     return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?`, ...flag(found) };
+  }
+
+  if (tool === 'lookForObject') {
+    const answer = (result: string, about: ObjectRecord[] = []): ObjectToolResult => ({
+      ok: true, kind: 'read', result, ...(soundsSecret(userText) || mentionsGift(`${userText}\n${asked}`) ? { private: true as const } : flag(about)),
+    });
+    if (!asked) return answer('Tell me what to look for.');
+    const name = resolveObjectName(asked, caller.memberName);
+    if (deps.turn?.lookStarted) return answer(`I look one time for each message. To look for ${name}, ask me in a new message.`);
+    if (deps.turn) deps.turn.lookStarted = true;
+    const { matches } = matchObjects(asked, caller.memberName, objects);
+    const last = matches.length === 1 ? `\nLast saved place: ${describe(matches[0], now)}` : '';
+    const seen = await (deps.look ?? lookThroughCameras)({
+      householdId: caller.householdId, object: stripScope(named).replace(/^my\s+/i, ''), pick: (cameras) => namedCameras(userText, named, cameras),
+    });
+    if (seen.status === 'looked' && seen.sighting && deps.turn) deps.turn.sawNow = name;
+    return answer(describeLook(name, seen) + (seen.status === 'choose' || (seen.status === 'looked' && seen.sighting) ? '' : last), matches);
   }
 
   if (tool === 'forgetObject') {

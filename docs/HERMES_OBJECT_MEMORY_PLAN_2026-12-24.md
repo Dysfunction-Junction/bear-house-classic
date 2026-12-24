@@ -9,7 +9,7 @@ Each phase is one pull request, works on its own, and is used before the next on
 | 3 | Keep an object private | Adults | Done, PR #120. Built before phase 2, so adults can hide something before children can look |
 | 2 | Save and find shared objects | Children | Done, PR #121 |
 | 4 | Undo a wrong report, see past places, use a second name | Adults | Done, PR #124 |
-| 5 | See a "possible" camera sighting and confirm it | Adults | Waiting for a camera feed. The cameras come through Home Assistant, which is down until its machine is replaced |
+| 5 | Ask Hermes to look through a camera, then confirm what it saw | Adults | Built. It works when Home Assistant answers again. Not yet tested with a real camera |
 
 ## Rules for every phase
 
@@ -73,6 +73,19 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - Forget still needs the object's own name. A second name deletes nothing.
 - Children cannot undo, see past places or add names.
 
+## Phase 5 details
+
+- Code: `api/_haCameraLook.ts`, called by the `lookForObject` tool. No migration and no switch: each request contacts Home Assistant, so it works as soon as Home Assistant answers.
+- Hermes looks only when an adult asks, and only through cameras that the user's own message names, 3 at most. The whole message must be one command, such as "look for my keys in the kitchen", or one answer, such as "the kitchen". For anything else Hermes lists the cameras and asks. Two reviews showed that a looser rule photographs a room that the user only mentions. The model cannot choose one, because a camera can be in a bedroom.
+- One look for each message. A second one could pass the 25-second limit of the route.
+- The pictures go to the Gemini image model and are not stored. The answer is not stored either.
+- The reply says "Possible, not saved". The sighting is saved only after "yes" as the direct answer, or after a message that says where the object is ("they're on the counter", "I left them in the drawer"). The code checks this, not the model. After "yes" it saves the words of the sighting.
+- The shared Home Assistant connection belongs to one house. The tool refuses it for every other household.
+- The daily health check sends one push when the cameras come back, and one when Home Assistant refuses the saved token.
+- If the new machine has another address or token, an adult must enter it once in Settings, under Your Home Assistant.
+
+First test with a real camera: ask for an object that is in view, one that is not, and one by a camera that is off. Then say "thanks" (saves nothing) and "yes, save it" (saves).
+
 ## Known limits
 
 - "Undo that" can remove a report that the user did not mean. This needs a move in the last hour, then a request that names the object and its whole place ("charge the drill in the garage"), and a model that picks this tool. The reply names what it removed. The lasting fix is to accept "undo that" only right after a saved location.
@@ -82,7 +95,4 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - "My keys are in the shared keys bowl" can save a shared copy, because it contains the words "shared keys".
 - "Don't tell Dana" on an earlier line of a long message is missed if the next message names a new object.
 - If your private "keys" and a shared object's second name "ring" are different things, a private report of the ring moves your keys. The reply names the object and its old place, and "undo" takes it back.
-
-## Before starting phase 5
-
-Home Assistant must be back, with at least one camera that sends pictures. Rule 8 applies: a camera sighting never counts until a person confirms it.
+- After a sighting, "it's there" does not save the object. Say "yes, save it", or give the place.

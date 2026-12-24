@@ -551,6 +551,17 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: 'lookForObject',
+    description: 'Look through a home camera for an object right now. Use only when the user asks you to look, or names a camera. For "where are my keys?" use findObject. It saves nothing.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'The object, in the user\'s words. Keep "my" if they said it.' },
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'markMealCooked',
     description: 'Mark a planned meal as cooked and decrement pantry ingredients.',
     input_schema: {

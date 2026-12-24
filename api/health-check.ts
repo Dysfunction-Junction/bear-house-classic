@@ -9,11 +9,13 @@ import {
   dbSet,
   resolveHouseholdIdByWebhookToken,
 } from './_db.js';
+import { isUsableCamera } from './_haCameraLook.js';
 import { resolveHaConfig } from './_haConfig.js';
 import { fetchHomeAssistant } from './_urlAllowlist.js';
 import { notifyIFTTT, notifyPush } from './_notify.js';
 import { runFix } from './ha-fix.js';
 import { FIX_MAP, resolveFix } from './_integrationFixMap.js';
+import { swallow } from './_log.js';
 import { json as j, serverError } from './_responseHelpers.js';
 import { secretsEqual } from './_secureCompare.js';
 
@@ -65,18 +67,29 @@ export default async function handler(req: Request): Promise<Response> {
   const { haUrl: HA_URL, haToken: HA_TOKEN } = await resolveHaConfig(householdId);
   if (!HA_URL || !HA_TOKEN) return serverError('HA not configured', 'health-check');
 
+  // Read before this run replaces it: it tells whether the cameras were away.
+  const before = (await dbGet('system_health', householdId).catch(swallow('health-check', 'previousSnapshot', null))) as
+    { haUnreachable?: boolean; haTokenRejected?: boolean; cameras?: number } | null;
+
   let states: any[];
+  // No answer says nothing about the token, so the earlier result stays.
+  let haTokenRejected = before?.haTokenRejected === true;
   try {
     const res = await fetchHomeAssistant(HA_URL, '/api/states', {
       headers: { Authorization: `Bearer ${HA_TOKEN}` },
       redirect: 'manual',
     });
+    haTokenRejected ||= res.status === 401 || res.status === 403;
     if (!res.ok) throw new Error(`HA states ${res.status}`);
     states = (await res.json()) as any[];
   } catch (e: any) {
     // HA itself unreachable — record a red snapshot, alert once.
-    const snapshot = { updatedAt: Date.now(), integrations: [], overall: 'red' as const, haUnreachable: true, hermes: await hermesHealth() };
+    const snapshot = { updatedAt: Date.now(), integrations: [], overall: 'red' as const, haUnreachable: true, haTokenRejected, cameras: 0, hermes: await hermesHealth() };
     await dbSet('system_health', householdId, snapshot);
+    // A new machine refuses the old token. Without this it would look down forever.
+    if (haTokenRejected && !before?.haTokenRejected) {
+      await notifyPush(householdId, 'Home Assistant needs a new token', 'It answers, but it refuses the saved token. Add a new one in Settings.');
+    }
     return j(snapshot);
   }
 
@@ -127,8 +140,12 @@ export default async function handler(req: Request): Promise<Response> {
   const anyDegraded = integrations.some((i) => i.status !== 'up');
   const overall: 'green' | 'yellow' | 'red' = anyDown ? 'red' : anyDegraded ? 'yellow' : 'green';
 
-  const snapshot = { updatedAt: now, integrations, overall, hermes: await hermesHealth() };
+  const cameras = states.filter(isUsableCamera).length;
+  const snapshot = { updatedAt: now, integrations, overall, cameras, hermes: await hermesHealth() };
   await dbSet('system_health', householdId, snapshot);
   await dbSet('health_alert_state', householdId, alertState);
+  if (cameras > 0 && (before?.haUnreachable || before?.cameras === 0)) {
+    await notifyPush(householdId, 'The cameras are back', 'Adults can ask Hermes to look for something. Name the object and the camera.');
+  }
   return j(snapshot);
 }
