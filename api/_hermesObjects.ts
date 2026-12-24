@@ -124,7 +124,8 @@ const SECRECY = new RegExp([
 
 /** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one every adult can see. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText) || hasPrivateRequest([], userText);
-const NOT_SHARED = new RegExp(String.raw`(?:${NOT}|\b(?:instead\s+of|rather\s+than))\s+(?:\w+\s+){0,3}?shared\b`, 'gi');
+const QUESTION = /\?|^\s*(?:any|what|which|where|who|when|how|can|could|should|do|does|did|is|are)\b/i;
+const NOT_SHARED = new RegExp(String.raw`(?:${NOT}|\b(?:instead\s+of|rather\s+than))\s+(?:[\w'’]+\s+){0,3}?shared\b`, 'gi');
 export const mentionsGift = (text: string): boolean => GIFT.test(text);
 
 /** True when the words of the name appear together in the text. */
@@ -307,9 +308,12 @@ export async function executeObjectTool(
     // An earlier message counts if it is about this object, or if this one does not name it. A request for
     // secrecy just before always counts: if that was about something else, the reply still says "Only you can see this".
     const about = !mentions(userText, named) || mentions(earlier, named);
-    const before = about ? earlier : earlier.split('\n').pop() ?? '';
+    const justBefore = earlier.split('\n').pop() ?? '';
+    const before = about ? earlier : justBefore;
+    // "I got Dana's present", then "It's a necklace". A question ("Any gift ideas for Grandma?") does not announce a gift.
+    const giftBefore = mentionsGift(about ? earlier : QUESTION.test(justBefore) ? '' : justBefore);
     const isPrivate = soundsSecret(userText) || mentionsGift(`${userText}\n${name}`)
-      || (!saysShared && (Boolean(params.private) || soundsSecret(before) || (about && mentionsGift(earlier))));
+      || (!saysShared && (Boolean(params.private) || soundsSecret(before) || giftBefore));
 
     // The model can shorten "Dana's necklace" to "necklace", which may be the name of a shared one.
     const shortened = namedMine.filter((o) => couldBeSame(o.normalizedName, key) && !(longer(key, o.normalizedName) && mentions(userText, plain)));
