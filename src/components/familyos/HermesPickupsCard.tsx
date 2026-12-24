@@ -18,6 +18,7 @@ export default function HermesPickupsCard({ initialData, onOp }: HermesPickupsCa
   const [data, setData] = useState<HermesPickupsResponse | null>(initialData ?? null);
   const [openQuoteIdx, setOpenQuoteIdx] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialData !== undefined) {
@@ -46,15 +47,18 @@ export default function HermesPickupsCard({ initialData, onOp }: HermesPickupsCa
   const runActionId = async (op: 'undo' | 'approve' | 'reject' | 'share', actionId: string) => {
     if (!actionId || busyId) return;
     setBusyId(actionId);
+    setError(null);
     try {
       if (onOp) {
         await onOp(op, actionId);
       } else {
-        const ok = await postHermesActionOp(op, actionId);
-        if (ok) {
-          const refreshed = await fetchHermesPickups(false);
-          if (refreshed) setData(refreshed);
+        const result = await postHermesActionOp(op, actionId);
+        if (result.ok === false) {
+          setError(result.error);
+          return;
         }
+        const refreshed = await fetchHermesPickups(false).catch(() => null);
+        if (refreshed) setData(refreshed);
       }
     } finally {
       setBusyId(null);
@@ -68,6 +72,7 @@ export default function HermesPickupsCard({ initialData, onOp }: HermesPickupsCa
 
   return (
     <div className="space-y-3">
+      {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{error}</p>}
       {data?.digest && lines.length > 0 && (
         <section
           aria-label="Hermes morning pickups"

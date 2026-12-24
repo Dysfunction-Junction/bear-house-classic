@@ -541,6 +541,7 @@ export async function dbGetHermesRunStepByIdempotency(
   return rows[0] ?? null;
 }
 
+/** Returns null only when no step exists. A failed lookup throws, because approval must not treat it as "no step". */
 export async function dbGetHermesRunStepByActionId(
   householdId: string,
   actionId: string,
@@ -551,9 +552,10 @@ export async function dbGetHermesRunStepByActionId(
     ),
     { headers: supabaseServiceHeaders() },
   );
-  if (!res.ok) return null;
-  const rows = (await res.json().catch(() => [])) as HermesRunStepRow[];
-  return Array.isArray(rows) ? (rows[0] ?? null) : null;
+  if (!res.ok) throw new Error(`dbGetHermesRunStepByActionId failed: ${res.status}`);
+  const rows = (await res.json()) as HermesRunStepRow[];
+  if (!Array.isArray(rows)) throw new Error('dbGetHermesRunStepByActionId returned no list');
+  return rows[0] ?? null;
 }
 
 /** Claim a step. created=false means the idempotency key was already taken. */

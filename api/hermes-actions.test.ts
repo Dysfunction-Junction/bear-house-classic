@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHermesActionsHandler, type HermesActionsDeps } from './hermes-actions.js';
 import { buildMemberDigest, computePushAfterUtc } from './_hermesDigest.js';
 import { HERMES_MEMBER_DEFAULTS } from './_hermesSettings.js';
@@ -213,6 +213,29 @@ describe('PR 10: hermes-actions & morning digest (A11, A20, A26)', () => {
     expect((await post('approve')).status).toBe(409);
     expect(writes).toEqual([]);
     expect((await post('reject')).status).toBe(200);
+  });
+
+  it('answers 503 and writes nothing when the approval step cannot be read', async () => {
+    const proposal = makeAction({
+      action_type: 'addBill', decision: 'proposal', verified: false, payload: { name: 'Electric', amount: 120 },
+      evidence: { origin: 'hermes_chat' }, undo_payload: null, target_key: null, target_item_id: null,
+    });
+    const upsertItem = vi.fn();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const handler = createHermesActionsHandler({
+      ...makeDeps({ householdId: 'hh-1', memberId: 'm-parent-a', role: 'admin', canControlDevices: true }, [proposal]),
+      upsertItem,
+      getStepByActionId: async () => { throw new Error('offline'); },
+    });
+    const res = await handler(new Request('https://example.test/api/hermes-actions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op: 'approve', actionId: 'act-1' }),
+    }));
+    logged.mockRestore();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'Could not check this request. Please try again.' });
+    expect(upsertItem).not.toHaveBeenCalled();
   });
 
   it('leaves chat records out of the overnight pickups card', async () => {

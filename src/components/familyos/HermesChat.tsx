@@ -256,6 +256,7 @@ const HermesChat: React.FC = () => {
   const [activityOpen, setActivityOpen] = useState(false);
   const [chatRuns, setChatRuns] = useState<HermesChatRunSummary[]>([]);
   const [activityBusyId, setActivityBusyId] = useState<string | null>(null);
+  const [activityError, setActivityError] = useState<string | null>(null);
 
   const refreshActivity = async () => {
     const res = await fetchHermesPickups(false).catch(() => null);
@@ -265,15 +266,18 @@ const HermesChat: React.FC = () => {
   const toggleActivity = () => {
     const next = !activityOpen;
     setActivityOpen(next);
+    setActivityError(null);
     if (next) void refreshActivity();
   };
 
   const handleActivityOp = async (op: 'undo' | 'approve' | 'reject', actionId: string) => {
     if (activityBusyId) return;
     setActivityBusyId(actionId);
+    setActivityError(null);
     try {
-      const ok = await postHermesActionOp(op, actionId);
-      if (ok) await refreshActivity();
+      const result = await postHermesActionOp(op, actionId);
+      if (result.ok === false) setActivityError(result.error);
+      else await refreshActivity();
     } finally {
       setActivityBusyId(null);
     }
@@ -658,6 +662,7 @@ const HermesChat: React.FC = () => {
                     Hide
                   </button>
                 </div>
+                {activityError && <p role="alert" className="text-xs text-rose-300">{activityError}</p>}
                 {chatRuns.length === 0 ? (
                   <p className="text-xs text-slate-400">No recent chat actions yet.</p>
                 ) : (

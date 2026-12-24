@@ -326,6 +326,32 @@ describe('approval failures leave a trace', () => {
   }
   const input = () => ({ caller: adminCaller, actorName: 'Alex', action: makeProposal() });
 
+  it.each([
+    ['approve.getStep', { getStepByActionId: async () => { throw new Error('offline'); } }],
+    ['approve.getRun', { getChatRun: async () => { throw new Error('offline'); } }],
+  ] as Array<[string, Partial<ChatProposalDeps>]>)('changes nothing when %s fails', async (op, failing) => {
+    const upsertItem = vi.fn();
+    const updateAction = vi.fn();
+    const t = setup({ upsertItem, updateAction, ...failing });
+    const res = await approveChatProposal(input(), t.deps);
+    t.restore();
+    expect(res).toEqual({ status: 503, error: 'Could not check this request. Please try again.' });
+    expect(upsertItem).not.toHaveBeenCalled();
+    expect(updateAction).not.toHaveBeenCalled();
+    expect(t.statuses).toEqual([]);
+    expect(t.lines).toHaveLength(1);
+    expect(t.lines[0]).toMatchObject({ level: 'error', op });
+  });
+
+  it('still rejects when the step cannot be read', async () => {
+    const t = setup({ getStepByActionId: async () => { throw new Error('offline'); } });
+    const res = await rejectChatProposal(input(), t.deps);
+    t.restore();
+    expect(res.status).toBe(200);
+    expect(res.action.decision).toBe('rejected');
+    expect(t.lines[0]).toMatchObject({ op: 'reject.getStep' });
+  });
+
   it('still approves when the activity note fails, and logs it once', async () => {
     const t = setup({ addActivity: async () => { throw new Error('offline'); } });
     const res = await approveChatProposal(input(), t.deps);
