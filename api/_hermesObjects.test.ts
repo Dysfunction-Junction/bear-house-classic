@@ -663,11 +663,12 @@ describe('undo, past places and second names', () => {
     expect(changed(rpc)).toEqual([]);
   });
 
-  it('takes "undo that" as your own newest report, never what the model picked', async () => {
+  it('takes "undo that" as the report in your message just before, never what the model picked', async () => {
     const mine = item('remote', { seenAt: at(10) });
+    const before = { earlierUserText: 'where are the keys?\nthe remote is in the drawer' };
     const theirs = item('keys', { reportedByMe: false, seenAt: at(1) });
     const first = fake([theirs, mine], undone);
-    expect((await run('undoObjectMove', {}, first, 'undo that')).ok).toBe(true);
+    expect((await run('undoObjectMove', {}, first, 'undo that', before)).ok).toBe(true);
     expect(changed(first)[0][1].p_object_id).toBe('id-remote');
 
     for (const [saved, params] of [
@@ -676,9 +677,87 @@ describe('undo, past places and second names', () => {
       [[item('remote', { seenAt: at(90) })], {}],
     ] as [ObjectRecord[], Record<string, unknown>][]) {
       const rpc = fake(saved, undone);
-      expect((await run('undoObjectMove', params, rpc, 'undo that')).ok).toBe(false);
+      expect((await run('undoObjectMove', params, rpc, 'undo that', before)).ok).toBe(false);
       expect(changed(rpc)).toEqual([]);
     }
+  });
+
+  it.each([
+    'Forget the drill',
+    'the drill is in the garage',
+    'where is the passport, in the drawer?',
+    'forget the passport in the drawer',
+    'undo the passport in the drawer',
+    'the passport is also called the blue book',
+  ])('does not undo the passport report when "undo that" follows "%s"', async (earlierUserText) => {
+    const rpc = fake([item('passport')], undone);
+    expect((await run('undoObjectMove', {}, rpc, 'Undo that', { earlierUserText })).ok).toBe(false);
+    expect(changed(rpc)).toEqual([]);
+  });
+
+  it('does not undo a correction that was saved in the same turn', async () => {
+    const turn = { forgottenNames: new Set<string>(), askedWhich: false };
+    const rpc = fake([item('drill')], { ...undone, hermes_object_remember: { name: 'drill', previousPlace: 'drawer', private: false, sharedCopy: false } });
+    const text = 'That was wrong, the drill is in the car';
+    expect((await run('rememberObject', { name: 'drill', place: 'car' }, rpc, text, { turn })).ok).toBe(true);
+    expect((await run('undoObjectMove', { name: 'drill' }, rpc, text, { turn })).ok).toBe(false);
+    expect(changed(rpc)).toHaveLength(1);
+  });
+
+  // The shared "clicker" is also called "garage remote".
+  it('saves a private report under the name you used, not under the name of a shared object', async () => {
+    const clicker = item('clicker', { otherNames: ['garage remote'] });
+    const rpc = fake([clicker], { hermes_object_remember: { name: 'garage remote', previousPlace: null, private: true, sharedCopy: false } });
+    const out = await run('rememberObject', { name: 'garage remote', place: 'my desk', private: true }, rpc, "I hid the garage remote in my desk, don't tell anyone");
+    expect(changed(rpc)[0][1]).toMatchObject({ p_normalized_name: 'garage remote', p_private: true });
+    expect(out.result).toContain('forget the shared clicker');
+  });
+
+  it.each([
+    ['garage remote', 'garage remote', 'garage remote'],
+    ['clicker', 'garage remote', 'ask'],
+    ['garage remote', 'clicker', 'ask'],
+    ['clicker', 'clicker', 'clicker'],
+  ])('never shares a later report of "%s" while you keep "%s" private', async (said, hidden, expected) => {
+    const rpc = fake([item(hidden, { id: 'private-id', private: true }), item('clicker', { otherNames: ['garage remote'] })],
+      { hermes_object_remember: { name: said, previousPlace: null, private: true, sharedCopy: false } });
+    const out = await run('rememberObject', { name: said, place: 'sock drawer' }, rpc, `The ${said} is in my sock drawer`);
+    if (expected === 'ask') {
+      expect(out).toMatchObject({ ok: false, private: true });
+      expect(changed(rpc)).toEqual([]);
+    } else {
+      expect(changed(rpc)[0][1]).toMatchObject({ p_normalized_name: expected, p_private: null });
+    }
+    const shared = await run('rememberObject', { name: said, place: 'hook' }, rpc, `The shared ${said} is on the hook`);
+    expect(shared.ok).toBe(true);
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_normalized_name: 'clicker', p_private: false });
+  });
+
+  it('shows every object that has exactly this name', async () => {
+    const rpc = fake([item('ring', { place: 'safe', private: true }), item('keys', { place: 'hook', otherNames: ['ring'] })]);
+    const { result } = await run('findObject', { name: 'ring' }, rpc, 'where is the ring?');
+    expect(result).toContain('ring: safe');
+    expect(result).toContain('keys (also called ring): hook');
+  });
+
+  it.each([
+    ["Also call Dana's necklace the sparkly one", 'necklace'],
+    ['Also call the necklace the sparkly one', 'necklace'],
+  ])('does not put a second name on a shared object that may be your private one: %s', async (userText, name) => {
+    const saved = [item("Dana's necklace", { private: true }), item('necklace')];
+    const rpc = fake(saved, { hermes_object_other_name: 'added' });
+    expect(await run('nameObject', { name, otherName: 'sparkly one' }, rpc, userText)).toMatchObject({ ok: false, private: true });
+    expect(changed(rpc)).toEqual([]);
+    expect((await run('nameObject', { name: "Dana's necklace", otherName: 'sparkly one' }, rpc, "Also call Dana's necklace the sparkly one")).ok).toBe(true);
+    expect((await run('nameObject', { name: 'necklace', otherName: 'sparkly one' }, rpc, 'Also call the shared necklace the sparkly one')).ok).toBe(true);
+    expect(changed(rpc).map(([, args]) => args.p_object_id)).toEqual(["id-Dana's necklace", 'id-necklace']);
+  });
+
+  it('asks before forgetting an object whose name is also a second name of another', async () => {
+    const rpc = fake([item('pendant', { private: true, otherNames: ['necklace'] }), item('necklace')], { hermes_object_forget: true });
+    expect((await run('forgetObject', { name: 'necklace' }, rpc, 'Forget the necklace')).ok).toBe(false);
+    expect(changed(rpc)).toEqual([]);
+    expect((await run('forgetObject', { name: 'necklace' }, rpc, 'Forget the shared necklace')).ok).toBe(true);
   });
 
   it('undoes one report for each message, and asks when two objects have the name', async () => {

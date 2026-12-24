@@ -65,10 +65,11 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 ## Phase 4 details
 
 - Migration: `supabase/migrations/20261224180000_hermes_object_history.sql`. One column for second names and three functions. The list function returns more fields, which older server code ignores.
-- Undo removes the newest report only, one for each message, and only when the user's words ask for it. "Undo that" means the user's own newest report from the last hour. The only report of an object cannot be undone; forget the object instead.
+- Undo removes the newest report only, one for each message, and only when the user's words ask for it. "Undo that" means the report in the user's message just before, if it is theirs and less than an hour old. Otherwise Hermes asks for the name. The only report of an object cannot be undone; forget the object instead.
 - Past places: the last 10, newest first.
 - An object can have up to 5 second names. A save or a lookup by a second name goes to that object. The user must say the second name; the model cannot make one up.
 - A second name of a private object is private too. It keeps a report private, just as the full name does.
+- A private report by the second name of a shared object becomes a private object with that second name. While both exist, Hermes asks when a report could mean either.
 - Forget still needs the object's own name. A second name deletes nothing.
 - Children cannot undo, see past places or add names.
 
