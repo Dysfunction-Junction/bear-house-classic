@@ -14,6 +14,7 @@ import { handleCorsPreflight } from './_cors.js';
 import { GEMINI_MODEL as DEFAULT_GEMINI_MODEL, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
 import { handleStreamingChat } from './_streamChat.js';
 import { guardUnbackedSuccess } from './_claimGuard.js';
+import { OBJECT_TOOLS } from './_hermesObjects.js';
 import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, isValidCall, sanitizeToolParams, type ToolDefinition } from './_hermesTools.js';
 import { buildHermesContext } from './_hermesContext.js';
 import { resolveHermesModel } from './_hermesRouting.js';
@@ -416,8 +417,11 @@ export default async function handler(req: Request): Promise<Response> {
     return j({ text: OPUS_ENABLED_TEXT, actions: [] });
   }
 
+  // Object tools run only in the server loop. The browser cannot execute them.
+  const objectMemory = serverExec === true && caller !== null;
   let scopedTools = tools?.filter((t) => {
     if (t.name === 'controlDevice' || t.name === 'discoverSmartHome') return effectiveCanControl;
+    if (OBJECT_TOOLS.has(t.name)) return objectMemory && effectiveIsAdmin;
     if (!effectiveIsAdmin) return NON_ADMIN_ALLOWED_TOOLS.has(t.name);
     return true;
   });
@@ -469,6 +473,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
       clientSnapshot: surface === 'kids-monster' ? undefined : clientSnapshot,
       sealedPersona: surface === 'kids-monster' ? system : undefined,
       enableTools: useTools,
+      objectMemory,
       neutralMode: neutralMode === true,
       requestedRole,
       modelId: chosenModel,

@@ -1,0 +1,53 @@
+# Hermes object memory: phased plan
+
+Source: the "Object-Location Memory (Experiments 1-2)" plan, worked out in OpenCode with the Hermes persona, then tuned.
+Each phase is one pull request, works on its own, and is used before the next one starts.
+
+| Phase | What you can do after it | Who | Status |
+|---|---|---|---|
+| 1 | Save, move, find, list and forget shared objects | Adults | Built on `feat/hermes-object-memory`. Not live |
+| 2 | Save and find shared objects | Children | Next |
+| 3 | Keep an object private | Adults | Planned |
+| 4 | Undo a wrong report, see past places, use a second name | Adults | Only if missed in use |
+| 5 | See a "possible" camera sighting and confirm it | Adults | Only when there is a camera feed |
+
+## Rules for every phase
+
+1. A move adds a sighting. It never overwrites one.
+2. The current location is the newest sighting, worked out when asked. It is never stored.
+3. Every answer says who reported it and how long ago.
+4. If two objects match, Hermes asks which one.
+5. Lookups are never stored. A run in the same turn gets a fixed goal, not the user's words.
+6. Forget needs the exact name. It removes the object and all its sightings together.
+7. The chat server bypasses row-level security, so each database function checks the member's household and role.
+8. A camera sighting is never the current location until a person confirms it.
+
+## Phase 1 details
+
+- Migration: `supabase/migrations/20261224150000_hermes_objects.sql` (two tables, three functions for the server).
+- Code: `api/_hermesObjects.ts`, called from `api/_hermesChatTurn.ts`.
+- "My keys" from Sam is saved as "Sam's keys", so two adults' keys stay separate.
+- The same report from the same person within 2 minutes counts as a retry and is not added twice.
+- In a private turn, Hermes holds back a save, because phase 1 objects are visible to all adults.
+- If a member leaves, shared sightings stay and show "a former member".
+
+Forget does not cover saved chat history on a device, provider backups, or separate items such as a task called "find the keys". The forget reply mentions chat history.
+
+Release order: apply the migration to production, then merge to `master`, which deploys. Both need owner approval.
+Rollback: revert the merge. The two tables can stay, because nothing else uses them.
+
+## Phase 2 notes
+
+- Let the save and list functions accept the `child` role. Forget stays adults only.
+- Add the save and find tools to `NON_ADMIN_ALLOWED_TOOLS`, and update the role checks in `api/_hermesObjects.ts`, `api/_hermesContext.ts` and `api/chat.ts`.
+
+## Phase 3 notes
+
+- Add an owner column (delete cascade) and a visibility column to `hermes_objects`.
+- Replace the unique name rule with two partial unique indexes, one for shared and one per owner. A private name must never cause a conflict that someone else can see.
+- A private object that matches another person's question returns plain "not found".
+- Private objects stay adults only, matching `PRIVATE_ITEM_ROLES`.
+
+## Before starting phase 4 or 5
+
+Use the earlier phases for two weeks. Build only what was missed.

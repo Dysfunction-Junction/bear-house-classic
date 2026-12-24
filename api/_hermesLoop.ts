@@ -10,9 +10,10 @@ import {
   type ServerExecutedAction,
 } from './_hermesChatTurn.js';
 import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
+import { OBJECT_TOOLS, OBJECT_TURN_GOAL } from './_hermesObjects.js';
 import { SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { logError } from './_log.js';
-import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
+import { createHermesChatRun, setHermesChatRunGoal, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
 export const HERMES_LOOP_LIMITS = {
@@ -101,6 +102,7 @@ export async function runHermesAgentLoop(
   const now = deps.now ?? Date.now;
   const createRun = deps.createRun ?? createHermesChatRun;
   const transitionRun = deps.transitionRun ?? transitionHermesChatRun;
+  const setRunGoal = deps.setRunGoal ?? setHermesChatRunGoal;
   const startedAt = now();
 
   const workingMessages = input.messages.map((m) => ({ ...m }));
@@ -119,6 +121,7 @@ export async function runHermesAgentLoop(
   let totalProposalsCreated = 0;
   const accumulatedPendingProposals: Array<{ actionId: string; stepId: string | null; toolName: string; label: string }> = [];
   let turnPrivate = hasPrivateRequest([], input.userText);
+  let objectTurn = false;
   let runId: string | null = null;
   const logFailure = (op: string, error: unknown) =>
     logError('hermes-loop', error, { op, requestId: input.requestId, runId, householdId: input.caller.householdId });
@@ -196,6 +199,15 @@ export async function runHermesAgentLoop(
 
       turnPrivate = turnPrivate || hasPrivateRequest(allowedBatch, input.userText);
 
+      if (!objectTurn && allowedBatch.some((a) => OBJECT_TOOLS.has(a.type))) {
+        objectTurn = true;
+        if (runId) {
+          // An earlier step already stored the user's words as the goal.
+          await setRunGoal(input.caller.householdId, runId, OBJECT_TURN_GOAL)
+            .catch((error) => logFailure('setRunGoal', error));
+        }
+      }
+
       const batchNeedsRun =
         !runId &&
         !runCreationFailed &&
@@ -209,7 +221,9 @@ export async function runHermesAgentLoop(
         try {
           const goal = turnPrivate
             ? 'Private chat turn'
-            : (input.userText.trim() || 'Hermes chat turn').slice(0, 4000);
+            : objectTurn
+              ? OBJECT_TURN_GOAL
+              : (input.userText.trim() || 'Hermes chat turn').slice(0, 4000);
           const run = await createRun({
             caller: input.caller,
             goal,

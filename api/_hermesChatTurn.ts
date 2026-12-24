@@ -23,10 +23,11 @@ import {
   type PrivateMember,
   type SavePrivateItemDeps,
 } from './_hermesPrivateCore.js';
+import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL } from './_hermesObjects.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
 import { logError } from './_log.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
-import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
+import { createHermesChatRun, setHermesChatRunGoal, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
 export interface ChatTurnAction {
@@ -77,6 +78,8 @@ export interface HermesChatTurnDeps
     Omit<SavePrivateItemDeps, 'getKey' | 'upsertItem' | 'removeItem' | 'generateId'> {
   createRun?: typeof createHermesChatRun;
   transitionRun?: typeof transitionHermesChatRun;
+  setRunGoal?: typeof setHermesChatRunGoal;
+  objectTool?: typeof executeObjectTool;
   executeTool?: typeof executeChatTool;
   savePrivate?: typeof savePrivateItem;
   queryHousehold?: (
@@ -188,6 +191,7 @@ export async function executeHermesChatTurn(
   const transitionRun = deps.transitionRun ?? transitionHermesChatRun;
   const executeTool = deps.executeTool ?? executeChatTool;
   const savePrivate = deps.savePrivate ?? savePrivateItem;
+  const objectTool = deps.objectTool ?? executeObjectTool;
   const queryHousehold = deps.queryHousehold ?? executeServerQueryHousehold;
 
   const privateDeps: SavePrivateItemDeps = {
@@ -216,7 +220,9 @@ export async function executeHermesChatTurn(
     try {
       const goal = privateTurn
         ? 'Private chat turn'
-        : (userText.trim() || 'Hermes chat turn').slice(0, 4000);
+        : actions.some((action) => OBJECT_TOOLS.has(action.type))
+          ? OBJECT_TURN_GOAL
+          : (userText.trim() || 'Hermes chat turn').slice(0, 4000);
       const run = await createRun({
         caller,
         goal,
@@ -365,6 +371,24 @@ export async function executeHermesChatTurn(
             kind: 'read',
           });
           modelToolFeedback.push(`queryHousehold: failed — ${msg}`);
+        }
+        continue;
+      }
+
+      if (OBJECT_TOOLS.has(action.type)) {
+        const isRead = action.type === 'findObject';
+        if (isRead) hadReads = true;
+        try {
+          const outcome = await objectTool(caller, action.type, params, { now: deps.now });
+          serverExecutedActions.push({ ...action, ...outcome });
+          modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
+        } catch (error) {
+          logFailure('objectTool', error, { tool: action.type });
+          const msg = isRead
+            ? 'Could not look up object locations right now.'
+            : 'Could not update that object right now. Please try again.';
+          serverExecutedActions.push({ ...action, result: msg, ok: false, kind: isRead ? 'read' : 'report' });
+          modelToolFeedback.push(`${action.type}: failed — ${msg}`);
         }
         continue;
       }
