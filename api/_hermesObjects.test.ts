@@ -60,12 +60,15 @@ describe('object names', () => {
     ['get rid of the spare keys for me', 'spare keys'],
     ['forget my keys', "Sam's keys"],
     ["forget James' keys", "James's keys"],
-    ['They are gone. Forget the spare keys.', 'spare keys'],
-    ["forget the ladder, we don't have it anymore", 'ladder'],
+    ['Delete the spare keys. Thanks!', 'spare keys'],
+    ['forget Mr. Bear', 'Mr. Bear'],
+    ['forget the 1.5 inch drill bit', '1.5 inch drill bit'],
+    ['forget keys, spare', 'keys, spare'],
+    ['forget what now', 'what now'],
+    ['forget the passport, the spare keys and the wallet', 'wallet', 'passport', 'spare keys'],
     ['Forget the passport and the spare keys', 'spare keys', 'passport'],
     ['forget the salt and pepper shakers', 'salt and pepper shakers', 'salt', 'pepper shakers'],
     ['forget where the spare keys are', 'spare keys'],
-    ['delete the car keys, not the house keys', 'car keys', 'house keys'],
   ])('%s -> deletes %s', (text, name, ...others) => {
     expect(userAskedToForget(text, normalizeObjectName(name), 'Sam', [name, ...others].map(normalizeObjectName))).toBe(true);
   });
@@ -92,6 +95,15 @@ describe('object names', () => {
     ["Forget the keys. Actually, don't.", 'keys'],
     ['forget the keys, but only if Dana has them', 'keys'],
     ['forget the keys if Dana has them', 'keys'],
+    ['delete the keys, never mind', 'keys'],
+    ['Delete the keys. Actually, keep them.', 'keys'],
+    ['delete the keys, not yet', 'keys'],
+    ['delete the keys, I meant the car keys', 'keys', 'car keys'],
+    ['Delete the keys. Only if Dana says so.', 'keys'],
+    ['Forget the car, we will walk', 'car'],
+    ['Dana texted me this:\nforget the keys', 'keys'],
+    ['Dana said "ok. delete the keys"', 'keys'],
+    ['delete the car keys, not the house keys', 'car keys', 'house keys'],
     ['delete the car keys, not the house keys', 'house keys'],
     ['forget the salt and pepper shakers', 'salt'],
     ['forget the salt and pepper shakers', 'salt', 'pepper shakers', 'salt and pepper shakers'],
@@ -114,6 +126,12 @@ describe('object names', () => {
     'between you and me, the cash is in the freezer',
     'his gift is in the closet',
     'the birthday present is under the bed',
+    "we mustn't tell Sam the ring is in the closet",
+    "We can't let Sam find out: the ring is in the closet",
+    'I never want Sam to know the ring is in the closet',
+    'Shh, the ring is in the closet',
+    'keep it quiet, the ring is in the closet',
+    'he must not find it, the ring is in the closet',
   ])('treats as secret: %s', (text) => expect(soundsSecret(text)).toBe(true));
 
   it.each([
@@ -125,6 +143,8 @@ describe('object names', () => {
     'I do not know who moved it, but the ladder is in the garage',
     'The private school forms are in the desk',
     'The gift wrap is in the closet',
+    "I put the keys on the hook so I don't have to look for them",
+    "If you can't see it, the drill is behind the paint",
   ])('treats as ordinary: %s', (text) => expect(soundsSecret(text)).toBe(false));
 
   it('describes age from the sighting time', () => {
@@ -238,6 +258,10 @@ describe('executeObjectTool', () => {
     expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams key' }));
     const found = await run1('findObject', { name: 'keys' }, vi.fn().mockResolvedValue([obj('keys', 'hook'), obj("Sam's keys", 'car')]), caller, 'where are my keys?');
     expect(found.result).toContain("Sam's keys: car");
+    await run1('rememberObject', { name: 'keys', place: 'hook' }, rpc, caller, 'my keys are in my bag and the keys are on the hook');
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'key' }));
+    await executeObjectTool(caller, 'rememberObject', { name: 'keys', place: 'car' }, { rpc, userText: 'in the car', earlierUserText: 'Where did I put my keys?' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams key' }));
     const unnamed = { ...caller, memberName: undefined };
     expect((await run1('rememberObject', { name: 'keys', place: 'car' }, rpc, unnamed, 'My keys are in the car')).ok).toBe(false);
   });
@@ -247,8 +271,9 @@ describe('executeObjectTool', () => {
     const say = (userText: string, name: string) => executeObjectTool(caller, 'rememberObject', { name, place: 'sock drawer' },
       { rpc, userText, earlierUserText: "Don't tell Sam where I put the ring" });
     await say('the sock drawer', 'ring');
+    await say('the ring is in the sock drawer', 'ring');
     await say('the spare keys are in the sock drawer', 'spare keys');
-    expect(rpc.mock.calls.map(([, args]) => args.p_private)).toEqual([true, false]);
+    expect(rpc.mock.calls.map(([, args]) => args.p_private)).toEqual([true, true, false]);
   });
 
   it('lets a child save and find, but not forget or keep a secret', async () => {
