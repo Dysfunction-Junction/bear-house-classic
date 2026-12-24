@@ -232,7 +232,7 @@ export async function runHermesNightlyPass(
     resume_first: false,
   });
 
-  const log = { householdId, runId: run.id };
+  const log = { householdId, runId: run?.id };
   let partial = false;
   const reconnectMembers = new Set<string>();
   let observationsIngested = 0;

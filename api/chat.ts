@@ -8,7 +8,7 @@ import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, ChatBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
-import { logError, logWarn, newRequestId } from './_log.js';
+import { errorCodes, logError, logWarn, newRequestId } from './_log.js';
 
 import { handleCorsPreflight } from './_cors.js';
 import { GEMINI_MODEL as DEFAULT_GEMINI_MODEL, HERMES_SYSTEM_PROMPT } from './_aiModels.js';
@@ -265,7 +265,7 @@ async function callGemini(
     // Only drop tools when Gemini rejects the declarations themselves. A thinking
     // or auth 400 must not silently turn a meal-plan request into plain text.
     if (res.status === 400 && functionDeclarations && /schema|functionDeclaration|parameters|tool/i.test(errText)) {
-      logWarn('chat', 'Gemini rejected the tool schema; using text only', { requestId, detail: errText.slice(0, 200) });
+      logWarn('chat', 'Gemini rejected the tool schema; using text only', { requestId, codes: errorCodes(errText) });
       const fallback = await callGemini(messages, system, apiKey, model, maxTokens, jsonMode, undefined, allowedTools, isAdmin, requestId);
       return { ...fallback, toolsDegraded: true };
     }
@@ -650,7 +650,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
     } catch (e: any) {
       const status = e instanceof ProviderError ? e.status : 0;
       const detail = e instanceof ProviderError ? e.detail : (e?.message || '');
-      logError('chat', e, { op: 'claude', requestId, householdId, status, detail });
+      logError('chat', e, { op: 'claude', requestId, householdId, status, codes: errorCodes(detail) });
       if (!geminiKey) {
         const message = claudeFailureText(status, detail, false);
         if (status) return j({ error: message }, status);
@@ -810,7 +810,7 @@ The current user is a child member of the family. Keep answers age-appropriate, 
   } catch (e: any) {
     const status = e instanceof ProviderError ? e.status : 0;
     const detail = e instanceof ProviderError ? e.detail : (e?.message || '');
-    logError('chat', e, { op: 'gemini', requestId, householdId, status, detail });
+    logError('chat', e, { op: 'gemini', requestId, householdId, status, codes: errorCodes(detail) });
     const http = status === 429 || status === 503 ? status : 502;
     return j({ error: geminiFailureText(status, detail) }, http);
   }

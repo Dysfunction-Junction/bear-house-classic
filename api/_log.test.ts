@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { logError, logInfo, logSwallowed, logWarn, redactText, swallow } from './_log.js';
+import { errorCodes, logError, logInfo, logSwallowed, logWarn, redactText, swallow } from './_log.js';
 
 const lines: string[] = [];
 const last = () => JSON.parse(lines[lines.length - 1]) as Record<string, any>;
@@ -42,6 +42,36 @@ describe('redaction', () => {
     try { JSON.parse('Dear diary'); } catch (e) { parseError = e; }
     logError('t', parseError);
     expect(lines[0]).not.toContain('Dear');
+  });
+
+  it('reduces every kind of response body to its codes', () => {
+    const cases: Array<[string, string]> = [
+      ['{"code":"22007","message":"invalid date: \\"Emma birthday\\""}', 'code=22007'],
+      ['Failed to create member: {"code":"23505","details":"Emma"}', 'Failed to create member: code=23505'],
+      ['Gemini 400: {"error":{"code":400,"message":"Emma has therapy","status":"INVALID_ARGUMENT"}}', 'Gemini 400 code=400,INVALID_ARGUMENT'],
+      ['Home Assistant returned 502: <p>Emma</p>', 'Home Assistant returned 502 [redacted]'],
+    ];
+    for (const [input, output] of cases) expect(redactText(input)).toBe(output);
+    expect(errorCodes('{"type":"error","error":{"type":"rate_limit_error","message":"Emma"}}')).toBe('rate_limit_error');
+    expect(errorCodes('Emma')).toBeUndefined();
+  });
+
+  it('removes quoted rows and private keys that stand outside a body', () => {
+    expect(redactText('Failing row contains (Emma, 4pm)')).not.toContain('Emma');
+    expect(redactText('Key (email)=(Emma) exists')).toBe('Key (email)=([redacted]) exists');
+    expect(redactText('-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----')).not.toContain('MIIabc');
+  });
+
+  it('does not take a message line for a stack frame', () => {
+    logError('t', new Error('first\n    at Emma (home:1:1)'));
+    expect(last().stack).not.toContain('Emma');
+    expect(last().stack).toContain('_log.test.ts');
+  });
+
+  it('stays fast on a huge body', () => {
+    const start = performance.now();
+    for (const unit of ['-eyJ', 'a', 'Bearer ', '{ ', 'failed']) redactText(unit.repeat(200_000 / unit.length));
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('masks private fields at any depth and keeps useful ones', () => {

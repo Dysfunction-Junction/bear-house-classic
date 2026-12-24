@@ -6,8 +6,9 @@
  * route, op, requestId or runId in the Vercel log viewer.
  *
  * Privacy: this app holds family, child and money data. Every string is
- * redacted before it is written, and a database error keeps only its operation,
- * status and code, because the raw body can quote the row that failed.
+ * redacted before it is written. A response body in an error message is reduced
+ * to its error codes, because it can quote the row or the prompt that failed.
+ * Redaction is a safety net: do not pass user text to the logger on purpose.
  *
  * Logging never throws and never changes what the caller returns.
  */
@@ -16,6 +17,8 @@ type LogContext = Record<string, unknown>;
 
 const REDACTED = '[redacted]';
 const MAX_STRING = 500;
+/** Redaction runs on this much, so a huge upstream body cannot make the patterns slow. */
+const MAX_INPUT = 4000;
 const MAX_DEPTH = 4;
 const MAX_ITEMS = 20;
 const MAX_STACK_FRAMES = 12;
@@ -27,18 +30,33 @@ const PRIVATE_KEYS = new Set([
   'text', 'usertext', 'title', 'body', 'prompt', 'content', 'messages', 'goal', 'payload', 'rawtext',
 ]);
 
+/** The machine-readable codes of an upstream error body. Never its free text. */
+export function errorCodes(body: string): string | undefined {
+  const codes = new Set<string>();
+  for (const [, value] of body.slice(0, MAX_INPUT).matchAll(/"(?:code|status|type)"\s*:\s*"?([A-Za-z0-9_]{1,40})"?\s*[,}]/g)) {
+    if (value !== 'error') codes.add(value);
+  }
+  return codes.size > 0 ? [...codes].slice(0, 3).join(',') : undefined;
+}
+
+function bodySummary(body: string): string {
+  const codes = errorCodes(body);
+  return codes ? `code=${codes}` : REDACTED;
+}
+
 /** Remove secrets and quoted user data from free text such as an error message. */
 export function redactText(input: string): string {
   return input
-    // "dbX failed: 409 {postgrest body}": the body can contain row values.
-    .replace(/(failed[^:\n]{0,80}:?\s*\(?\d{3}\)?)[\s:]+(\S[\s\S]*)$/i, (_all, head: string, body: string) => {
-      const code = /"code"\s*:\s*"([A-Za-z0-9_]{1,20})"/.exec(body)?.[1];
-      return code ? `${head} code=${code}` : `${head} ${REDACTED}`;
-    })
-    .replace(/Failing row contains[\s\S]*/i, `Failing row contains ${REDACTED}`)
-    .replace(/Key \(([^)]*)\)=\([^)]*\)/g, `Key ($1)=(${REDACTED})`)
+    .slice(0, MAX_INPUT)
     // JSON.parse quotes the text that it could not read.
     .replace(/Unexpected [\s\S]*is not valid JSON/g, 'Invalid JSON')
+    // "dbX failed: 409 {body}" and "Gemini 400: {body}".
+    .replace(/(failed[^:\n]{0,80}:?\s*\(?\d{3}\)?|\b[45]\d{2}(?=:))[\s:]+(\S[\s\S]*)$/i,
+      (_all, head: string, body: string) => `${head} ${bodySummary(body)}`)
+    // Any other JSON body.
+    .replace(/[{[]\s*[{"][\s\S]*$/, bodySummary)
+    .replace(/Failing row contains[\s\S]*/i, `Failing row contains ${REDACTED}`)
+    .replace(/Key \(([^)]*)\)=\([^)]*\)/g, `Key ($1)=(${REDACTED})`)
     .replace(/-----BEGIN [\s\S]*?(-----END [^-]+-----|$)/g, REDACTED)
     .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, `$1 ${REDACTED}`)
     .replace(/\beyJ[\w-]+\.[\w-]+(\.[\w-]*)?/g, REDACTED)
@@ -86,10 +104,14 @@ function errorMessage(err: unknown): string {
   return safeString(typeof raw === 'string' ? raw : String(err));
 }
 
-/** Frames only: the first lines of a stack repeat the raw message. */
+/** Frames only: a stack starts with the raw message, which can span several lines. */
 function errorStack(err: unknown): string | undefined {
   if (!(err instanceof Error) || !err.stack) return undefined;
-  const frames = err.stack.split('\n').filter((line) => /^\s*at /.test(line)).slice(0, MAX_STACK_FRAMES);
+  const start = err.stack.indexOf(err.message);
+  const frames = (start < 0 ? err.stack : err.stack.slice(start + err.message.length))
+    .split('\n')
+    .filter((line) => /^\s+at .*(:\d+:\d+|native|<anonymous>)\)?$/.test(line))
+    .slice(0, MAX_STACK_FRAMES);
   return frames.length > 0 ? redactText(frames.join('\n')) : undefined;
 }
 
