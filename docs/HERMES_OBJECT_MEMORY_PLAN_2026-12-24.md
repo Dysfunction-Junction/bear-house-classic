@@ -76,10 +76,10 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 ## Phase 5 details
 
 - Code: `api/_haCameraLook.ts`, called by the `lookForObject` tool. No migration and no switch: each request contacts Home Assistant, so it works as soon as Home Assistant answers.
-- Hermes looks only when an adult asks, and only through cameras that the user's own message names, 3 at most. The full camera name must stand where a place belongs, such as "look in the kitchen". If the message has "not", "except" or "but", or is unclear in another way, Hermes lists the cameras and asks. The model cannot choose one, because a camera can be in a bedroom.
+- Hermes looks only when an adult asks, and only through cameras that the user's own message names, 3 at most. The whole message must be one command, such as "look for my keys in the kitchen", or one answer, such as "the kitchen". For anything else Hermes lists the cameras and asks. Two reviews showed that a looser rule photographs a room that the user only mentions. The model cannot choose one, because a camera can be in a bedroom.
 - One look for each message. A second one could pass the 25-second limit of the route.
 - The pictures go to the Gemini image model and are not stored. The answer is not stored either.
-- The reply says "Possible, not saved". The sighting is saved only after "yes" as the direct answer, or after a message that states the place. The code checks this, not the model. After "yes" it saves the words of the sighting.
+- The reply says "Possible, not saved". The sighting is saved only after "yes" as the direct answer, or after a message that says where the object is ("they're on the counter", "I left them in the drawer"). The code checks this, not the model. After "yes" it saves the words of the sighting.
 - The shared Home Assistant connection belongs to one house. The tool refuses it for every other household.
 - The daily health check sends one push when the cameras come back, and one when Home Assistant refuses the saved token.
 - If the new machine has another address or token, an adult must enter it once in Settings, under Your Home Assistant.

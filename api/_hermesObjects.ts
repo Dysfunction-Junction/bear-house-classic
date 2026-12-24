@@ -307,15 +307,40 @@ export function chatSightings(messages: { role: string; content: string }[]): Ch
   return { seen, said };
 }
 
-const YES = /^\s*(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct|mine)|(?:(?:ok|okay|sure|please)[\s,]+)*save\s+(?:it|that|them))\b/i;
-const NO = new RegExp(String.raw`${NOT}|\b(?:no|nope|wrong|but)\b|\?\s*$`, 'i');
-const DENIES = new RegExp(NOT, 'i');
+const YES_WORDS = /(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct)|(?:please\s+)?save\s+(?:it|that|them))/.source;
+/** The whole message is a confirmation. "Yeah, I doubt it" is not one. */
+const YES = new RegExp(String.raw`^\s*(?:(?:ok|okay|sure|please)[\s,]+)*${YES_WORDS}(?:[\s,.!]+(?:${YES_WORDS}|please|thanks|thank\s+you|hermes|no\s+rush))*[\s.!]*$`, 'i');
+const TAKES_BACK = new RegExp(String.raw`${NOT}|\b(?:no|nope|wrong|never\s?mind|cancel|stop|wait|forget)\b`, 'i');
+const IS = new Set(['is', 'are']);
+const IT_IS = new Set(['theyre', 'its']);
+const THEM = new Set(['it', 'they', 'them', 'those', 'these']);
+const PUT = new Set(['left', 'put', 'found', 'moved', 'placed', 'dropped', 'kept']);
+const ADVERBS = new Set(['still', 'now', 'actually', 'both', 'all', 'just', 'back', 'right', 'over']);
+const POSITIONS = new Set(['in', 'on', 'at', 'under', 'behind', 'by', 'near', 'next', 'beside', 'inside', 'above', 'below', 'between', 'outside']);
+const NOT_A_FACT = new RegExp(String.raw`${NOT}|\b(?:no|if|when|whether|unless|maybe|gone|missing|doubt|(?:did|do|does|are|is|was)\s+(?:you|it|they)|you\s+(?!remember|save|note))\b`, 'i');
 
-/** The message says that the object is at this place. "Not on the counter" and "is that the counter?" do not. */
-function statesPlace(text: string, place: string, memberName: string | undefined): boolean {
-  if (/\?\s*$/.test(text)) return false;
-  const says = (part: string) => saysPlace(spokenWords(part, memberName), place, memberName);
-  return text.split(/[,.;!\n]+/).some((part) => says(part) && !DENIES.test(part)) || (says(text) && !NO.test(text));
+/**
+ * One part of the message says where the object is: "they're on the counter", "my keys are in the drawer" or
+ * "I left them on the shelf". Any other mention of a place ("I'll check the counter") does not count.
+ */
+function statesPlace(text: string, names: string[], place: string, memberName: string | undefined): boolean {
+  if (/\?\s*$/.test(text) && !/\b(?:remember|save|note)\b/i.test(text)) return false;
+  const things = new Set(names.map((n) => words(n).pop()));
+  return text.split(/[,.;!?\n]+|\bbut\b/i).some((part) => {
+    if (NOT_A_FACT.test(part)) return false;
+    const said = spokenWords(part, memberName);
+    return said.some((word, i) => {
+      let at = -1;
+      if (IT_IS.has(word)) at = i + 1;
+      else if ((THEM.has(word) || things.has(word)) && IS.has(said[i + 1])) at = i + 2;
+      else if (PUT.has(word)) {
+        const thing = said.slice(i + 1, i + 5).findIndex((w) => THEM.has(w) || things.has(w));
+        if (thing >= 0) at = i + thing + 2;
+      }
+      while (at >= 0 && ADVERBS.has(said[at])) at += 1;
+      return at >= 0 && POSITIONS.has(said[at]) && saysPlace(said.slice(at), place, memberName);
+    });
+  });
 }
 
 /**
@@ -324,84 +349,100 @@ function statesPlace(text: string, place: string, memberName: string | undefined
  */
 function confirmedPlace(chat: ChatSightings, names: string[], place: string, memberName: string | undefined): string | null {
   const about = chat.seen.filter((s) => names.some((n) => couldBeSame(n, s.name)));
-  const meaning = (text: string) => spokenWords(text, memberName).filter((w) => !FILLER.has(w));
-  const [answer] = chat.said;
+  const meaning = (text: string) => spokenWords(text, memberName).filter((w) => !FILLER.has(w) && !POSITIONS.has(w));
+  const [answer, ...later] = chat.said;
   const fresh = about.find((s) => s.fresh);
-  if (chat.said.some((text) => statesPlace(text, place, memberName))) return place;
+  const takenBack = later.some((text) => TAKES_BACK.test(text));
+  if (!takenBack && chat.said.some((text) => statesPlace(text, names, place, memberName))) return place;
   // The words of the sighting, not of the model.
-  if (fresh && YES.test(answer) && !NO.test(answer)) return fresh.place;
+  if (!takenBack && fresh && YES.test(answer)) return fresh.place;
   // A place that has nothing in common with a sighting did not come from it.
   return about.some((s) => meaning(s.place).some((w) => meaning(place).includes(w))) ? null : place;
 }
 
-const LOOK = new Set(['look', 'check', 'search', 'see', 'scan', 'find', 'use', 'try', 'peek']);
-const INTO = new Set(['in', 'at', 'through', 'with', 'using', 'via', 'check', 'search', 'scan', 'use', 'try']);
+const POLITE = new Set(['|', 'yes', 'ok', 'okay', 'sure', 'hey', 'hi', 'hermes', 'please', 'now', 'can', 'could', 'would', 'will', 'you', 'thanks', 'again', 'too', 'quickly'].map(singular));
+const LOOK = new Set(['look', 'check', 'search', 'see', 'scan', 'find', 'use', 'try', 'peek', 'spot']);
+const INTO = new Set(['in', 'at', 'through', 'with', 'using', 'via']);
 const ARTICLES = new Set(['the', 'my', 'our']);
-const OPENERS = new Set(['in', 'yes', 'ok', 'okay', 'sure', 'please', 'hermes', 'the']);
-const JOINERS = new Set(['|', 'and', 'or', 'then', 'also', 'in', 'the', 'camera', 'cam']);
-const AFTER_NAME = new Set([undefined, '|', 'and', 'or', 'camera', 'cam', 'for', 'please', 'now', 'one', 'too']);
 const GENERIC = new Set(['camera', 'cam', 'the', 'stream', 'live', 'view', 'snapshot', 'wyze', 'hd', 'sd']);
-const EXCLUDES = new RegExp(String.raw`${NOT}|\b(?:except|but|without|besides|other\s+than|avoid|skip|instead|rather)\b`, 'i');
-const CANNOT_FIND = /\b(?:do\s+not|don['’]?t|can['’]?t|cannot|can\s+not|couldn['’]?t)\s+(?:know|find|see|remember)\b/gi;
+/** "I can't find my keys, ..." and "Where are my keys? ..." can come before the command. */
+const PREFACE = /^\s*(?:(?:i|we)\s+(?:still\s+)?(?:do\s+not|don['’]?t|can['’]?t|cannot|can\s+not)\s+(?:know|find|see|remember)|where(?:['’]?s|\s+is|\s+are))\b[^,.;:!?\n]*[,.;:!?\n]+/i;
 
 /**
- * The cameras that the user's own message tells Hermes to look through. The model has no part in this, and a
- * camera can be in a bedroom, so anything unclear returns none and Hermes asks. A name counts only in full, and
- * only where a place belongs: "look in the kitchen", "with the den camera", or as the whole answer, "kitchen".
+ * The cameras that the user's message tells Hermes to look through. A camera can be in a bedroom, so the whole
+ * message must be one command, "look for my keys in the kitchen", or one answer, "the kitchen and the den".
+ * For anything else this returns none, and Hermes asks.
  */
-export function namedCameras(userText: string, cameras: string[]): string[] {
-  const text = userText.replace(CANNOT_FIND, ' ');
-  if (EXCLUDES.test(text)) return [];
-  const tokens = text.split(/[,.;:!?\n]+/).flatMap((part, i) => [...(i ? ['|'] : []), ...words(part)]);
+export function namedCameras(userText: string, object: string, cameras: string[]): string[] {
+  const t = userText.replace(PREFACE, '').split(/[,.;:!?\n]+/).flatMap((part, i) => [...(i ? ['|'] : []), ...words(part)]);
   const names = cameras.flatMap((camera) => {
     const full = words(camera);
     const from = full.findIndex((w) => !GENERIC.has(w));
     const to = full.length - [...full].reverse().findIndex((w) => !GENERIC.has(w));
     return [{ camera, name: full }, ...(from < 0 ? [] : [{ camera, name: full.slice(from, to) }])];
   }).filter(({ name }) => name.length > 0);
-
-  // Cameras that are joined as one list are one group.
-  const groups: { cameras: Set<string>; explicit: boolean }[] = [];
-  let end = -1;
-  let looking = false;
-  let expects = true;
-  let opening = true;
-  let onlyWithCamera = false;
-  for (let i = 0; i < tokens.length;) {
-    const token = tokens[i];
-    const here = expects ? names.filter(({ name }) => name.every((w, k) => tokens[i + k] === w)
-      && AFTER_NAME.has(tokens[i + name.length])) : [];
+  const thing = words(object).pop();
+  while (POLITE.has(t[t.length - 1])) t.pop();
+  let p = 0;
+  const skip = (set: Set<string>) => { while (p < t.length && set.has(t[p])) p += 1; };
+  /** Reads "my car keys" or "them". It must end with the object, so "my keys Mana lost" is not one. */
+  const readObject = (): boolean => {
+    let end = p;
+    while (end < t.length && t[end] !== '|' && !INTO.has(t[end])) end += 1;
+    const size = end - p;
+    const last = t[end - 1];
+    if (!size || size > 5 || !(last === thing || (size === 1 && THEM.has(last)))) return false;
+    p = end;
+    return true;
+  };
+  const found = new Set<string>();
+  /** Reads the camera with the longest name that starts here. */
+  const readCamera = (needsWord: boolean): boolean => {
+    const start = p;
+    skip(ARTICLES);
+    const here = names.filter(({ name }) => name.every((w, k) => t[p + k] === w));
     const size = Math.max(0, ...here.map(({ name }) => name.length));
-    const next = tokens[i + size];
-    const explicit = next === 'camera' || next === 'cam' || GENERIC.has(tokens[i + size - 1]);
+    const next = t[p + size];
+    const hasWord = next === 'camera' || next === 'cam' || GENERIC.has(t[p + size - 1]);
     // "Look with Mana" is not the camera "Mana Cam".
-    if (size && (explicit || !onlyWithCamera)) {
-      const joined = end >= 0 && tokens.slice(end, i).every((w) => JOINERS.has(w));
-      if (!joined) groups.push({ cameras: new Set(), explicit: false });
-      const group = groups[groups.length - 1];
-      here.filter(({ name }) => name.length === size).forEach(({ camera }) => group.cameras.add(camera));
-      group.explicit ||= explicit;
-      i += size;
-      end = i;
-      [looking, expects, opening] = [true, false, false];
-      continue;
+    if (!size || (needsWord && !hasWord)) {
+      p = start;
+      return false;
     }
-    const inList = end >= 0 && tokens.slice(end, i + 1).every((w) => JOINERS.has(w));
-    opening = opening && (OPENERS.has(token) || token === '|');
-    if (token === '|' && !inList && !opening) looking = false;
-    if (LOOK.has(token)) looking = true;
-    if (looking && INTO.has(token)) {
-      expects = true;
-      onlyWithCamera = token === 'with' || token === 'using';
-    } else if (!(expects && ARTICLES.has(token))) {
-      expects = inList || opening;
-      onlyWithCamera = false;
-    }
-    i += 1;
+    here.filter(({ name }) => name.length === size).forEach(({ camera }) => found.add(camera));
+    p += size + (next === 'camera' || next === 'cam' || next === 'one' ? 1 : 0);
+    return true;
+  };
+
+  skip(POLITE);
+  if (LOOK.has(t[p])) {
+    const verb = t[p];
+    p += 1;
+    const start = p;
+    if (t[p] === 'for') p += 1;
+    if ((p > start || verb === 'find' || verb === 'see' || verb === 'spot') && readObject()) {
+      const comma = t[p] === '|';
+      if (comma) p += 1;
+      if (!(INTO.has(t[p]) || (comma && LOOK.has(t[p])))) return [];
+      if (LOOK.has(t[p])) p += 1;
+    } else p = start;
   }
-  const explicit = groups.filter((group) => group.explicit);
-  const chosen = groups.length === 1 ? groups : explicit;
-  return chosen.length === 1 ? cameras.filter((camera) => chosen[0].cameras.has(camera)) : [];
+  const withWord = t[p] === 'with' || t[p] === 'using';
+  if (INTO.has(t[p])) p += 1;
+  if (!readCamera(withWord)) return [];
+  for (let more = true; more;) {
+    const start = p;
+    if (t[p] === '|') p += 1;
+    if (t[p] === 'and' || t[p] === 'or') p += 1;
+    if (t[p] === 'in') p += 1;
+    more = p > start && readCamera(false);
+    if (!more) p = start;
+  }
+  if (t[p] === 'for') {
+    p += 1;
+    if (!readObject()) return [];
+  }
+  return p === t.length ? cameras.filter((camera) => found.has(camera)) : [];
 }
 
 /** "Did you undo that?" and "Don't undo it" are not requests to undo. */
@@ -497,11 +538,14 @@ export async function executeObjectTool(
     // A camera can have seen it under its other name.
     const names = [name, ...objects.filter((o) => namesOf(o).some((n) => couldBeSame(n, name))).flatMap(namesOf)];
     const { sawNow, sightings } = deps.turn ?? {};
-    if (sawNow && names.some((n) => couldBeSame(n, sawNow))) {
+    const sameAs = (n: string, m: string) => covers(words(n), words(m)) || covers(words(m), words(n));
+    // "Look for my keys. The car keys are in the garage" is about two objects.
+    if (sawNow && names.some((n) => couldBeSame(n, sawNow))
+      && (names.some((n) => sameAs(n, sawNow)) || !statesPlace(userText, [name], place, caller.memberName))) {
       return { ok: false, kind: 'report', result: `Not saved: ${name}. First tell me if the camera is right.` };
     }
     const confirmed = sightings ? confirmedPlace(sightings, names, place, caller.memberName) : place;
-    if (!confirmed) return { ok: false, kind: 'report', result: `Not saved: ${name}. Tell me where it is, in your own words.` };
+    if (!confirmed) return { ok: false, kind: 'report', result: `Not saved: ${name}. To save it, tell me "${name} is in" and the place.` };
     place = confirmed;
     const mine = objects.filter((o) => o.private);
     const like = (o: ObjectRecord, k: string) => namesOf(o).some((n) => couldBeSame(n, k));
@@ -636,7 +680,7 @@ export async function executeObjectTool(
     const { matches } = matchObjects(asked, caller.memberName, objects);
     const last = matches.length === 1 ? `\nLast saved place: ${describe(matches[0], now)}` : '';
     const seen = await (deps.look ?? lookThroughCameras)({
-      householdId: caller.householdId, object: stripScope(named).replace(/^my\s+/i, ''), pick: (cameras) => namedCameras(userText, cameras),
+      householdId: caller.householdId, object: stripScope(named).replace(/^my\s+/i, ''), pick: (cameras) => namedCameras(userText, named, cameras),
     });
     if (seen.status === 'looked' && seen.sighting && deps.turn) deps.turn.sawNow = name;
     return answer(describeLook(name, seen) + (seen.status === 'choose' || (seen.status === 'looked' && seen.sighting) ? '' : last), matches);
