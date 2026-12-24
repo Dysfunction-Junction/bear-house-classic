@@ -4,7 +4,7 @@ import { buildHermesContext } from './_hermesContext';
 import type { HermesCallerContext } from './_hermesExec';
 import { runHermesAgentLoop } from './_hermesLoop';
 import {
-  executeObjectTool, formatAge, lastSighting, matchObjects, mentionsGift, namedCameras, normalizeObjectName, OBJECT_TOOLS, OBJECT_TURN_GOAL, soundsSecret,
+  chatSightings, executeObjectTool, formatAge, matchObjects, mentionsGift, namedCameras, normalizeObjectName, OBJECT_TOOLS, OBJECT_TURN_GOAL, soundsSecret,
   userAskedToForget, type ObjectRecord,
 } from './_hermesObjects';
 import type { HermesChatRunRow } from './_hermesTypes';
@@ -955,50 +955,84 @@ describe('who is offered object tools', () => {
 });
 
 describe('looking with a camera', () => {
-  const CAMERAS = ['Kitchen Cam', 'Living Room', "Mana's Room", 'Barn 1', 'Barn 2'];
-  const SEEN = "Verified:\nPossible, not saved: Sam's keys, on the counter next to the toaster (Kitchen Cam).\nIf that is right, say \"yes, save it\".";
+  const CAMERAS = ['Kitchen Cam', 'Living Room', "Mana's Room", 'Bedroom', 'Kids Bedroom', 'Office', 'Back Door', 'Garage', 'Barn 1', 'Barn 2'];
+  const sees = (name: string, where: string) => `Verified:\nPossible, not saved: ${name}: ${where}.\nIf that is right, say "yes, save it".`;
+  const KEYS = sees("Sam's keys", 'on the counter next to the toaster (Kitchen Cam)');
   const found = { status: 'looked', cameras: ['Kitchen Cam'], sighting: { place: 'on the counter next to the toaster', camera: 'Kitchen Cam' } } as const;
-  const lookWith = (seen: unknown, userText: string, saved: ObjectRecord[] = [], who = caller, turn = { forgottenNames: new Set<string>(), askedWhich: false }) => {
+  const newTurn = () => ({ forgottenNames: new Set<string>(), askedWhich: false });
+  const lookWith = (seen: unknown, userText: string, saved: ObjectRecord[] = [], who = caller) => {
     const look = vi.fn().mockResolvedValue(seen);
-    const rpc = saving({}, saved);
-    return { look, rpc, turn, out: executeObjectTool(who, 'lookForObject', { name: 'my keys' }, { rpc, look, turn, now: () => NOW, userText }) };
+    const rpc = saving({ name: 'x', previousPlace: null, private: false, sharedCopy: false }, saved);
+    const turn = newTurn();
+    const call = (tool: string, params: Record<string, unknown>) => executeObjectTool(who, tool, params, { rpc, look, turn, now: () => NOW, userText });
+    return { look, rpc, call, out: call('lookForObject', { name: 'my keys' }) };
   };
-  const saveAfter = (messages: string[], params = { name: 'my keys', place: 'kitchen counter next to the toaster' }) => {
-    const rpc = saving({ name: "Sam's keys", previousPlace: null, private: false, sharedCopy: false });
-    const chat = [{ role: 'user', content: 'look for my keys with the kitchen camera' }, { role: 'assistant', content: SEEN },
-      ...messages.flatMap((content, i) => (i ? [{ role: 'assistant', content: 'Fine.' }, { role: 'user', content }] : [{ role: 'user', content }]))];
-    const turn = { forgottenNames: new Set<string>(), askedWhich: false, sighting: lastSighting(chat) };
-    return executeObjectTool(caller, 'rememberObject', params, { rpc, now: () => NOW, userText: messages[messages.length - 1], earlierUserText: 'look for my keys with the kitchen camera', turn })
-      .then((out) => ({ out, wrote: rpc.mock.calls.some(([fn]) => fn === 'hermes_object_remember') }));
+  /** The chat goes user, Hermes, user. Returns the place that was saved, or null. */
+  const saveAfter = async (chat: string[], params: Record<string, unknown> = {}, saved: ObjectRecord[] = []) => {
+    const rpc = saving({ name: "Sam's keys", previousPlace: null, private: false, sharedCopy: false }, saved);
+    const messages = chat.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content }));
+    await executeObjectTool(caller, 'rememberObject', { name: 'my keys', place: 'kitchen counter', ...params }, {
+      rpc, now: () => NOW, userText: chat[chat.length - 1], earlierUserText: 'look for my keys in the kitchen', turn: { ...newTurn(), sightings: chatSightings(messages) },
+    });
+    return rpc.mock.calls.find(([fn]) => fn === 'hermes_object_remember')?.[1].p_place ?? null;
   };
+  const LOOK = 'look for my keys in the kitchen';
 
   it.each([
     ['look for my keys with the kitchen camera', ['Kitchen Cam']],
+    ['Look in the kitchen for my keys', ['Kitchen Cam']],
     ['check the living room and kitchen for my keys', ['Kitchen Cam', 'Living Room']],
-    ["is it in Mana's room?", ["Mana's Room"]],
-    ['look for my keys', []],
-    ['look in every room for my keys', []],
-    ['look in the barn', []],
-    ['look in barn 2', ['Barn 2']],
-  ])('%s -> %j', (text, expected) => {
-    expect(namedCameras(text, 'my keys', CAMERAS)).toEqual(expected);
+    ['look in the kitchen, living room and barn 2 for my keys', ['Kitchen Cam', 'Living Room', 'Barn 2']],
+    ['look in the kitchen and in the office', ['Kitchen Cam', 'Office']],
+    ["can you see my keys in Mana's room?", ["Mana's Room"]],
+    ["I can't find my keys, look in the kitchen", ['Kitchen Cam']],
+    ['kitchen', ['Kitchen Cam']],
+    ['in the kitchen', ['Kitchen Cam']],
+    ['yes, the kitchen one please', ['Kitchen Cam']],
+    ['the kitchen and the office', ['Kitchen Cam', 'Office']],
+    ['look in the kids bedroom for the remote', ['Kids Bedroom']],
+    ['look for the garage remote in the garage', ['Garage']],
+    ["look for Mana's shoes in the kitchen", ['Kitchen Cam']],
+    ["I'm at the office, look in the kitchen for my keys", ['Kitchen Cam']],
+    ["I'm back home, look in the kitchen for my keys", ['Kitchen Cam']],
+    ['look in the kitchen for my keys, Mana had them last', ['Kitchen Cam']],
+    ['look for the keys I left in the office with the kitchen camera', ['Kitchen Cam']],
+  ])('looks only where the user says: %s', (text, expected) => {
+    expect(namedCameras(text, CAMERAS)).toEqual(expected);
   });
 
-  it('does not take a camera from the name of the object', () => {
-    expect(namedCameras('look for the kitchen scissors', 'kitchen scissors', CAMERAS)).toEqual([]);
+  it.each([
+    'look for my keys', 'look everywhere for my keys', 'look in the barn', 'look for my keys but not in the bedroom',
+    'look for my keys with every camera except the bedroom', 'look in the kitchen for my keys, not the bedroom',
+    "don't look in the bedroom", 'can you look for my keys? Mana needs them', 'look with Mana for my keys',
+    'look for the office keys', 'look in the kitchen drawer', 'Mana lost my keys in the bedroom, look for them',
+    'I was in the office. Look for my keys', 'my keys were in the bedroom',
+  ])('asks when no camera is clear: %s', (text) => {
+    expect(namedCameras(text, CAMERAS)).toEqual([]);
+  });
+
+  it('does not take a person for a camera, but finds a camera with a generic name', () => {
+    expect(namedCameras('look with Mana for my keys', ['Mana Cam'])).toEqual([]);
+    expect(namedCameras('look with the mana cam for my keys', ['Mana Cam'])).toEqual(['Mana Cam']);
+    expect(namedCameras('use the wyze cam', ['Wyze Cam', 'Den'])).toEqual(['Wyze Cam']);
   });
 
   it('reports a sighting and saves nothing', async () => {
-    const t = lookWith(found, 'look for my keys with the kitchen camera');
+    const t = lookWith(found, LOOK);
     const out = await t.out;
     expect(out).toMatchObject({ ok: true, kind: 'read' });
-    expect(SEEN).toContain(out.result);
+    expect(KEYS).toContain(out.result);
     expect(t.look).toHaveBeenCalledWith(expect.objectContaining({ householdId: 'hh-1', object: 'keys' }));
-    expect(t.rpc.mock.calls.map(([fn]) => fn)).toEqual(['hermes_object_list']);
-    // The model cannot confirm its own sighting, or look again.
-    const save = await executeObjectTool(caller, 'rememberObject', { name: 'my keys', place: 'kitchen counter' }, { rpc: t.rpc, turn: t.turn, userText: 'look at the kitchen counter for my keys' });
-    expect(save.ok).toBe(false);
-    expect((await executeObjectTool(caller, 'lookForObject', { name: 'my keys' }, { rpc: t.rpc, look: t.look, turn: t.turn })).result).toBe('I look once for each message.');
+    // The model cannot confirm its own sighting. Another object in the same message is saved.
+    expect((await t.call('rememberObject', { name: 'my keys', place: 'kitchen' })).ok).toBe(false);
+    expect(t.rpc.mock.calls.map(([fn]) => fn)).not.toContain('hermes_object_remember');
+    expect((await t.call('rememberObject', { name: 'drill', place: 'garage' })).ok).toBe(true);
+  });
+
+  it('starts one look for each message, also when the first one fails', async () => {
+    const t = lookWith({ status: 'failed' }, LOOK);
+    await Promise.all([t.out, t.call('lookForObject', { name: 'wallet' })]);
+    expect((await t.call('lookForObject', { name: 'my keys' })).result).toContain('one time for each message');
     expect(t.look).toHaveBeenCalledTimes(1);
   });
 
@@ -1010,7 +1044,7 @@ describe('looking with a camera', () => {
   });
 
   it('is for adults only', async () => {
-    const t = lookWith(found, 'look for my keys', [], { ...caller, role: 'child' });
+    const t = lookWith(found, LOOK, [], { ...caller, role: 'child' });
     expect(await t.out).toMatchObject({ ok: false, result: 'Only adults can look through the cameras.' });
     expect(t.look).not.toHaveBeenCalled();
   });
@@ -1021,35 +1055,60 @@ describe('looking with a camera', () => {
     expect(await lookWith(found, 'kitchen').out).not.toHaveProperty('private');
   });
 
+  it.each(['yes, save it', 'Yes', "that's right", 'ok, save it', 'yes please'])('saves what the camera saw after "%s"', async (answer) => {
+    expect(await saveAfter([LOOK, KEYS, answer], { place: 'near the toaster' })).toBe('on the counter next to the toaster (Kitchen Cam)');
+  });
+
+  it('keeps the "yes" while Hermes asks which object is meant', async () => {
+    const which = `Not saved yet, because you keep something similar private: Sam's keys.`;
+    expect(await saveAfter([LOOK, KEYS, 'yes, save it', which, 'the shared one'])).toContain('toaster');
+  });
+
   it.each([
-    [['yes, save it']], [['Yes']], [["that's right"]], [['ok, save it']], [["they are on the kitchen counter next to the toaster"]],
-    [['yes, save it', 'the shared one']],
-  ])('saves after %j', async (messages) => {
-    expect(await saveAfter(messages)).toMatchObject({ wrote: true });
+    [['thanks']], [['no']], [["no, that's not them"]], [['yes?']], [['yes, but those are Mana\'s']], [['is that the kitchen counter?']],
+    [['no, not on the kitchen counter']],
+    [['no, not on the kitchen counter', 'Fine.', 'ok thanks']],
+    [['is that the kitchen counter?', 'Yes.', 'ok thanks']],
+    [["no, that's not them", 'Fine.', 'what is for dinner', 'Tacos. Add milk?', 'yes, add milk please']],
+    [["what's for dinner", 'Tacos. Add milk?', 'yes please']],
+  ])('does not save after %j', async (rest) => {
+    expect(await saveAfter([LOOK, KEYS, ...rest])).toBeNull();
   });
 
-  it.each([[['thanks']], [['no']], [["no, that's not them"]], [['yes?']], [['is that the kitchen counter next to the toaster?']], [['ok thanks', "what's for dinner"]]])('does not save after %j', async (messages) => {
-    const { out, wrote } = await saveAfter(messages);
-    expect(wrote).toBe(false);
-    expect(out.ok).toBe(false);
+  it('checks every sighting, and the second names of the object', async () => {
+    const wallet = sees('wallet', 'on the sofa (Living Room)');
+    for (const answer of ['thanks', 'yes, save it']) {
+      expect(await saveAfter([LOOK, KEYS, 'look for the wallet in the living room', wallet, answer])).toBeNull();
+    }
+    const remote = { ...obj('garage remote'), otherNames: ['clicker'] };
+    expect(await saveAfter(['look', sees('garage remote', 'on the counter (Kitchen Cam)'), 'thanks'], { name: 'clicker' }, [remote])).toBeNull();
   });
 
-  it('saves the place that the user gives instead, but not one that nobody said', async () => {
-    expect(await saveAfter(["no, they're in the blue bag"], { name: 'my keys', place: 'blue bag' })).toMatchObject({ wrote: true });
-    expect(await saveAfter(['thanks'], { name: 'my keys', place: 'kitchen island' })).toMatchObject({ wrote: false });
+  it.each([
+    ['my keys are on the kitchen counter, not the hook', 'kitchen counter'],
+    ["don't forget, my keys are on the kitchen counter", 'kitchen counter'],
+    ['I was wrong, my keys are on the kitchen counter', 'kitchen counter'],
+    ['my keys are in the garge', 'garage'],
+    ['I left my keys at my moms', "mom's house"],
+    ["no, they're in the blue bag", 'blue bag'],
+  ])('an old sighting does not stop a normal report: %s', async (text, place) => {
+    expect(await saveAfter([LOOK, KEYS, text], { place })).toBe(place);
+    expect(await saveAfter([LOOK, KEYS, 'thanks', 'Fine.', text], { place })).toBe(place);
   });
 
   it('saves other objects as usual', async () => {
-    expect(await saveAfter(['the drill is out in the garage'], { name: 'drill', place: 'garage' })).toMatchObject({ wrote: true });
+    expect(await saveAfter([LOOK, KEYS, 'the drill is on the kitchen shelf'], { name: 'drill', place: 'kitchen shelf' })).toBe('kitchen shelf');
   });
 
   it('reads the sighting from the chat in the loop', async () => {
     const objectTool = vi.fn().mockResolvedValue({ ok: true, kind: 'write', result: 'x' });
     await runHermesAgentLoop({
       caller, userText: 'yes, save it',
-      messages: [{ role: 'user', content: 'look' }, { role: 'assistant', content: SEEN }, { role: 'user', content: 'yes, save it' }],
+      messages: [{ role: 'user', content: LOOK }, { role: 'assistant', content: KEYS }, { role: 'user', content: 'yes, save it' }],
       callModel: async () => ({ text: 'Done.', actions: [{ type: 'rememberObject', params: { name: 'my keys', place: 'counter' } }], truncated: false, droppedActions: 0 }),
     }, { objectTool });
-    expect(objectTool.mock.calls[0][3].turn.sighting).toEqual({ seen: "Sam's keys, on the counter next to the toaster (Kitchen Cam).", since: 'yes, save it' });
+    expect(objectTool.mock.calls[0][3].turn.sightings).toEqual({
+      seen: [{ name: "Sam's keys", place: 'on the counter next to the toaster (Kitchen Cam)', fresh: true }], said: ['yes, save it'],
+    });
   });
 });

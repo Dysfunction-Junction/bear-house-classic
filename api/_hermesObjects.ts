@@ -38,6 +38,13 @@ export interface ObjectToolResult {
   kind: 'write' | 'read' | 'report';
 }
 
+export interface ChatSightings {
+  /** Newest first. fresh: the user's message is the direct answer to it. */
+  seen: { name: string; place: string; fresh: boolean }[];
+  /** The user's message, and the one before it if Hermes asked which object was meant. */
+  said: string[];
+}
+
 /** What the object tools did earlier in this turn. The model can call them again in a later step. */
 export interface ObjectTurnState {
   /** Lets "forget the keys and the passport" finish after the keys are gone. */
@@ -48,10 +55,12 @@ export interface ObjectTurnState {
   undone?: boolean;
   /** A place was saved in this turn. An undo now would remove the correction. */
   saved?: boolean;
-  /** A camera was used in this turn. Only a later message from the user can confirm what it saw. */
-  looked?: boolean;
-  /** The last camera sighting in this chat, and what the user said after it. */
-  sighting?: { seen: string; since: string };
+  /** A look was started in this turn. A second one could pass the time limit of the route. */
+  lookStarted?: boolean;
+  /** What a camera saw in this turn. Only a later message from the user can confirm it. */
+  sawNow?: string;
+  /** What cameras saw earlier in this chat. */
+  sightings?: ChatSightings;
 }
 
 type ObjectCaller = Pick<HermesCallerContext, 'householdId' | 'memberId' | 'memberName' | 'role'>;
@@ -277,44 +286,122 @@ function saysPlace(said: string[], place: string, memberName: string | undefined
 }
 
 const NOT_SAVED = 'Possible, not saved: ';
-/** The last camera sighting in the chat. The marker is in the reply, because the server keeps no chat. */
-export function lastSighting(messages: { role: string; content: string }[]): ObjectTurnState['sighting'] {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const { role, content } = messages[i];
-    const at = role === 'assistant' ? content.lastIndexOf(NOT_SAVED) : -1;
-    if (at < 0) continue;
-    const since = messages.slice(i + 1).filter((m) => m.role === 'user').map((m) => m.content).join('\n');
-    return { seen: content.slice(at + NOT_SAVED.length).split('\n')[0], since };
+const ASKS_WHICH = 'Not saved yet, because you keep something similar private';
+
+/** The camera sightings in the chat. They are read from the replies, because the server keeps no chat. */
+export function chatSightings(messages: { role: string; content: string }[]): ChatSightings {
+  let first = messages.length - 1;
+  const said = messages.slice(first).map((m) => m.content);
+  if (messages[first - 1]?.content.includes(ASKS_WHICH) && messages[first - 2]?.role === 'user') {
+    first -= 2;
+    said.unshift(messages[first].content);
   }
-  return undefined;
-}
-const YES = /^\s*(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct|mine)|(?:(?:ok|okay|sure|please)[\s,]+)*save\s+(?:it|that|them))\b/im;
-const NO = new RegExp(String.raw`${NOT}|\b(?:no|nope|wrong)\b|\?\s*$`, 'i');
-
-/**
- * A camera sighting counts only when a person confirms it: "yes", or a message that gives the place.
- * The model could also save it after "thanks". Other objects are saved as usual.
- */
-function sightingAllows(sighting: { seen: string; since: string }, userText: string, name: string, place: string, memberName: string | undefined): boolean {
-  if (!couldBeSame(name, sighting.seen.split(',')[0])) return true;
-  const said = saysPlace(spokenWords(sighting.since, memberName), place, memberName);
-  if (!saysPlace(words(sighting.seen), place, memberName)) return said;
-  return !NO.test(userText) && (said || YES.test(sighting.since));
+  const seen = messages.flatMap(({ role, content }, i) => {
+    const at = role === 'assistant' ? content.lastIndexOf(NOT_SAVED) : -1;
+    if (at < 0) return [];
+    const line = content.slice(at + NOT_SAVED.length).split('\n')[0].replace(/\.\s*$/, '');
+    // A place has no colon, but a name can have one.
+    const cut = line.lastIndexOf(': ');
+    return cut < 0 ? [] : [{ name: line.slice(0, cut), place: line.slice(cut + 2), fresh: i === first - 1 }];
+  }).reverse();
+  return { seen, said };
 }
 
-const CAMERA_WORDS = new Set(['camera', 'cam', 'room', 'the', 'stream', 'live', 'view', 'snapshot', 'wyze', 'hd', 'sd']);
+const YES = /^\s*(?:yes|yeah|yep|yup|correct|(?:that|it)['’]?s\s+(?:it|right|correct|mine)|(?:(?:ok|okay|sure|please)[\s,]+)*save\s+(?:it|that|them))\b/i;
+const NO = new RegExp(String.raw`${NOT}|\b(?:no|nope|wrong|but)\b|\?\s*$`, 'i');
+const DENIES = new RegExp(NOT, 'i');
+
+/** The message says that the object is at this place. "Not on the counter" and "is that the counter?" do not. */
+function statesPlace(text: string, place: string, memberName: string | undefined): boolean {
+  if (/\?\s*$/.test(text)) return false;
+  const says = (part: string) => saysPlace(spokenWords(part, memberName), place, memberName);
+  return text.split(/[,.;!\n]+/).some((part) => says(part) && !DENIES.test(part)) || (says(text) && !NO.test(text));
+}
 
 /**
- * The cameras that the user's own message names. The model cannot choose one: a camera can be in a bedroom.
- * A word counts if only one camera has it, or if the message has every word of the camera's name.
+ * A camera sighting counts only when a person confirms it: "yes" as the direct answer, or a message that states
+ * the place. The model could also save it after "thanks". Returns the place to save, or null.
  */
-export function namedCameras(userText: string, object: string, cameras: string[]): string[] {
-  const about = words(object);
-  const said = words(userText).filter((w) => !about.includes(w));
-  const named = cameras.map((camera) => ({ camera, own: words(camera).filter((w) => !CAMERA_WORDS.has(w) && !FILLER.has(w)) }));
-  return named.filter(({ camera, own }) => own.length > 0 && (covers(said, own)
-    || own.some((w) => said.includes(w) && named.every((other) => other.camera === camera || !other.own.includes(w)))))
-    .map(({ camera }) => camera);
+function confirmedPlace(chat: ChatSightings, names: string[], place: string, memberName: string | undefined): string | null {
+  const about = chat.seen.filter((s) => names.some((n) => couldBeSame(n, s.name)));
+  const meaning = (text: string) => spokenWords(text, memberName).filter((w) => !FILLER.has(w));
+  const [answer] = chat.said;
+  const fresh = about.find((s) => s.fresh);
+  if (chat.said.some((text) => statesPlace(text, place, memberName))) return place;
+  // The words of the sighting, not of the model.
+  if (fresh && YES.test(answer) && !NO.test(answer)) return fresh.place;
+  // A place that has nothing in common with a sighting did not come from it.
+  return about.some((s) => meaning(s.place).some((w) => meaning(place).includes(w))) ? null : place;
+}
+
+const LOOK = new Set(['look', 'check', 'search', 'see', 'scan', 'find', 'use', 'try', 'peek']);
+const INTO = new Set(['in', 'at', 'through', 'with', 'using', 'via', 'check', 'search', 'scan', 'use', 'try']);
+const ARTICLES = new Set(['the', 'my', 'our']);
+const OPENERS = new Set(['in', 'yes', 'ok', 'okay', 'sure', 'please', 'hermes', 'the']);
+const JOINERS = new Set(['|', 'and', 'or', 'then', 'also', 'in', 'the', 'camera', 'cam']);
+const AFTER_NAME = new Set([undefined, '|', 'and', 'or', 'camera', 'cam', 'for', 'please', 'now', 'one', 'too']);
+const GENERIC = new Set(['camera', 'cam', 'the', 'stream', 'live', 'view', 'snapshot', 'wyze', 'hd', 'sd']);
+const EXCLUDES = new RegExp(String.raw`${NOT}|\b(?:except|but|without|besides|other\s+than|avoid|skip|instead|rather)\b`, 'i');
+const CANNOT_FIND = /\b(?:do\s+not|don['’]?t|can['’]?t|cannot|can\s+not|couldn['’]?t)\s+(?:know|find|see|remember)\b/gi;
+
+/**
+ * The cameras that the user's own message tells Hermes to look through. The model has no part in this, and a
+ * camera can be in a bedroom, so anything unclear returns none and Hermes asks. A name counts only in full, and
+ * only where a place belongs: "look in the kitchen", "with the den camera", or as the whole answer, "kitchen".
+ */
+export function namedCameras(userText: string, cameras: string[]): string[] {
+  const text = userText.replace(CANNOT_FIND, ' ');
+  if (EXCLUDES.test(text)) return [];
+  const tokens = text.split(/[,.;:!?\n]+/).flatMap((part, i) => [...(i ? ['|'] : []), ...words(part)]);
+  const names = cameras.flatMap((camera) => {
+    const full = words(camera);
+    const from = full.findIndex((w) => !GENERIC.has(w));
+    const to = full.length - [...full].reverse().findIndex((w) => !GENERIC.has(w));
+    return [{ camera, name: full }, ...(from < 0 ? [] : [{ camera, name: full.slice(from, to) }])];
+  }).filter(({ name }) => name.length > 0);
+
+  // Cameras that are joined as one list are one group.
+  const groups: { cameras: Set<string>; explicit: boolean }[] = [];
+  let end = -1;
+  let looking = false;
+  let expects = true;
+  let opening = true;
+  let onlyWithCamera = false;
+  for (let i = 0; i < tokens.length;) {
+    const token = tokens[i];
+    const here = expects ? names.filter(({ name }) => name.every((w, k) => tokens[i + k] === w)
+      && AFTER_NAME.has(tokens[i + name.length])) : [];
+    const size = Math.max(0, ...here.map(({ name }) => name.length));
+    const next = tokens[i + size];
+    const explicit = next === 'camera' || next === 'cam' || GENERIC.has(tokens[i + size - 1]);
+    // "Look with Mana" is not the camera "Mana Cam".
+    if (size && (explicit || !onlyWithCamera)) {
+      const joined = end >= 0 && tokens.slice(end, i).every((w) => JOINERS.has(w));
+      if (!joined) groups.push({ cameras: new Set(), explicit: false });
+      const group = groups[groups.length - 1];
+      here.filter(({ name }) => name.length === size).forEach(({ camera }) => group.cameras.add(camera));
+      group.explicit ||= explicit;
+      i += size;
+      end = i;
+      [looking, expects, opening] = [true, false, false];
+      continue;
+    }
+    const inList = end >= 0 && tokens.slice(end, i + 1).every((w) => JOINERS.has(w));
+    opening = opening && (OPENERS.has(token) || token === '|');
+    if (token === '|' && !inList && !opening) looking = false;
+    if (LOOK.has(token)) looking = true;
+    if (looking && INTO.has(token)) {
+      expects = true;
+      onlyWithCamera = token === 'with' || token === 'using';
+    } else if (!(expects && ARTICLES.has(token))) {
+      expects = inList || opening;
+      onlyWithCamera = false;
+    }
+    i += 1;
+  }
+  const explicit = groups.filter((group) => group.explicit);
+  const chosen = groups.length === 1 ? groups : explicit;
+  return chosen.length === 1 ? cameras.filter((camera) => chosen[0].cameras.has(camera)) : [];
 }
 
 /** "Did you undo that?" and "Don't undo it" are not requests to undo. */
@@ -350,7 +437,7 @@ function describeLook(name: string, seen: CameraLook): string {
     case 'looked': {
       const { sighting } = seen;
       return sighting
-        ? `${NOT_SAVED}${name}, ${sighting.place} (${sighting.camera}).\nIf that is right, say "yes, save it".`
+        ? `${NOT_SAVED}${name}: ${sighting.place} (${sighting.camera}).\nIf that is right, say "yes, save it".`
         : `I did not see ${name} (${seen.cameras.join(', ')}). It can be out of view.`;
     }
     case 'choose':
@@ -364,7 +451,7 @@ function describeLook(name: string, seen: CameraLook): string {
     case 'no_cameras': return 'Home Assistant is on, but it has no cameras.';
     case 'no_reader': return 'I cannot read pictures, because no Google AI key is set.';
     case 'busy': return 'I looked several times just now. Try again in a minute.';
-    case 'failed': return 'I got a picture, but I could not check it. Try again.';
+    case 'failed': return 'I got a picture, but I could not check it this time.';
   }
 }
 
@@ -401,18 +488,21 @@ export async function executeObjectTool(
 
   if (tool === 'rememberObject') {
     const name = resolveObjectName(asked, caller.memberName);
-    const place = clean(params.place);
+    let place = clean(params.place);
     const normalized = normalizeObjectName(name);
     if (!normalized || !place) {
       return { ok: false, kind: 'write', result: 'Tell me both the object and where it is.' };
     }
-    if (deps.turn?.looked) {
+    const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
+    // A camera can have seen it under its other name.
+    const names = [name, ...objects.filter((o) => namesOf(o).some((n) => couldBeSame(n, name))).flatMap(namesOf)];
+    const { sawNow, sightings } = deps.turn ?? {};
+    if (sawNow && names.some((n) => couldBeSame(n, sawNow))) {
       return { ok: false, kind: 'report', result: `Not saved: ${name}. First tell me if the camera is right.` };
     }
-    if (deps.turn?.sighting && !sightingAllows(deps.turn.sighting, userText, name, place, caller.memberName)) {
-      return { ok: false, kind: 'report', result: `Not saved: ${name}. Tell me where it is, in your own words.` };
-    }
-    const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
+    const confirmed = sightings ? confirmedPlace(sightings, names, place, caller.memberName) : place;
+    if (!confirmed) return { ok: false, kind: 'report', result: `Not saved: ${name}. Tell me where it is, in your own words.` };
+    place = confirmed;
     const mine = objects.filter((o) => o.private);
     const like = (o: ObjectRecord, k: string) => namesOf(o).some((n) => couldBeSame(n, k));
     const isSaved = objects.some((o) => namesOf(o).includes(normalized));
@@ -471,7 +561,7 @@ export async function executeObjectTool(
         ok: false,
         kind: 'report',
         private: true,
-        result: `Not saved yet, because you keep something similar private: ${nameList(unclear)}. If you mean that one, tell me again with its full name. If the family can see this one, call it "the shared ${saveAs.name}".`,
+        result: `${ASKS_WHICH}: ${nameList(unclear)}. If you mean that one, tell me again with its full name. If the family can see this one, call it "the shared ${saveAs.name}".`,
       };
     }
     // A second name is saved under the object's own name. Your private object comes before a shared one, unless you said "shared".
@@ -540,14 +630,15 @@ export async function executeObjectTool(
       ok: true, kind: 'read', result, ...(soundsSecret(userText) || mentionsGift(`${userText}\n${asked}`) ? { private: true as const } : flag(about)),
     });
     if (!asked) return answer('Tell me what to look for.');
-    if (deps.turn?.looked) return answer('I look once for each message.');
     const name = resolveObjectName(asked, caller.memberName);
+    if (deps.turn?.lookStarted) return answer(`I look one time for each message. To look for ${name}, ask me in a new message.`);
+    if (deps.turn) deps.turn.lookStarted = true;
     const { matches } = matchObjects(asked, caller.memberName, objects);
     const last = matches.length === 1 ? `\nLast saved place: ${describe(matches[0], now)}` : '';
     const seen = await (deps.look ?? lookThroughCameras)({
-      householdId: caller.householdId, object: stripScope(named).replace(/^my\s+/i, ''), pick: (cameras) => namedCameras(userText, named, cameras),
+      householdId: caller.householdId, object: stripScope(named).replace(/^my\s+/i, ''), pick: (cameras) => namedCameras(userText, cameras),
     });
-    if (seen.status === 'looked' && deps.turn) deps.turn.looked = true;
+    if (seen.status === 'looked' && seen.sighting && deps.turn) deps.turn.sawNow = name;
     return answer(describeLook(name, seen) + (seen.status === 'choose' || (seen.status === 'looked' && seen.sighting) ? '' : last), matches);
   }
 

@@ -72,13 +72,14 @@ export default async function handler(req: Request): Promise<Response> {
     { haUnreachable?: boolean; haTokenRejected?: boolean; cameras?: number } | null;
 
   let states: any[];
-  let haTokenRejected = false;
+  // No answer says nothing about the token, so the earlier result stays.
+  let haTokenRejected = before?.haTokenRejected === true;
   try {
     const res = await fetchHomeAssistant(HA_URL, '/api/states', {
       headers: { Authorization: `Bearer ${HA_TOKEN}` },
       redirect: 'manual',
     });
-    haTokenRejected = res.status === 401 || res.status === 403;
+    haTokenRejected ||= res.status === 401 || res.status === 403;
     if (!res.ok) throw new Error(`HA states ${res.status}`);
     states = (await res.json()) as any[];
   } catch (e: any) {

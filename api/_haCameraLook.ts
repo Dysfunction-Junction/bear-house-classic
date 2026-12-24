@@ -35,7 +35,7 @@ const LIST_MS = 4_000;
 const MAX_IMAGE_BYTES = 5_000_000;
 
 const plain = (value: unknown, max: number): string =>
-  String(value ?? '').replace(/[\p{C}\s"“”]+/gu, ' ').trim().slice(0, max).trim();
+  String(value ?? '').replace(/[\p{C}\s"“”:]+/gu, ' ').trim().slice(0, max).trim();
 
 /** True for a camera that can send a picture. */
 export const isUsableCamera = (s: HaState): boolean =>

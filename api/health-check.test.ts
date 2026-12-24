@@ -88,5 +88,8 @@ describe('health-check notices when the cameras come back', () => {
     expect(await run({ haUnreachable: true }, rejected)).toEqual(['Home Assistant needs a new token']);
     expect(dbSet).toHaveBeenCalledWith('system_health', 'ha-house', expect.objectContaining({ haTokenRejected: true }));
     expect(await run({ haUnreachable: true, haTokenRejected: true }, rejected)).toEqual([]);
+    // Refused, offline, refused: still one push.
+    await run({ haUnreachable: true, haTokenRejected: true }, () => { throw new Error('offline'); });
+    expect(dbSet).toHaveBeenCalledWith('system_health', 'ha-house', expect.objectContaining({ haTokenRejected: true }));
   });
 });
