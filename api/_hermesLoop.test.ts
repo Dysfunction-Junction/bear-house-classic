@@ -250,3 +250,66 @@ describe('runHermesAgentLoop', () => {
     expect(res.iterations).toBe(1);
   });
 });
+
+describe('request ID', () => {
+  it('links the log lines of every iteration and stays out of the idempotency keys', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const executeTool = vi.fn().mockRejectedValue(new Error('write offline'));
+    const step = (text: string) => ({
+      text: '', actions: [{ type: 'addTask', params: { text } }], truncated: false, droppedActions: 0,
+    });
+    await runHermesAgentLoop(
+      {
+        caller: adminCaller,
+        messages: [{ role: 'user', content: 'Add two tasks' }],
+        userText: 'Add two tasks',
+        clientRequestId: 'client-1',
+        requestId: 'log-1',
+        callModel: vi.fn().mockResolvedValueOnce(step('One')).mockResolvedValueOnce(step('Two'))
+          .mockResolvedValue({ text: 'Done', actions: [], truncated: false, droppedActions: 0 }),
+      },
+      {
+        createRun: vi.fn().mockResolvedValue(makeRun()),
+        transitionRun: vi.fn().mockResolvedValue(makeRun()),
+        executeTool,
+        getKey: vi.fn().mockResolvedValue([]),
+      },
+    );
+    const lines = error.mock.calls.map(([line]) => JSON.parse(String(line)));
+    error.mockRestore();
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(line).toMatchObject({ op: 'sharedTool', requestId: 'log-1', runId: 'run-loop-1' });
+    const calls = JSON.stringify(executeTool.mock.calls);
+    expect(calls).toContain('client-1:i1');
+    expect(calls).toContain('client-1:i2');
+    expect(calls).not.toContain('log-1');
+  });
+});
+
+describe('request ID without a client request ID', () => {
+  it('still builds the idempotency key from the run ID', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const executeTool = vi.fn().mockRejectedValue(new Error('offline'));
+    await runHermesAgentLoop(
+      {
+        caller: adminCaller,
+        messages: [{ role: 'user', content: 'Add a task' }],
+        userText: 'Add a task',
+        requestId: 'log-1',
+        callModel: vi.fn()
+          .mockResolvedValueOnce({ text: '', actions: [{ type: 'addTask', params: { text: 'One' } }], truncated: false, droppedActions: 0 })
+          .mockResolvedValue({ text: 'Done', actions: [], truncated: false, droppedActions: 0 }),
+      },
+      {
+        createRun: vi.fn().mockResolvedValue(makeRun()),
+        transitionRun: vi.fn().mockResolvedValue(makeRun()),
+        executeTool,
+        getKey: vi.fn().mockResolvedValue([]),
+      },
+    );
+    error.mockRestore();
+    const calls = JSON.stringify(executeTool.mock.calls);
+    expect(calls).toContain(':run-loop-1:');
+    expect(calls).not.toContain('log-1');
+  });
+});

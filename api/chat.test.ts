@@ -1100,3 +1100,21 @@ describe('ensureAnswerText', () => {
     expect(out).toBe('');
   });
 });
+
+describe('chat log lines', () => {
+  it('links both provider failures with one request ID and leaves out the provider text', async () => {
+    authed();
+    const lines: Record<string, unknown>[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((line: unknown) => { lines.push(JSON.parse(String(line))); });
+    const body = JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: 'Emma has therapy' } });
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 400, text: async () => body } as Response);
+    const res = await handler(req({ prompt: 'hi' }));
+    spy.mockRestore();
+    expect(res.status).toBe(502);
+    expect(lines.map((l) => l.op)).toEqual(['claude', 'gemini']);
+    expect(lines[0].requestId).toMatch(/^[0-9a-f]{8}$/);
+    expect(lines[1].requestId).toBe(lines[0].requestId);
+    expect(lines[1].codes).toBe('INVALID_ARGUMENT');
+    expect(JSON.stringify(lines)).not.toContain('Emma');
+  });
+});

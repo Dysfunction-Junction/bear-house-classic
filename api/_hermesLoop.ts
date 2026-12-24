@@ -11,6 +11,7 @@ import {
 } from './_hermesChatTurn.js';
 import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
 import { SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
+import { logError } from './_log.js';
 import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
@@ -50,6 +51,8 @@ export interface RunHermesAgentLoopInput {
   messages: { role: string; content: string }[];
   userText: string;
   clientRequestId?: string;
+  /** Links log lines only. Never part of an idempotency key. */
+  requestId?: string;
   limits?: Partial<typeof HERMES_LOOP_LIMITS>;
   callModel: (messages: { role: string; content: string }[]) => Promise<LoopModelStepResult>;
 }
@@ -117,6 +120,8 @@ export async function runHermesAgentLoop(
   const accumulatedPendingProposals: Array<{ actionId: string; stepId: string | null; toolName: string; label: string }> = [];
   let turnPrivate = hasPrivateRequest([], input.userText);
   let runId: string | null = null;
+  const logFailure = (op: string, error: unknown) =>
+    logError('hermes-loop', error, { op, requestId: input.requestId, runId, householdId: input.caller.householdId });
   let runCreationFailed = false;
   let totalCacheRead = 0;
   let totalCacheCreated = 0;
@@ -139,7 +144,7 @@ export async function runHermesAgentLoop(
         step = await input.callModel(workingMessages);
       } catch (err) {
         if (iteration === 0) throw err;
-        console.warn('[hermesLoop] mid-loop provider error:', err instanceof Error ? err.message : err);
+        logFailure('callModel', err);
         loopStopReason = 'provider_error';
         loopNotice =
           'Hermes paused after completing earlier steps because the AI service had a hiccup. Check what was saved above.';
@@ -212,7 +217,7 @@ export async function runHermesAgentLoop(
           });
           runId = run.id;
         } catch (error) {
-          console.error('[hermesLoop] run creation failed; falling back to client execution:', error);
+          logFailure('createRun', error);
           runCreationFailed = true;
         }
       }
@@ -223,6 +228,7 @@ export async function runHermesAgentLoop(
           userText: input.userText,
           actions: allowedBatch,
           clientRequestId: input.clientRequestId ? `${input.clientRequestId}:i${iteration}` : undefined,
+          requestId: input.requestId,
           existingRunId: runId,
           stepOffset,
           deferTransition: true,
@@ -297,7 +303,7 @@ export async function runHermesAgentLoop(
           iterationCount: iteration,
           toolCallCount: totalToolCalls,
         }).catch((error) => {
-          console.error('[hermesLoop] run waiting transition failed:', error);
+          logFailure('setRunWaiting', error);
         });
       } else {
         const hardFailure =
@@ -316,7 +322,7 @@ export async function runHermesAgentLoop(
           iterationCount: iteration,
           toolCallCount: totalToolCalls,
         }).catch((error) => {
-          console.error('[hermesLoop] run transition failed:', error);
+          logFailure('finishRun', error);
         });
       }
     }

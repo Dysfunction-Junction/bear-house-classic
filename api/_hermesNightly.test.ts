@@ -364,3 +364,38 @@ describe('PR 9: Nightly pass (A9, A12, A19)', () => {
     ]);
   });
 });
+
+describe('a failed nightly pass leaves a trace', () => {
+  it('returns error as before and logs the reason with the run ID', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { deps } = makeDeps({ getMembers: async () => { throw new Error('members offline'); } });
+    const res = await runHermesNightlyPass('hh-1', {}, deps);
+    const lines = error.mock.calls.map(([line]) => JSON.parse(String(line)));
+    error.mockRestore();
+    expect(res.status).toBe('error');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ route: 'hermes-nightly', op: 'pass', message: 'members offline', runId: 'run-1' });
+  });
+});
+
+describe('a source that fails in the nightly pass leaves a trace', () => {
+  it('logs the poll failure and the circuit failure, and still finishes', async () => {
+    const lines: Record<string, unknown>[] = [];
+    const record = (line: unknown) => { lines.push(JSON.parse(String(line))); };
+    const spies = [
+      vi.spyOn(console, 'warn').mockImplementation(record),
+      vi.spyOn(console, 'error').mockImplementation(record),
+    ];
+    const { deps } = makeDeps({
+      plugins: [{
+        key: 'test_src', label: 'TEST', blurb: 'TEST', riskCeiling: 'micro', perMember: false,
+        poll: async () => { throw new Error('feed offline'); },
+      }],
+      upsertSourceCircuit: async () => { throw new Error('db offline'); },
+    });
+    const res = await runHermesNightlyPass('hh-1', {}, deps);
+    spies.forEach((s) => s.mockRestore());
+    expect(res.status).toBe('partial');
+    expect(lines.map((l) => [l.op, l.source])).toEqual([['poll', 'test_src'], ['openCircuit', 'test_src']]);
+  });
+});

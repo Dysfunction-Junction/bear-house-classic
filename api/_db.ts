@@ -8,6 +8,7 @@
  * docs/fix-family-data-rls.sql).
  */
 import { sha256Hex } from './_secureCompare.js';
+import { logWarn } from './_log.js';
 import { parseHermesModelTier, type HermesModelTier } from '../src/lib/hermesModels.js';
 import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 
@@ -281,7 +282,7 @@ export async function dbGetHouseholdMemberById(id: string): Promise<{id: string;
 }
 
 /** Get all household members for a given household_id (uses service role to bypass RLS) */
-export async function dbGetHouseholdMembersByHouseholdId(householdId: string): Promise<Array<{id: string; name: string; email: string | null; role: string; color: string; household_id: string}> | []> {
+export async function dbGetHouseholdMembersByHouseholdId(householdId: string): Promise<Array<{id: string; name: string; email: string | null; role: string; color: string; household_id: string}>> {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/household_members?household_id=eq.${encodeURIComponent(householdId)}&select=id,name,email,role,color,household_id`,
@@ -764,7 +765,10 @@ export async function dbGetPushTokensByHouseholdId(householdId: string): Promise
     `${SUPABASE_URL}/rest/v1/device_tokens?household_id=eq.${encodeURIComponent(householdId)}&select=token`,
     { headers: headers(serviceKey) }
   );
-  if (!res.ok) return [];
+  if (!res.ok) {
+    logWarn('db', 'push tokens could not be read; no push is sent', { householdId, status: res.status });
+    return [];
+  }
   const rows = await res.json() as any[];
   return rows.map((r) => r.token);
 }
@@ -778,7 +782,10 @@ export async function dbGetDeviceTokensByPersonId(householdId: string, personId:
     `${SUPABASE_URL}/rest/v1/device_tokens?household_id=eq.${encodeURIComponent(householdId)}&person_id=eq.${encodeURIComponent(personId)}&select=token`,
     { headers: headers(serviceKey) }
   );
-  if (!res.ok) return [];
+  if (!res.ok) {
+    logWarn('db', 'push tokens could not be read; no push is sent', { householdId, personId, status: res.status });
+    return [];
+  }
   const rows = await res.json() as any[];
   return rows.map((r) => r.token);
 }
@@ -786,10 +793,11 @@ export async function dbGetDeviceTokensByPersonId(householdId: string, personId:
 /** Delete one device token (pruned when FCM reports it dead). */
 export async function dbDeletePushToken(token: string): Promise<void> {
   const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
-  await fetch(`${SUPABASE_URL}/rest/v1/device_tokens?token=eq.${encodeURIComponent(token)}`, {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/device_tokens?token=eq.${encodeURIComponent(token)}`, {
     method: 'DELETE',
     headers: headers(serviceKey),
   });
+  if (!res.ok) logWarn('db', 'a dead push token could not be deleted', { status: res.status });
 }
 
 /** Get a household's voice trigger webhook token (may be null). */
