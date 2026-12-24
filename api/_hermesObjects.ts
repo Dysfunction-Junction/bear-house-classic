@@ -91,19 +91,24 @@ export function matchObjects(
   return { matches, similar: matches.length ? [] : objects.filter((o) => covers(asked, words(o.normalizedName))) };
 }
 
-// "I don't know where it is" is about the speaker, so it is not a request for secrecy.
+const NOT = String.raw`\b(?:\w+n['’]t|(?:do|does|did|ca|wo|should|could|must)nt|can\s?not|not|never|no\s?one|nobody)`;
 const SECRECY = new RegExp([
-  /\bgifts?\b(?!\s+(?:wrap|bag|box|tag|card|paper))/,
-  /\b(?:(?:birthday|christmas|xmas|holiday)\s+present|presents)\b/,
-  /\bprivate(?:ly)?\b(?!\s+(?:school|lesson|practice|parking|property))/,
-  /\b(?:secret(?:ly|s)?|surprise|confidential|hush|hid(?:e|es|ing|den)?)\b/,
-  /\bbetween\s+(?:us|you\s+and\s+me|me\s+and\s+you)\b/,
-  /\bto\s+(?:yourself|ourselves|myself)\b/,
-  /\b(?:do\s+not|don['’]?t|never)\s+(?:ever\s+)?(?:let(?!\s+me\b)|tell|show|mention|say)\b/,
-  /\b(?:do\s+not|don['’]?t)\s+want\b[^.?!\n]{0,40}\b(?:know|see|find|finding)\b/,
-  /(?<!\b(?:i|we)\s+(?:(?:do|did|can|could)\s+)?)\b(?:\w+n['’]t|(?:do|does|did|ca|wo|should|could|must)nt|can\s?not|not|never|no\s?one|nobody)\b[^.?!\n]{0,30}\b(?:tell|know|knows|see|sees|finds?\s+out)\b/,
-  /\bso\s+(?:that\s+)?[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\b(?:find|look)\b/,
-].map((pattern) => pattern.source).join('|'), 'i');
+  /\bgifts?\b(?!\s+(?:wrap|bag|box|tag|card|paper))/.source,
+  /\b(?:(?:birthday|christmas|xmas|holiday)\s+present|presents)\b/.source,
+  /\bprivate(?:ly)?\b(?!\s+(?:school|lesson|practice|parking|property))/.source,
+  /\b(?:secret(?:ly|s)?|surprise|confidential|hush|sh{2,}|hid(?:e|es|ing|den)?|peek(?:ing)?)\b/.source,
+  /\bkeep\b[^.?!\n]{0,20}\bquiet\b/.source,
+  /\bbetween\s+(?:us|you\s+and\s+me|me\s+and\s+you)\b/.source,
+  /\bto\s+(?:yourself|ourselves|myself)\b/.source,
+  /\b(?:do\s+not|don['’]?t|never)\s+(?:ever\s+)?(?:let(?!\s+me\b)|tell|show|mention|say)\b/.source,
+  /\b(?:do\s+not|don['’]?t|never)\s+want\b[^.?!\n]{0,40}\b(?:know|see|find|finding)\b/.source,
+  String.raw`${NOT}\b[^.?!\n]{0,30}\b(?:tell(?!\s+you\b)|finds?\s+out)\b`,
+  // "I don't know where it was" is about the speaker. "I never want Sam to know" is not.
+  String.raw`(?<!\b(?:i|we|you)\s+(?:(?:do|did|can|could)\s+)?)${NOT}\s+(?:know|see)s?\b`,
+  String.raw`${NOT}\s+(?!know|see)\w[^.?!\n]{0,30}\b(?:know|see)s?\b`,
+  String.raw`\b(?:must|should)(?:n['’]?t|\s+not)\b[^.?!\n]{0,15}\bfind\b`,
+  String.raw`\bso\s+(?:that\s+)?(?!i\b|we\b)[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\bfind\b`,
+].join('|'), 'i');
 
 /** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one every adult can see. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText);
@@ -115,37 +120,38 @@ function mentions(text: string, name: string): boolean {
   return said.some((_, i) => wanted.every((w, k) => said[i + k] === w));
 }
 
-/** The model can drop "my". Put it back when the user said it, or "keys" would mean the shared keys. */
-function keepMine(name: string, userText: string): string {
-  return name && !isMine(name) && mentions(userText, `my ${name}`) ? `my ${name}` : name;
+/** The model can drop "my". Put it back when the user only ever said "my keys", or "keys" would mean the shared keys. */
+function keepMine(name: string, text: string): string {
+  if (!name || isMine(name) || !mentions(text, name)) return name;
+  const said = words(text);
+  const wanted = words(name);
+  const always = said.every((_, i) => !wanted.every((w, k) => said[i + k] === w) || said[i - 1] === 'my');
+  return always ? `my ${name}` : name;
 }
 
-const DELETE_COMMAND = new RegExp([
-  /^(?:(?:ok|okay|yes|yeah|no|hey|hi|please|now|actually|also|and|then|just|hermes|never\s?mind|go\s+ahead\s+and|(?:can|could|would|will)\s+you|you\s+can|i(?:['’]d|\s+would)\s+like\s+you\s+to|i\s+(?:want|need)\s+you\s+to)[\s,]+)*/,
-  /(?:forget|delete|remove|erase|get\s+rid\s+of)\s+(.+)$/,
+const FORGET_MESSAGE = new RegExp([
+  /^\s*((?:(?:ok|okay|yes|yeah|hey|hi|please|now|actually|also|and|then|just|hermes|never\s?mind|go\s+ahead\s+and|(?:can|could|would|will)\s+you|you\s+can|i(?:['’]d|\s+would)\s+like\s+you\s+to|i\s+(?:want|need)\s+you\s+to)[\s,.!]+)*)/,
+  /(?:forget|delete|remove|erase|get\s+rid\s+of)\s+([\s\S]+?)[\s.!]*(\?)?\s*$/,
 ].map((pattern) => pattern.source).join(''), 'i');
-const ASKS_HERMES = /\b(?:please|(?:can|could|would|will)\s+you)\b/i;
-const COMMAND_TAIL = /[\s,]+(?:please|now|too|also|thanks|thank\s+you|completely|permanently|entirely|for\s+(?:me|good)|anymore|hermes|from\s+(?:your|the)\s+memory)$/i;
-const CONDITION = /^\s*(?:if|unless|when|but|only|after|once|until|or|except)\b/i;
-const TAKEN_BACK = /\b(?:wait|kidding|cancel)\b|(?:n['’]t|\bdont|\bnot|\bnever(?!\s?mind))\b[^.?!\n]{0,15}\b(?:forget|delete|remove|erase|get\s+rid|do\s+(?:it|that))\b|\bactually[\s,]+(?:no|not|do\s?n['’]?t)\b/i;
+const POLITE_END = /[\s,.!]+(?:please|now|too|also|thanks|thank\s+you|completely|permanently|entirely|for\s+(?:me|good)|anymore|hermes|from\s+(?:your|the)\s+memory)$/i;
 
-/** The object of each sentence that is, as a whole, a command to delete something. */
-function deleteTargets(userText: string): string[] {
-  if (TAKEN_BACK.test(userText)) return [];
-  return (userText.match(/[^.?!;\n]+[.?!;]*/g) ?? []).flatMap((sentence) => {
-    if (/\?\s*$/.test(sentence) && !ASKS_HERMES.test(sentence)) return [];
-    let target = sentence.replace(/[.?!;\s]+$/, '').trim().match(DELETE_COMMAND)?.[1];
-    if (!target) return [];
-    for (let next = target.replace(COMMAND_TAIL, ''); next !== target; next = target.replace(COMMAND_TAIL, '')) target = next;
-    const [first, ...rest] = target.split(',');
-    if (rest.length && CONDITION.test(rest.join(','))) return [];
-    const where = first.trim().match(/^where\s+(.+?)\s+(?:are|is|was|were)$/i);
-    return [where ? where[1] : first.trim()];
+/**
+ * The ways to read what a message asks to forget. Empty unless the whole message
+ * is one command, so nothing before or after it can cancel or change it.
+ */
+function forgetPhrases(userText: string): string[] {
+  const [, opening = '', rest = '', question] = userText.match(FORGET_MESSAGE) ?? [];
+  if (!rest || (question && !/please|you/i.test(opening))) return [];
+  const phrases = [rest];
+  for (let last = rest; POLITE_END.test(last);) phrases.push(last = last.replace(POLITE_END, ''));
+  return phrases.flatMap((phrase) => {
+    const where = phrase.match(/^where\s+(.+?)\s+(?:are|is|was|were)$/i);
+    return where ? [phrase, where[1]] : [phrase];
   });
 }
 
 /**
- * True only when the user's own message is a command to delete this object by its
+ * True only when the user's whole message is a command to forget this object by its
  * full name. The model picks the tool input, and it does retry a refused "keys"
  * with "Dana's keys", so a loose match here would delete something nobody named.
  */
@@ -156,12 +162,13 @@ export function userAskedToForget(
   savedNames: string[] = [normalizedName],
 ): boolean {
   const key = (phrase: string) => normalizeObjectName(resolveObjectName(phrase, memberName));
-  return deleteTargets(userText).some((target) => {
-    if (key(target) === normalizedName) return true;
-    // "salt and pepper shakers" is one object unless every part is saved under its own name.
-    const parts = target.split(/\s+and\s+/i).map(key);
-    return parts.length > 1 && !savedNames.includes(key(target))
-      && parts.every((part) => savedNames.includes(part)) && parts.includes(normalizedName);
+  const phrases = forgetPhrases(userText);
+  // The longest reading that is a saved name wins, so "salt and pepper shakers" is not "salt".
+  const whole = phrases.map(key).find((phrase) => savedNames.includes(phrase));
+  if (whole !== undefined) return whole === normalizedName;
+  return phrases.some((phrase) => {
+    const parts = phrase.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(key);
+    return parts.every((part) => savedNames.includes(part)) && parts.includes(normalizedName);
   });
 }
 
@@ -213,7 +220,10 @@ export async function executeObjectTool(
   const now = (deps.now ?? Date.now)();
   const scope = { p_household_id: caller.householdId, p_member_id: caller.memberId };
   const userText = deps.userText ?? '';
-  const asked = keepMine(clean(params.name), userText);
+  const named = clean(params.name);
+  const earlier = deps.earlierUserText ?? '';
+  // "In the car" answers "Where did I put my keys?", so that message says whose keys they are.
+  const asked = keepMine(named, mentions(userText, named) ? userText : earlier);
 
   // The database checks the stored role. This also covers an adult using a child surface.
   if (!ADULT_ROLES.has(caller.role)) {
@@ -226,8 +236,8 @@ export async function executeObjectTool(
   }
 
   if (tool === 'rememberObject') {
-    // "The sock drawer" answers an earlier question, so the earlier message says if it is secret.
-    const context = mentions(userText, clean(params.name)) ? userText : `${deps.earlierUserText ?? ''}\n${userText}`;
+    // An earlier message counts if it is about the same object, or if this one does not name it.
+    const context = mentions(userText, named) && !mentions(earlier, named) ? userText : `${earlier}\n${userText}`;
     const name = resolveObjectName(asked, caller.memberName);
     const place = clean(params.place);
     const normalized = normalizeObjectName(name);

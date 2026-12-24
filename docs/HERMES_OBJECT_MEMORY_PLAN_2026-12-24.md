@@ -18,7 +18,7 @@ Each phase is one pull request, works on its own, and is used before the next on
 3. Every answer says who reported it and how long ago.
 4. If two objects match, Hermes asks which one.
 5. Lookups are never stored. A run in the same turn gets a fixed goal, not the user's words.
-6. Forget works only when a whole sentence of the user's own message is a command to delete the object by its full name. A question, a quote or a remark such as "I forget where the keys are" deletes nothing. The model cannot pick a name the user did not say. It removes the object and all its sightings together.
+6. Forget works only when the user's whole message is a command to forget the object by its full name, such as "forget the spare keys". Anything else in the message stops it, because it could cancel or change the command. The model cannot pick a name the user did not say. It removes the object and all its sightings together.
 7. The chat server bypasses row-level security, so each database function checks the member's household and role.
 8. A camera sighting is never the current location until a person confirms it.
 
