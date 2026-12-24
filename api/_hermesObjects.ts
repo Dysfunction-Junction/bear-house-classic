@@ -45,42 +45,76 @@ async function callObjectRpc(fn: string, args: Record<string, unknown>): Promise
 
 const clean = (value: unknown): string => String(value ?? '').replace(/\s+/g, ' ').trim();
 
+const singular = (word: string): string => (word.length > 3 ? word.replace(/([^s])s$/, '$1') : word);
+
+/** Lowercase words. Keeps + and # so "C++ book" and "C# book" differ, and marks so non-Latin names survive. */
+const split = (text: string): string[] =>
+  text.normalize('NFKC').toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}+#]+/u).filter(Boolean);
+
+/** The stored key. "The spare keys" and "spare key" are one object. */
 export function normalizeObjectName(name: string): string {
-  return name
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .replace(/^(?:the|a|an|our)\s+(?=\S)/, '');
+  const parts = split(name.trim().replace(/^(?:the|a|an|our)\s+(?=\S)/i, ''));
+  return [...parts.slice(0, -1), ...parts.slice(-1).map(singular)].join(' ');
 }
+
+const isMine = (name: string): boolean => /^my\s+\S/i.test(name);
 
 /** "my keys" from Sam becomes "Sam's keys", so two adults' keys stay separate. */
 export function resolveObjectName(raw: unknown, memberName: string | undefined): string {
   const name = clean(raw);
-  const mine = /^my\s+(.+)$/i.exec(name);
-  if (!mine) return name;
   const owner = clean(memberName);
-  return owner ? `${owner}'s ${mine[1]}` : mine[1];
+  return isMine(name) && owner ? name.replace(/^my\s+/i, () => `${owner}'s `) : name;
 }
 
-const words = (normalized: string): Set<string> =>
-  new Set(normalized.split(' ').filter(Boolean).map((w) => (w.length > 3 ? w.replace(/([^s])s$/, '$1') : w)));
+const words = (text: string): string[] => split(text).map(singular);
+const covers = (a: string[], b: string[]): boolean => b.every((w) => a.includes(w));
 
-const covers = (a: Set<string>, b: Set<string>): boolean => [...b].every((w) => a.has(w));
-
-/** An exact name wins. Otherwise return every object whose words contain, or are contained in, the question. */
-export function matchObjects(raw: unknown, memberName: string | undefined, objects: ObjectRecord[]): ObjectRecord[] {
-  const plain = normalizeObjectName(clean(raw).replace(/^my\s+(?=\S)/i, ''));
-  for (const wanted of [normalizeObjectName(resolveObjectName(raw, memberName)), plain]) {
-    const exact = objects.filter((o) => o.normalizedName === wanted);
-    if (exact.length) return exact;
+/**
+ * matches: the exact name, or every object whose name contains all the words asked for.
+ * similar: objects that share only part of the question ("car" for "car keys"). Never an answer.
+ */
+export function matchObjects(
+  raw: unknown,
+  memberName: string | undefined,
+  objects: ObjectRecord[],
+): { matches: ObjectRecord[]; similar: ObjectRecord[] } {
+  const plain = clean(raw).replace(/^my\s+(?=\S)/i, '');
+  for (const name of [resolveObjectName(raw, memberName), plain]) {
+    const exact = objects.filter((o) => o.normalizedName === normalizeObjectName(name));
+    if (exact.length) return { matches: exact, similar: [] };
   }
-  const asked = words(plain);
-  if (!asked.size) return [];
-  return objects.filter((o) => {
-    const has = words(o.normalizedName);
-    return covers(has, asked) || covers(asked, has);
+  const asked = words(normalizeObjectName(plain));
+  if (!asked.length) return { matches: [], similar: [] };
+  const matches = objects.filter((o) => covers(words(o.normalizedName), asked));
+  return { matches, similar: matches.length ? [] : objects.filter((o) => covers(asked, words(o.normalizedName))) };
+}
+
+const SECRECY = /\b(?:private(?:ly)?|secret(?:ly|s)?|surprise|confidential|hush|hid(?:e|es|ing|den)?|between us|(?:don['’]?t|do not|never|no one|nobody)\b[^.?!\n]{0,30}\b(?:tell|let|show|mention|say|know|knows|find out))\b/i;
+
+/** Wider than hasPrivateRequest on purpose: holding back a save is safer than showing it to every adult. */
+export const soundsSecret = (userText: string): boolean => SECRECY.test(userText);
+
+const DELETE_VERB = /\b(?:forget|delete|remove|erase)\b/i;
+const NEGATED_DELETE = /\b(?:don['’]?t|do not|never|didn['’]?t|did not)\s+(?:\w+\s+)?(?:forget|delete|remove|erase)\b/i;
+const MAY_PRECEDE = new Set(['forget', 'delete', 'remove', 'erase', 'about', 'the', 'a', 'an', 'our', 'and', 'or', 'where']);
+const MAY_FOLLOW = new Set(['and', 'or', 'please', 'now', 'too', 'also', 'are', 'is', 'was', 'were', 'completely', 'permanently'].map(singular));
+
+/**
+ * True only when the user's own message asks to delete this object by its full name.
+ * The model picks the tool input, so without this it could turn "forget the keys"
+ * into deleting "Dana's keys".
+ */
+export function userAskedToForget(userText: string, normalizedName: string, memberName: string | undefined): boolean {
+  if (!DELETE_VERB.test(userText) || NEGATED_DELETE.test(userText)) return false;
+  const owner = clean(memberName);
+  const text = owner ? userText.replace(/\bmy\b/gi, () => `${owner}'s`) : userText;
+  const name = words(normalizedName);
+  return [text, ...text.split(/[.,;:!?\n"“”()]+/)].some((clause) => {
+    const said = words(clause);
+    return said.some((_, i) =>
+      name.every((w, k) => said[i + k] === w)
+      && (i === 0 || MAY_PRECEDE.has(said[i - 1]))
+      && (i + name.length === said.length || MAY_FOLLOW.has(said[i + name.length])));
   });
 }
 
@@ -106,7 +140,7 @@ export async function executeObjectTool(
   caller: ObjectCaller,
   tool: string,
   params: Record<string, unknown>,
-  deps: { rpc?: ObjectRpc; now?: () => number } = {},
+  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string } = {},
 ): Promise<ObjectToolResult> {
   const rpc = deps.rpc ?? callObjectRpc;
   const now = (deps.now ?? Date.now)();
@@ -117,7 +151,15 @@ export async function executeObjectTool(
     return { ok: false, kind: 'report', result: 'Only adults can use object locations right now.' };
   }
 
+  // Without a name, "my keys" would act on the shared "keys".
+  if (tool !== 'findObject' && isMine(clean(params.name)) && !clean(caller.memberName)) {
+    return { ok: false, kind: 'report', result: 'Nothing was changed. I could not check your name just now, so I cannot tell which one is yours.' };
+  }
+
   if (tool === 'rememberObject') {
+    if (soundsSecret(deps.userText ?? '')) {
+      return { ok: false, kind: 'report', result: 'Not saved. Every adult here can see object locations, and this sounds private.' };
+    }
     const name = resolveObjectName(params.name, caller.memberName);
     const place = clean(params.place);
     const normalized = normalizeObjectName(name);
@@ -141,9 +183,9 @@ export async function executeObjectTool(
       const lines = objects.slice(0, MAX_LISTED).map((o) => describe(o, now));
       return { ok: true, kind: 'read', result: lines.join('\n') + (more > 0 ? `\nAnd ${more} more.` : '') };
     }
-    const found = matchObjects(asked, caller.memberName, objects);
+    const { matches: found, similar } = matchObjects(asked, caller.memberName, objects);
     // Not found and ambiguous are successful lookups. A failure here would trip the loop's failure limit.
-    if (!found.length) return { ok: true, kind: 'read', result: `No saved location for ${asked}.` };
+    if (!found.length) return { ok: true, kind: 'read', result: `No saved location for ${asked}.${similar.length ? ` Similar names: ${nameList(similar)}.` : ''}` };
     if (found.length > 1) return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?` };
     return { ok: true, kind: 'read', result: describe(found[0], now) };
   }
@@ -151,13 +193,14 @@ export async function executeObjectTool(
   if (tool === 'forgetObject') {
     const wanted = normalizeObjectName(resolveObjectName(asked, caller.memberName));
     const target = objects.find((o) => o.normalizedName === wanted);
-    if (!target) {
-      const near = asked ? matchObjects(asked, caller.memberName, objects) : [];
+    if (!target || !userAskedToForget(deps.userText ?? '', target.normalizedName, caller.memberName)) {
+      const { matches, similar } = matchObjects(asked, caller.memberName, objects);
+      const near = matches.length ? matches : similar;
       return {
         ok: false,
         kind: 'report',
         result: near.length
-          ? `Nothing was forgotten. Use the exact name: ${nameList(near)}.`
+          ? `Nothing was forgotten. To delete one, say "forget" and its full name: ${nameList(near)}.`
           : `Nothing was forgotten. No saved location for ${asked || 'that'}.`,
       };
     }

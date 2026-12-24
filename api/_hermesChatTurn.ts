@@ -55,6 +55,8 @@ export interface ExecuteHermesChatTurnInput {
   stepOffset?: number;
   deferTransition?: boolean;
   forcePrivateTurn?: boolean;
+  /** An earlier step of this turn used an object tool, so the user's words must not be stored. */
+  objectTurn?: boolean;
 }
 
 export interface ExecuteHermesChatTurnResult {
@@ -220,7 +222,7 @@ export async function executeHermesChatTurn(
     try {
       const goal = privateTurn
         ? 'Private chat turn'
-        : actions.some((action) => OBJECT_TOOLS.has(action.type))
+        : input.objectTurn || actions.some((action) => OBJECT_TOOLS.has(action.type))
           ? OBJECT_TURN_GOAL
           : (userText.trim() || 'Hermes chat turn').slice(0, 4000);
       const run = await createRun({
@@ -379,7 +381,7 @@ export async function executeHermesChatTurn(
         const isRead = action.type === 'findObject';
         if (isRead) hadReads = true;
         try {
-          const outcome = await objectTool(caller, action.type, params, { now: deps.now });
+          const outcome = await objectTool(caller, action.type, params, { now: deps.now, userText });
           serverExecutedActions.push({ ...action, ...outcome });
           modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
         } catch (error) {

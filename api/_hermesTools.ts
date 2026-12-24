@@ -494,7 +494,7 @@ export const HERMES_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'rememberObject',
-    description: 'Save where a household object is now, for example "the spare keys are in the junk drawer". Use it again when the object moves or the saved place was wrong. The whole family can see it, so never use it for anything private or secret.',
+    description: 'Save where a household object is now, for example "the spare keys are in the junk drawer". Use it again when the object moves or the saved place was wrong. The whole family can see it, so never use it for anything private, secret, or a hidden gift.',
     input_schema: {
       type: 'object',
       properties: {
