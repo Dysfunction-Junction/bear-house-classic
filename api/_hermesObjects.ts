@@ -53,9 +53,11 @@ const singular = (word: string): string => (word.length > 3 ? word.replace(/([^s
 const split = (text: string): string[] =>
   text.normalize('NFKC').toLowerCase().replace(/s['’]s(?![\p{L}\p{N}])/gu, 's').replace(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}+#]+/u).filter(Boolean);
 
+const withoutArticle = (name: string): string => name.replace(/^(?:the|a|an|our)\s+(?=\S)/i, '');
+
 /** The stored key. "The spare keys" and "spare key" are one object. */
 export function normalizeObjectName(name: string): string {
-  const parts = split(name.trim().replace(/^(?:the|a|an|our)\s+(?=\S)/i, ''));
+  const parts = split(withoutArticle(name.trim()));
   return [...parts.slice(0, -1), ...parts.slice(-1).map(singular)].join(' ');
 }
 
@@ -106,8 +108,8 @@ const SECRECY = new RegExp([
   // "I don't know where it was" is about the speaker. "I never want Sam to know" is not.
   String.raw`(?<!\b(?:i|we|you)\s+(?:(?:do|did|can|could)\s+)?)${NOT}\s+(?:know|see)s?\b`,
   String.raw`${NOT}\s+(?!know|see)\w[^.?!\n]{0,30}\b(?:know|see)s?\b`,
-  String.raw`\b(?:must|should)(?:n['’]?t|\s+not)\b[^.?!\n]{0,15}\bfind\b`,
-  String.raw`\bso\s+(?:that\s+)?(?!i\b|we\b)[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\bfind\b`,
+  String.raw`\b(?:(?:must|should)(?:n['’]?t|\s+not)|not\s+supposed\s+to)\b[^.?!\n]{0,15}\bfind\b`,
+  String.raw`\b(?:so|where|somewhere)\s+(?:that\s+)?(?!i\b|we\b)[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\bfind\b`,
 ].join('|'), 'i');
 
 /** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one the whole family can see. */
@@ -130,8 +132,8 @@ function keepMine(name: string, text: string): string {
 }
 
 const FORGET_MESSAGE = new RegExp([
-  /^\s*((?:(?:ok|okay|yes|yeah|hey|hi|please|now|actually|also|and|then|just|hermes|never\s?mind|go\s+ahead\s+and|(?:can|could|would|will)\s+you|you\s+can|i(?:['’]d|\s+would)\s+like\s+you\s+to|i\s+(?:want|need)\s+you\s+to)[\s,.!]+)*)/,
-  /(?:forget|delete|remove|erase|get\s+rid\s+of)\s+([\s\S]+?)[\s.!]*(\?)?\s*$/,
+  /^\s*((?:(?:ok|okay|yes|yeah|hey|hi|please|now|actually|also|and|then|just|hermes|go\s+ahead\s+and|(?:can|could|would|will)\s+you|you\s+can|i(?:['’]d|\s+would)\s+like\s+you\s+to|i\s+(?:want|need)\s+you\s+to)[\s,.!]+)*)/,
+  /(?:forget|delete|remove|erase|get\s+rid\s+of)\s+([\s\S]+?)([\s.!?]*)$/,
 ].map((pattern) => pattern.source).join(''), 'i');
 const POLITE_END = /[\s,.!]+(?:please|now|too|also|thanks|thank\s+you|completely|permanently|entirely|for\s+(?:me|good)|anymore|hermes|from\s+(?:your|the)\s+memory)$/i;
 
@@ -140,8 +142,10 @@ const POLITE_END = /[\s,.!]+(?:please|now|too|also|thanks|thank\s+you|completely
  * is one command, so nothing before or after it can cancel or change it.
  */
 function forgetPhrases(userText: string): string[] {
-  const [, opening = '', rest = '', question] = userText.match(FORGET_MESSAGE) ?? [];
-  if (!rest || (question && !/please|you/i.test(opening))) return [];
+  // A command is short. The limit also keeps the pattern fast on a very long message.
+  if (userText.length > 500) return [];
+  const [, opening = '', rest = '', end = ''] = userText.match(FORGET_MESSAGE) ?? [];
+  if (!rest || (end.includes('?') && !/please|(?:can|could|would|will)\s+you/i.test(opening))) return [];
   const phrases = [rest];
   for (let last = rest; POLITE_END.test(last);) phrases.push(last = last.replace(POLITE_END, ''));
   return phrases.flatMap((phrase) => {
@@ -175,8 +179,10 @@ export function userAskedToForget(
 const stripScope = (text: string): string => text.replace(/\b(?:private|shared)\s+(?=\S)/gi, '');
 
 /** The objects the user's own message asks to delete. More than one only when a shared and a private object have the same name. */
-function forgetTargets(raw: string, userText: string, memberName: string | undefined, objects: ObjectRecord[]): ObjectRecord[] {
-  const saved = objects.map((o) => o.normalizedName);
+function forgetTargets(
+  raw: string, userText: string, memberName: string | undefined, objects: ObjectRecord[], forgottenNames: Iterable<string> = [],
+): ObjectRecord[] {
+  const saved = [...objects.map((o) => o.normalizedName), ...forgottenNames];
   const named = (name: string, text: string) => {
     const wanted = normalizeObjectName(resolveObjectName(name, memberName));
     return objects.filter((o) => o.normalizedName === wanted && userAskedToForget(text, wanted, memberName, saved));
@@ -214,13 +220,13 @@ export async function executeObjectTool(
   caller: ObjectCaller,
   tool: string,
   params: Record<string, unknown>,
-  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; earlierUserText?: string; privateTurn?: boolean } = {},
+  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; earlierUserText?: string; privateTurn?: boolean; forgottenNames?: Set<string> } = {},
 ): Promise<ObjectToolResult> {
   const rpc = deps.rpc ?? callObjectRpc;
   const now = (deps.now ?? Date.now)();
   const scope = { p_household_id: caller.householdId, p_member_id: caller.memberId };
   const userText = deps.userText ?? '';
-  const named = clean(params.name);
+  const named = withoutArticle(clean(params.name));
   const earlier = deps.earlierUserText ?? '';
   // "In the car" answers "Where did I put my keys?", so that message says whose keys they are.
   const asked = keepMine(named, mentions(userText, named) ? userText : earlier);
@@ -284,7 +290,7 @@ export async function executeObjectTool(
   }
 
   if (tool === 'forgetObject') {
-    const [target, ...others] = forgetTargets(asked, userText, caller.memberName, objects);
+    const [target, ...others] = forgetTargets(asked, userText, caller.memberName, objects, deps.forgottenNames);
     if (others.length) {
       return {
         ok: false,
@@ -304,6 +310,7 @@ export async function executeObjectTool(
       };
     }
     const deleted = await rpc('hermes_object_forget', { ...scope, p_object_id: target.id });
+    deps.forgottenNames?.add(target.normalizedName);
     if (deleted !== true) return { ok: false, kind: 'report', result: `${target.name} was already forgotten.` };
     return {
       ok: true,
