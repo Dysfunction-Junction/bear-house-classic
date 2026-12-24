@@ -247,7 +247,7 @@ describe('executeObjectTool', () => {
   it('warns when an older shared location for the same object is still visible', async () => {
     const rpc = saving({ name: 'ring', previousPlace: null, private: true, sharedCopy: true });
     const out = await run1('rememberObject', { name: 'ring', place: 'safe', private: true }, rpc);
-    expect(out.result).toContain('still visible to the rest of the family');
+    expect(out.result).toContain('The rest of the family still sees a shared ring');
     expect(out.result).toContain('"forget the shared ring"');
   });
 
@@ -791,6 +791,16 @@ describe('undo, past places and second names', () => {
     expect(out.result).toContain('hook');
     expect(out.result).not.toContain('closet');
     expect(out.private).toBeUndefined();
+  });
+
+  it('names the place that the family still sees, so it is not mixed up with your old private place', async () => {
+    const rpc = fake([item('stapler', { id: 'private-id', place: 'attic', private: true }), item('stapler', { place: 'porch', otherNames: ['clacker'] })],
+      { hermes_object_remember: { name: 'stapler', previousPlace: 'attic', private: true, sharedCopy: true } });
+    for (const name of ['stapler', 'clacker']) {
+      const { result } = await run('rememberObject', { name, place: 'closet', private: true }, rpc, `I hid the ${name} in the closet, keep it private`);
+      expect(result).toContain('stapler: closet (was: attic, also private).');
+      expect(result).toContain('The rest of the family still sees a shared stapler: porch.');
+    }
   });
 
   it('shows every object that has exactly this name', async () => {
