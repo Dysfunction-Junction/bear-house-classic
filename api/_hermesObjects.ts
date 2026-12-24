@@ -439,15 +439,18 @@ export async function executeObjectTool(
     // Every object with exactly this name is an answer, for example a shared and a private one.
     const exactKeys = [asked, stripScope(asked)].flatMap((n) => [resolveObjectName(n, caller.memberName), n.replace(/^my\s+(?=\S)/i, '')]).map(normalizeObjectName);
     if (new Set(found.map((o) => o.normalizedName)).size === 1 || found.every((o) => namesOf(o).some((n) => exactKeys.includes(n)))) {
+      // Your private "clicker" is the shared "garage remote" that is also called "clicker", so both names show it.
+      const shown = scopeOf(asked) === 'shared' ? found : [...found, ...objects.filter((o) => o.private && !found.includes(o)
+        && found.some((f) => !f.private && namesOf(f).some((n) => namesOf(o).includes(n))))];
       if (params.history === true && !isChild) {
-        const parts = await Promise.all(found.map(async (o) => {
+        const parts = await Promise.all(shown.map(async (o) => {
           const past = (await rpc('hermes_object_history', { ...scope, p_object_id: o.id })) as Pick<ObjectRecord, 'place' | 'seenAt' | 'reportedBy'>[];
           const lines = past.map((s) => `- ${s.place} (${s.reportedBy ?? 'a former member'} said so ${formatAge(s.seenAt, now)})`);
           return [`${o.name}${o.private ? ' (only you can see this)' : ''}, newest first:`, ...lines].join('\n');
         }));
-        return { ok: true, kind: 'read', result: parts.join('\n'), ...flag(found) };
+        return { ok: true, kind: 'read', result: parts.join('\n'), ...flag(shown) };
       }
-      return { ok: true, kind: 'read', result: found.map((o) => describe(o, now)).join('\n'), ...flag(found) };
+      return { ok: true, kind: 'read', result: shown.map((o) => describe(o, now)).join('\n'), ...flag(shown) };
     }
     return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?`, ...flag(found) };
   }

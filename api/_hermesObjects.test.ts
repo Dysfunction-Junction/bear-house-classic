@@ -772,6 +772,27 @@ describe('undo, past places and second names', () => {
       expect(out.result).toContain('shared clicker');
     });
 
+  it.each([
+    ['clicker', 'garage remote', false], ['clicker', 'clicker', false], ['garage remote', 'clicker', false], ['garage remote', 'garage remote', false],
+    ['clicker', 'garage remote', true], ['garage remote', 'clicker', true],
+  ])('shows your private "%s" when you ask for "%s" (history: %s)', async (hidden, name, history) => {
+    const saved = [item(hidden, { id: 'private-id', place: 'closet', private: true }), item('clicker', { place: 'hook', otherNames: ['garage remote'] })];
+    const rpc = vi.fn(async (fn: string, args: Record<string, unknown>): Promise<unknown> =>
+      (fn === 'hermes_object_list' ? saved : [{ place: args.p_object_id === 'private-id' ? 'closet' : 'hook', seenAt: at(5), reportedBy: 'Sam' }]));
+    const out = await run('findObject', { name, history }, rpc, `Where is the ${name}?`);
+    expect(out.private).toBe(true);
+    expect(out.result).toContain('closet');
+    expect(out.result).toContain('hook');
+  });
+
+  it('leaves your private object out when you ask for the shared one', async () => {
+    const rpc = fake([item('clicker', { private: true, place: 'closet' }), item('remote', { place: 'hook', otherNames: ['clicker'] })]);
+    const out = await run('findObject', { name: 'shared remote' }, rpc, 'Where is the shared remote?');
+    expect(out.result).toContain('hook');
+    expect(out.result).not.toContain('closet');
+    expect(out.private).toBeUndefined();
+  });
+
   it('shows every object that has exactly this name', async () => {
     const rpc = fake([item('ring', { place: 'safe', private: true }), item('keys', { place: 'hook', otherNames: ['ring'] })]);
     const { result } = await run('findObject', { name: 'ring' }, rpc, 'where is the ring?');
