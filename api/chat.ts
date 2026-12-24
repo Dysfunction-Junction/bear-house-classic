@@ -39,10 +39,12 @@ export const TOOL_ONLY_TEXT_FALLBACK = 'Sending that update to the app now — i
  * Object tools have already run on the server and the app shows their results under
  * the reply. Asking the model again would not show it those results, so it would
  * either guess or fall back to "Sending that update to the app now", which is not true.
+ * The model can write its text before it sees a refusal, so "I kept it private for you" is dropped if a tool refused.
  */
-export function objectOnlyText(turn: { text: string; actions: unknown[]; serverExecutedActions: { type: string }[] }): string {
+export function objectOnlyText(turn: { text: string; actions: unknown[]; serverExecutedActions: { type: string; ok?: boolean }[] }): string {
   const done = turn.serverExecutedActions;
-  if (turn.text.trim() || turn.actions.length || !done.length || !done.every((a) => OBJECT_TOOLS.has(a.type))) return turn.text;
+  if (turn.actions.length || !done.length || !done.every((a) => OBJECT_TOOLS.has(a.type))) return turn.text;
+  if (turn.text.trim() && done.every((a) => a.ok !== false)) return turn.text;
   return 'Here is the result:';
 }
 
