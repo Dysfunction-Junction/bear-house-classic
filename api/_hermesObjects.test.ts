@@ -4,7 +4,7 @@ import { buildHermesContext } from './_hermesContext';
 import type { HermesCallerContext } from './_hermesExec';
 import { runHermesAgentLoop } from './_hermesLoop';
 import {
-  executeObjectTool, formatAge, matchObjects, normalizeObjectName, OBJECT_TOOLS, OBJECT_TURN_GOAL, soundsSecret,
+  executeObjectTool, formatAge, matchObjects, mentionsGift, normalizeObjectName, OBJECT_TOOLS, OBJECT_TURN_GOAL, soundsSecret,
   userAskedToForget, type ObjectRecord,
 } from './_hermesObjects';
 import type { HermesChatRunRow } from './_hermesTypes';
@@ -130,10 +130,6 @@ describe('object names', () => {
     "Sam shouldn't know the ring is in the closet",
     'keep this to yourself, the cash is in the freezer',
     'between you and me, the cash is in the freezer',
-    'his gift is in the closet',
-    'the birthday present is under the bed',
-    "Dana's present is in the closet",
-    'his present is in the closet',
     "we mustn't tell Sam the ring is in the closet",
     "We can't let Sam find out: the ring is in the closet",
     'I never want Sam to know the ring is in the closet',
@@ -152,11 +148,18 @@ describe('object names', () => {
     "I don't know if I told you, but the ladder is in the garage",
     'I do not know who moved it, but the ladder is in the garage',
     'The private school forms are in the desk',
-    'The gift wrap is in the closet',
     "I couldn't find the scissors, they're in the drawer",
     "I put the keys on the hook so I don't have to look for them",
     "If you can't see it, the drill is behind the paint",
   ])('treats as ordinary: %s', (text) => expect(soundsSecret(text)).toBe(false));
+
+  it.each([
+    ['his gift is in the closet', true],
+    ['the birthday present is under the bed', true],
+    ["Dana's present is in the closet", true],
+    ['The gift wrap is in the closet', false],
+    ['The keys are here at present', false],
+  ])('%s -> about a gift: %s', (text, expected) => expect(mentionsGift(text)).toBe(expected));
 
   it('describes age from the sighting time', () => {
     expect(formatAge('2026-12-24T11:59:50Z', NOW)).toBe('just now');
@@ -198,7 +201,7 @@ describe('executeObjectTool', () => {
   });
 
   it('finishes a request to forget two objects', async () => {
-    const forgottenNames = new Set<string>();
+    const turn = { forgottenNames: new Set<string>(), askedWhich: false };
     const saved = [obj('keys'), obj('passport')];
     const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
       if (fn === 'hermes_object_list') return [...saved];
@@ -206,7 +209,7 @@ describe('executeObjectTool', () => {
       return true;
     });
     for (const name of ['keys', 'passport']) {
-      const out = await executeObjectTool(caller, 'forgetObject', { name }, { rpc, userText: 'forget the keys and the passport', forgottenNames });
+      const out = await executeObjectTool(caller, 'forgetObject', { name }, { rpc, userText: 'forget the keys and the passport', turn });
       expect(out.ok).toBe(true);
     }
     expect(saved).toEqual([]);
@@ -226,15 +229,16 @@ describe('executeObjectTool', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('saves privately when the model, the turn or the words ask for it, and says so', async () => {
+  it('saves privately when the model or the words ask for it, and says so', async () => {
     const ring = { name: 'ring', place: 'sock drawer' };
-    for (const [params, text, privateTurn] of [
-      [ring, 'secret: the ring is in my sock drawer', false],
-      [{ ...ring, private: true }, 'the ring is in my sock drawer', false],
-      [ring, 'the ring is in my sock drawer', true],
+    for (const [params, text] of [
+      [ring, 'secret: the ring is in my sock drawer'],
+      [ring, 'the ring is in my sock drawer, just for me'],
+      [ring, 'the ring, a gift for Dana, is in my sock drawer'],
+      [{ ...ring, private: true }, 'the ring is in my sock drawer'],
     ] as const) {
       const rpc = saving({ name: 'ring', previousPlace: null, private: true, sharedCopy: false });
-      const out = await executeObjectTool(caller, 'rememberObject', params, { rpc, userText: text, privateTurn });
+      const out = await executeObjectTool(caller, 'rememberObject', params, { rpc, userText: text });
       expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_private: true }));
       expect(out.result).toBe('ring: sock drawer. Only you can see this.');
     }
@@ -261,8 +265,57 @@ describe('executeObjectTool', () => {
     expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams watch', p_private: null }));
     await report('The shared watch is in the gym bag now', { name: 'shared watch' });
     expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'watch', p_private: false }));
+    // A second word in common is enough to ask, even when neither name contains the other.
+    expect((await report("Dana's watch is in the gym bag", { name: "Dana's watch" })).ok).toBe(false);
     await report('The passport is in the gym bag now', { name: 'passport' });
     expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'passport' }));
+  });
+
+  it('saves nothing more in a turn once it has asked which object is meant', async () => {
+    const turn = { forgottenNames: new Set<string>(), askedWhich: false };
+    const rpc = saving({ name: 'x', previousPlace: null }, [{ ...obj('keys', 'safe'), private: true }]);
+    for (const name of ['car keys', 'car keys', 'keys']) {
+      const out = await executeObjectTool(caller, 'rememberObject', { name, place: 'bowl', private: name === 'keys' },
+        { rpc, turn, userText: 'the car keys are in the kitchen bowl' });
+      expect(out.ok).toBe(false);
+    }
+    expect(rpc.mock.calls.every(([fn]) => fn === 'hermes_object_list')).toBe(true);
+  });
+
+  it('updates a shared object that is already saved without asking, if the user named it', async () => {
+    const rpc = saving({ name: 'spare keys', previousPlace: 'hook' }, [{ ...obj('keys', 'safe'), private: true }, obj('spare keys', 'hook')]);
+    const report = (userText: string) => run1('rememberObject', { name: 'spare keys', place: 'drawer' }, rpc, caller, userText);
+    expect((await report('the spare keys are in the drawer')).ok).toBe(true);
+    expect((await report('the keys are in the drawer')).ok).toBe(false);
+  });
+
+  it('keeps "shared" in a new name unless it is needed to tell two objects apart', async () => {
+    const save = async (saved: ObjectRecord[]) => {
+      const rpc = saving({ name: 'x', previousPlace: null }, saved);
+      await run1('rememberObject', { name: 'shared drive', place: 'desk' }, rpc, caller, 'the shared drive is in the desk');
+      return rpc.mock.lastCall?.[1].p_normalized_name;
+    };
+    expect(await save([obj('drive', 'bag')])).toBe('shared drive');
+    expect(await save([{ ...obj('drive', 'bag'), private: true }])).toBe('drive');
+  });
+
+  it('lets "shared" win over an earlier message about something private', async () => {
+    const rpc = saving({ name: 'car keys', previousPlace: null }, [{ ...obj('keys', 'safe'), private: true }]);
+    await executeObjectTool(caller, 'rememberObject', { name: 'car keys', place: 'bowl' }, {
+      rpc, userText: 'the shared car keys are in the bowl', earlierUserText: 'keep it private, the keys are in the safe\nthe car keys are in the bowl',
+    });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'car key', p_private: false }));
+  });
+
+  it.each([
+    ['This is a surprise for Dana', true],
+    ['This is a surprise for Dana at Christmas', true],
+    ['any gift ideas for Grandma?', null],
+    ['secret: the ring is in my drawer', null],
+  ])('after "%s", an ordinary save has private = %s', async (earlierUserText, expected) => {
+    const rpc = saving({ name: 'necklace', previousPlace: null });
+    await executeObjectTool(caller, 'rememberObject', { name: 'necklace', place: 'attic' }, { rpc, earlierUserText, userText: 'the necklace is in the attic' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_private: expected }));
   });
 
   it('answers with both when a shared and a private object have the same name', async () => {
@@ -277,6 +330,8 @@ describe('executeObjectTool', () => {
     ['forget the private ring', 'ring', 'private-id'],
     ['forget the shared ring', 'shared ring', 'id-ring'],
     ['forget the shared ring, keep the private ring', 'ring', null],
+    ['forget the shared ring and the private ring', 'shared ring', 'id-ring'],
+    ['forget the shared ring and the private ring', 'ring', null],
   ])('%s deletes %s only when it is clear which one', async (text, name, id) => {
     const both = [{ ...obj('ring', 'safe'), id: 'private-id', private: true }, obj('ring', 'desk')];
     const rpc = vi.fn().mockResolvedValueOnce(both).mockResolvedValue(true);
@@ -292,6 +347,17 @@ describe('executeObjectTool', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
+  it('applies "private" only to the object next to it', async () => {
+    const pair = (name: string) => [{ ...obj(name), id: `private-${name}`, private: true as const }, obj(name)];
+    const say = async (name: string) => {
+      const rpc = vi.fn().mockResolvedValueOnce([...pair('keys'), ...pair('passport')]).mockResolvedValue(true);
+      const out = await run1('forgetObject', { name }, rpc, caller, 'Forget the keys and the private passport');
+      return out.ok ? rpc.mock.lastCall?.[1].p_object_id : out.result;
+    };
+    expect(await say('keys')).toContain('There is a shared keys and a private one');
+    expect(await say('passport')).toBe('private-passport');
+  });
+
   it('never takes "shared" out of a name that is saved', async () => {
     for (const name of ['drive', 'shared drive']) {
       const rpc = vi.fn().mockResolvedValueOnce([obj('drive'), obj('shared drive')]).mockResolvedValue(true);
@@ -300,7 +366,7 @@ describe('executeObjectTool', () => {
     }
     const afterwards = vi.fn().mockResolvedValue([obj('drive')]);
     const out = await executeObjectTool(caller, 'forgetObject', { name: 'drive' },
-      { rpc: afterwards, userText: 'forget the shared drive', forgottenNames: new Set(['shared drive']) });
+      { rpc: afterwards, userText: 'forget the shared drive', turn: { forgottenNames: new Set(['shared drive']), askedWhich: false } });
     expect(out.ok).toBe(false);
   });
 
@@ -341,7 +407,7 @@ describe('executeObjectTool', () => {
     await say('the spare keys are in the sock drawer', 'spare keys');
     await executeObjectTool(caller, 'rememberObject', { name: 'necklace', place: 'attic' },
       { rpc, userText: 'the necklace is in the attic', earlierUserText: 'thanks\nCan you keep a secret?' });
-    expect(rpc.mock.calls.filter(([fn]) => fn === 'hermes_object_remember').map(([, args]) => args.p_private)).toEqual([true, true, null, true]);
+    expect(rpc.mock.calls.filter(([fn]) => fn === 'hermes_object_remember').map(([, args]) => args.p_private)).toEqual([true, true, true, true]);
   });
 
   it('lets a child save and find, but not forget or keep a secret', async () => {
@@ -350,11 +416,11 @@ describe('executeObjectTool', () => {
     expect(await run1('rememberObject', { name: 'ball', place: 'shed' }, rpc, kid, 'the ball is in the shed')).toMatchObject({ ok: true, result: 'ball: shed' });
     expect((await run1('findObject', { name: 'ball' }, vi.fn().mockResolvedValue([obj('ball', 'shed')]), kid)).result).toContain('ball: shed');
 
-    const untouched = vi.fn();
+    const untouched = saving({ name: 'vase', previousPlace: null });
     expect((await run1('forgetObject', { name: 'ball' }, untouched, kid, 'forget the ball')).ok).toBe(false);
     expect((await run1('rememberObject', { name: 'vase', place: 'bin', private: true }, untouched, kid, 'the vase is in the bin')).ok).toBe(false);
     expect((await run1('rememberObject', { name: 'vase', place: 'bin' }, untouched, kid, "don't tell mom the vase is in the bin")).ok).toBe(false);
-    expect(untouched).not.toHaveBeenCalled();
+    expect(untouched.mock.calls.every(([fn]) => fn === 'hermes_object_list')).toBe(true);
   });
 
   it('refuses any other role before a database call', async () => {
@@ -486,7 +552,7 @@ describe('object tools in a chat turn', () => {
       actions: [{ type: 'rememberObject', params: { name: 'gift', place: 'closet', private: true } }, find, milk],
     }, d);
     expect(d.objectTool.mock.calls.map((c) => c[1])).toEqual(['rememberObject', 'findObject']);
-    expect(d.objectTool.mock.calls[0][3]).toMatchObject({ privateTurn: true });
+    expect(d.objectTool.mock.calls[0][3]).toMatchObject({ userText: 'Keep this private: the gift is in the closet' });
     expect(res.serverExecutedActions[2].ok).toBe(false);
     expect(d.createRun).not.toHaveBeenCalled();
   });

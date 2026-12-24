@@ -23,7 +23,7 @@ import {
   type PrivateMember,
   type SavePrivateItemDeps,
 } from './_hermesPrivateCore.js';
-import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL } from './_hermesObjects.js';
+import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL, type ObjectTurnState } from './_hermesObjects.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
 import { logError } from './_log.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
@@ -59,8 +59,8 @@ export interface ExecuteHermesChatTurnInput {
   objectTurn?: boolean;
   /** What the user said just before userText. A short answer can depend on it. */
   earlierUserText?: string;
-  /** Names already forgotten in this turn, so "forget the keys and the passport" can finish. */
-  forgottenNames?: Set<string>;
+  /** Shared by the steps of one turn. The object tools change it. */
+  objectState?: ObjectTurnState;
 }
 
 export interface ExecuteHermesChatTurnResult {
@@ -266,7 +266,7 @@ export async function executeHermesChatTurn(
         if (isRead) hadReads = true;
         try {
           const outcome = await objectTool(caller, action.type, params, {
-            now: deps.now, userText, earlierUserText: input.earlierUserText, forgottenNames: input.forgottenNames, privateTurn,
+            now: deps.now, userText, earlierUserText: input.earlierUserText, turn: input.objectState,
           });
           const { private: isPrivate, ...shown } = outcome;
           if (isPrivate) touchedPrivate = true;

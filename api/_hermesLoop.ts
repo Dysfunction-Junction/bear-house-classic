@@ -10,7 +10,7 @@ import {
   type ServerExecutedAction,
 } from './_hermesChatTurn.js';
 import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
-import { OBJECT_TOOLS, OBJECT_TURN_GOAL } from './_hermesObjects.js';
+import { OBJECT_TOOLS, OBJECT_TURN_GOAL, type ObjectTurnState } from './_hermesObjects.js';
 import { SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { logError } from './_log.js';
 import { createHermesChatRun, setHermesChatRunGoal, transitionHermesChatRun } from './_hermesRuns.js';
@@ -124,7 +124,7 @@ export async function runHermesAgentLoop(
   let objectTurn = false;
   let goalNeedsRewrite = false;
   const forgotten = new Set<string>();
-  const forgottenNames = new Set<string>();
+  const objectState: ObjectTurnState = { forgottenNames: new Set(), askedWhich: false };
   const earlierUserText = input.messages.filter((m) => m.role === 'user').slice(-3, -1).map((m) => m.content).join('\n');
   let runId: string | null = null;
   const logFailure = (op: string, error: unknown) =>
@@ -269,7 +269,7 @@ export async function runHermesAgentLoop(
           forcePrivateTurn: turnPrivate,
           objectTurn,
           earlierUserText,
-          forgottenNames,
+          objectState,
         },
         deps,
       );
