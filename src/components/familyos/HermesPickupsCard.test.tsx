@@ -2,6 +2,8 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HermesPickupsCard from './HermesPickupsCard';
+
+vi.mock('@/lib/householdAuth', () => ({ getAccessToken: async () => 'fixture-token' }));
 import { buttonByText, click, renderEl, setupHarness, teardownHarness, type Harness } from '@/test/renderHarness';
 import type { HermesPickupsResponse } from '@/lib/hermesPickups';
 
@@ -15,6 +17,7 @@ beforeEach(() => {
 afterEach(async () => {
   await teardownHarness(h);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('PR 10: HermesPickupsCard (A13)', () => {
@@ -142,5 +145,34 @@ describe('PR 10: HermesPickupsCard (A13)', () => {
 
     await click(buttonByText(h.host, 'Undo'));
     expect(onOp).toHaveBeenCalledWith('undo', 'act-shop-1');
+  });
+});
+
+describe('HermesPickupsCard failures', () => {
+  it('shows why an approval failed, then clears it when a retry works', async () => {
+    const initialData: HermesPickupsResponse = {
+      pushDue: false,
+      actions: [],
+      digest: {
+        headline: 'TEST headline',
+        push_after: null,
+        pushed_at: null,
+        lines: [{ kind: 'action', actionId: 'a1', decision: 'proposal', visibility: 'owner', text: 'TEST bill' }],
+      },
+    };
+    const message = 'Could not check this request. Please try again.';
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: message }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ action: {} }))
+      .mockResolvedValueOnce(Response.json(initialData)));
+    await renderEl(h, createElement(HermesPickupsCard, { initialData }));
+
+    await click(buttonByText(h.host, 'Yes'));
+    expect(h.host.querySelector('[role="alert"]')?.textContent).toBe(message);
+    expect((buttonByText(h.host, 'Yes') as HTMLButtonElement).disabled).toBe(false);
+
+    await click(buttonByText(h.host, 'Yes'));
+    expect(h.host.querySelector('[role="alert"]')).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 });

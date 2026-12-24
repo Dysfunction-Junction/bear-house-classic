@@ -303,3 +303,31 @@ describe('HermesChat', () => {
     expect(h.host.textContent).toContain('TEST_CALM_MODAL:TEST_TENSE_DRAFT');
   });
 });
+
+describe('HermesChat activity failures', () => {
+  it('shows why an approval failed, then clears it when a retry works', async () => {
+    const chatRuns = [{
+      id: 'run-1', goal: 'TEST bill', status: 'waiting', steps: [
+        { id: 's1', toolName: 'addBill', label: 'TEST Electric', status: 'awaiting_approval', actionId: 'act-1', undoable: false },
+      ],
+    }];
+    const message = 'Could not check this request. Please try again.';
+    let approvals = 0;
+    deps.request.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!String(url).startsWith('/api/hermes-actions')) return Response.json({});
+      if (init?.method !== 'POST') return Response.json({ digest: null, actions: [], chatRuns, pushDue: false });
+      approvals += 1;
+      return approvals === 1 ? Response.json({ error: message }, { status: 503 }) : Response.json({ action: {} });
+    });
+    await openChat();
+    await click(h.host.querySelector('button[aria-label="Recent Hermes activity"]'));
+
+    await click(buttonByText(h.host, 'Approve'));
+    expect(h.host.querySelector('[role="alert"]')?.textContent).toBe(message);
+    expect((buttonByText(h.host, 'Approve') as HTMLButtonElement).disabled).toBe(false);
+
+    await click(buttonByText(h.host, 'Approve'));
+    expect(h.host.querySelector('[role="alert"]')).toBeNull();
+    expect(approvals).toBe(2);
+  });
+});

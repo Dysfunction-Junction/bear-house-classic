@@ -74,12 +74,17 @@ export async function fetchHermesPickups(deliver = false): Promise<HermesPickups
   return (await res.json()) as HermesPickupsResponse;
 }
 
+export type HermesActionOpResult = { ok: true } | { ok: false; error: string };
+
+const ACTION_OP_FAILED = 'That did not go through. Check your connection and try again.';
+
+/** Never throws. On failure, `error` is a message to show to the person. */
 export async function postHermesActionOp(
   op: 'undo' | 'approve' | 'reject' | 'share',
   actionId: string,
-): Promise<boolean> {
+): Promise<HermesActionOpResult> {
   const token = await getAccessToken().catch(() => null);
-  if (!token) return false;
+  if (!token) return { ok: false, error: 'Please sign in again.' };
   const res = await fetch(apiUrl('/api/hermes-actions'), {
     method: 'POST',
     headers: {
@@ -87,8 +92,11 @@ export async function postHermesActionOp(
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ op, actionId }),
-  });
-  return res.ok;
+  }).catch(() => null);
+  if (res?.ok) return { ok: true };
+  const body = (await res?.json().catch(() => null)) as { error?: unknown } | null | undefined;
+  const error = typeof body?.error === 'string' && body.error ? body.error : ACTION_OP_FAILED;
+  return { ok: false, error };
 }
 
 export async function deliverMorningNotificationIfAllowed(
