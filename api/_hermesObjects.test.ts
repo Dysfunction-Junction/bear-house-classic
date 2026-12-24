@@ -695,6 +695,34 @@ describe('undo, past places and second names', () => {
     expect(changed(rpc)).toEqual([]);
   });
 
+  it.each([
+    ['Add batteries for the drill to the shopping list', 'the garage', false],
+    ['Add batteries for the drill in the garage to the shopping list', 'the garage', false],
+    ['The drill is in the kitchen', 'the kitchen drawer', false],
+    ['The drill is over there', 'the', false],
+    ['The drill is in the garage', 'the garage', true],
+    ['I moved the drill to the top shelf in the garage', 'top shelf, garage', true],
+    ['the drill is in my desk', 'my desk', true],
+  ])('takes "undo that" after "%s" with the place "%s": %s', async (earlierUserText, place, ok) => {
+    const rpc = fake([item('drill', { place })], undone);
+    expect((await run('undoObjectMove', {}, rpc, 'Undo that', { earlierUserText })).ok).toBe(ok);
+    expect(changed(rpc)).toHaveLength(ok ? 1 : 0);
+  });
+
+  it.each(['clicker', 'shared clicker', 'the shared clicker'])('updates the shared object after its own question, with the name "%s"', async (name) => {
+    const saved = [item('garage remote', { id: 'private-id', private: true }), item('clicker', { otherNames: ['garage remote'] })];
+    const rpc = fake(saved, { hermes_object_remember: { name: 'clicker', previousPlace: 'drawer', private: false, sharedCopy: false } });
+    expect((await run('rememberObject', { name, place: 'table' }, rpc, 'The shared clicker is on the table')).ok).toBe(true);
+    expect(changed(rpc)[0][1]).toMatchObject({ p_name: 'clicker', p_normalized_name: 'clicker', p_private: false });
+  });
+
+  it('shows both places when a shared and a private object have one name, also for part of it', async () => {
+    const rpc = fake([item('car keys', { place: 'safe', private: true }), item('car keys', { place: 'hook' })]);
+    const { result } = await run('findObject', { name: 'keys' }, rpc, 'Where are the keys?');
+    expect(result).toContain('safe');
+    expect(result).toContain('hook');
+  });
+
   it('does not undo a correction that was saved in the same turn', async () => {
     const turn = { forgottenNames: new Set<string>(), askedWhich: false };
     const rpc = fake([item('drill')], { ...undone, hermes_object_remember: { name: 'drill', previousPlace: 'drawer', private: false, sharedCopy: false } });
@@ -710,7 +738,8 @@ describe('undo, past places and second names', () => {
     const rpc = fake([clicker], { hermes_object_remember: { name: 'garage remote', previousPlace: null, private: true, sharedCopy: false } });
     const out = await run('rememberObject', { name: 'garage remote', place: 'my desk', private: true }, rpc, "I hid the garage remote in my desk, don't tell anyone");
     expect(changed(rpc)[0][1]).toMatchObject({ p_normalized_name: 'garage remote', p_private: true });
-    expect(out.result).toContain('forget the shared clicker');
+    expect(out.result).toContain('also a name for the shared clicker');
+    expect(out.result).not.toContain('forget');
   });
 
   it.each([
