@@ -18,7 +18,7 @@ import { authorizeChatTool, type HermesCallerContext } from './_hermesExec.js';
 import { safeActivityText } from './_hermesPrivacy.js';
 import { logError, swallow } from './_log.js';
 import { transitionHermesChatRun } from './_hermesRuns.js';
-import type { HermesActionRow } from './_hermesTypes.js';
+import type { HermesActionRow, HermesChatRunRow, HermesRunStepRow } from './_hermesTypes.js';
 import { changedFields, findNearMatch } from '../src/lib/hermesDedupe.js';
 import { inferDateFromText, parseHouseholdDate } from '../src/lib/householdDates.js';
 
@@ -62,7 +62,7 @@ export interface ChatProposalInput {
 
 export type ChatProposalResult =
   | { status: 200; action: HermesActionRow }
-  | { status: 403 | 409 | 500; error: string };
+  | { status: 403 | 409 | 500 | 503; error: string };
 
 function defaultGenerateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -104,15 +104,29 @@ export async function approveChatProposal(
   const nowIso = new Date(nowMs).toISOString();
 
   const baseLog = { householdId: caller.householdId, actionId: action.id };
-  const step = await getStepByActionId(caller.householdId, action.id).catch(swallow(ROUTE, 'approve.getStep', null, baseLog));
+  // If the state cannot be read, stop. The step may be handled already, or the run cancelled.
+  const lookupFailed: ChatProposalResult = { status: 503, error: 'Could not check this request. Please try again.' };
+  let step: HermesRunStepRow | null;
+  try {
+    step = await getStepByActionId(caller.householdId, action.id);
+  } catch (error) {
+    logError(ROUTE, error, { ...baseLog, op: 'approve.getStep' });
+    return lookupFailed;
+  }
   const log = { ...baseLog, runId: step?.run_id };
   if (step && step.status !== 'awaiting_approval') {
     return { status: 409, error: 'This step is no longer awaiting approval' };
   }
 
-  const run = step?.run_id
-    ? await getChatRun(caller.householdId, step.run_id).catch(swallow(ROUTE, 'approve.getRun', null, log))
-    : null;
+  let run: HermesChatRunRow | null = null;
+  if (step?.run_id) {
+    try {
+      run = await getChatRun(caller.householdId, step.run_id);
+    } catch (error) {
+      logError(ROUTE, error, { ...log, op: 'approve.getRun' });
+      return lookupFailed;
+    }
+  }
   if (run && (run.status === 'cancelled' || run.status === 'failed')) {
     return { status: 409, error: 'This run was cancelled or failed' };
   }
