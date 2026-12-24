@@ -18,7 +18,7 @@ Each phase is one pull request, works on its own, and is used before the next on
 3. Every answer says who reported it and how long ago.
 4. If two objects match, Hermes asks which one.
 5. Lookups are never stored. A run in the same turn gets a fixed goal, not the user's words.
-6. Forget works only when the user's own message says to forget the object by its full name. The model cannot pick a name the user did not say. It removes the object and all its sightings together.
+6. Forget works only when a whole sentence of the user's own message is a command to delete the object by its full name. A question, a quote or a remark such as "I forget where the keys are" deletes nothing. The model cannot pick a name the user did not say. It removes the object and all its sightings together.
 7. The chat server bypasses row-level security, so each database function checks the member's household and role.
 8. A camera sighting is never the current location until a person confirms it.
 
@@ -28,9 +28,10 @@ Each phase is one pull request, works on its own, and is used before the next on
 - Code: `api/_hermesObjects.ts`, called from `api/_hermesChatTurn.ts`.
 - "My keys" from Sam is saved as "Sam's keys", so two adults' keys stay separate.
 - The same report from the same person within 2 minutes counts as a retry and is not added twice.
-- Hermes holds back a save in a private turn, or when the message sounds secret ("don't tell Sam", "this is a surprise"), because phase 1 objects are visible to all adults.
+- Hermes holds back a save in a private turn, or when the message sounds secret ("don't tell Sam", "this is a surprise"). For a short answer such as "the sock drawer" it also checks the message before. The reason is that phase 1 objects are visible to all adults.
 - Known limit: that check reads the user's words. "His gift is in the closet" has no secrecy word, so only the tool instructions stop that save. Phase 3 gives such objects a private place to go.
 - "Spare key" and "spare keys" are one object. "Car" is never given as the answer for "car keys".
+- If the model drops the "my" that the user said, the server puts it back.
 - If a member leaves, shared sightings stay and show "a former member".
 
 Forget does not cover saved chat history on a device, provider backups, or separate items such as a task called "find the keys". The forget reply mentions chat history.

@@ -8,7 +8,7 @@ vi.mock('./_db.js', () => ({
 vi.mock('./_aiKeys.js', () => ({ resolveAiKeys: vi.fn() }));
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
 
-import handler, { buildClaudeRequestBody, ensureAnswerText, TOOL_ONLY_TEXT_FALLBACK } from './chat';
+import handler, { buildClaudeRequestBody, ensureAnswerText, objectOnlyText, TOOL_ONLY_TEXT_FALLBACK } from './chat';
 import { resolveHouseholdId, resolveCallerMember, dbGetHermesModelTier, dbLogHermesRepair, dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -1079,6 +1079,17 @@ describe('POST /api/chat — sealed surface and Gemini repair logging', () => {
       detail: '1 Gemini tool action was rejected or truncated by validation.',
       success: false,
     }));
+  });
+});
+
+describe('objectOnlyText', () => {
+  const find = { type: 'findObject' };
+  it('points at the results only when every action was an object tool that already ran', () => {
+    expect(objectOnlyText({ text: '', actions: [], serverExecutedActions: [find] })).toBe('Here is the result:');
+    expect(objectOnlyText({ text: 'On the desk.', actions: [], serverExecutedActions: [find] })).toBe('On the desk.');
+    expect(objectOnlyText({ text: '', actions: [], serverExecutedActions: [find, { type: 'addTask' }] })).toBe('');
+    expect(objectOnlyText({ text: '', actions: [{}], serverExecutedActions: [find] })).toBe('');
+    expect(objectOnlyText({ text: '', actions: [], serverExecutedActions: [] })).toBe('');
   });
 });
 

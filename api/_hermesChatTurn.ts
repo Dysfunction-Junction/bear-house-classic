@@ -57,6 +57,8 @@ export interface ExecuteHermesChatTurnInput {
   forcePrivateTurn?: boolean;
   /** An earlier step of this turn used an object tool, so the user's words must not be stored. */
   objectTurn?: boolean;
+  /** What the user said just before userText. A short answer can depend on it. */
+  earlierUserText?: string;
 }
 
 export interface ExecuteHermesChatTurnResult {
@@ -258,7 +260,9 @@ export async function executeHermesChatTurn(
         const isRead = action.type === 'findObject';
         if (isRead) hadReads = true;
         try {
-          const outcome = await objectTool(caller, action.type, params, { now: deps.now, userText, privateTurn });
+          const outcome = await objectTool(caller, action.type, params, {
+            now: deps.now, userText, earlierUserText: input.earlierUserText, privateTurn,
+          });
           serverExecutedActions.push({ ...action, ...outcome });
           modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
         } catch (error) {

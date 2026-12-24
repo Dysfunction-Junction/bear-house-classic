@@ -123,7 +123,8 @@ export async function runHermesAgentLoop(
   let turnPrivate = hasPrivateRequest([], input.userText);
   let objectTurn = false;
   let goalNeedsRewrite = false;
-  const forgetsTried = new Set<string>();
+  const forgotten = new Set<string>();
+  const earlierUserText = input.messages.filter((m) => m.role === 'user').slice(-3, -1).map((m) => m.content).join('\n');
   let runId: string | null = null;
   const logFailure = (op: string, error: unknown) =>
     logError('hermes-loop', error, { op, requestId: input.requestId, runId, householdId: input.caller.householdId });
@@ -183,11 +184,13 @@ export async function runHermesAgentLoop(
         break;
       }
       // A repeated forget would report "Forgot keys", then "No saved location for keys".
+      // A failed one may run again, so that a database error does not end in a false "Done".
+      const inBatch = new Set<string>();
       const allowedBatch = step.actions.slice(0, remainingBudget).filter((action) => {
         if (action.type !== 'forgetObject') return true;
         const key = canonicalActionKey(action);
-        if (forgetsTried.has(key)) return false;
-        forgetsTried.add(key);
+        if (forgotten.has(key) || inBatch.has(key)) return false;
+        inBatch.add(key);
         return true;
       });
       if (allowedBatch.length === 0) {
@@ -264,6 +267,7 @@ export async function runHermesAgentLoop(
           deferTransition: true,
           forcePrivateTurn: turnPrivate,
           objectTurn,
+          earlierUserText,
         },
         deps,
       );
@@ -277,6 +281,9 @@ export async function runHermesAgentLoop(
       totalProposalsCreated += turn.proposalsCreated;
       accumulatedPendingProposals.push(...turn.pendingProposals);
       accumulatedServerActions.push(...turn.serverExecutedActions);
+      for (const done of turn.serverExecutedActions) {
+        if (done.type === 'forgetObject' && done.ok) forgotten.add(canonicalActionKey(done));
+      }
       accumulatedRemainingActions.push(...turn.remainingActions);
       for (const [k, rows] of Object.entries(turn.updatedLists)) {
         accumulatedUpdatedLists[k] = rows;
