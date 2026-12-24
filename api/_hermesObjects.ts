@@ -1,7 +1,7 @@
 /**
  * Hermes object memory: where a household object was last seen.
- * Adults only. An object is shared, or private to the adult who saved it; the
- * database hides private ones from everyone else. These tools never create a
+ * An object is shared with the family, or private to the adult who saved it; the
+ * database hides private ones from everyone else. Children use shared ones only. These tools never create a
  * chat run or step, so the object text is stored only in the object tables.
  */
 import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
@@ -105,7 +105,7 @@ const SECRECY = new RegExp([
   /\bso\s+(?:that\s+)?[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\b(?:find|look)\b/,
 ].map((pattern) => pattern.source).join('|'), 'i');
 
-/** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one every adult can see. */
+/** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one the whole family can see. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText);
 
 /** True when the words of the name appear together in the text. */
@@ -215,9 +215,13 @@ export async function executeObjectTool(
   const userText = deps.userText ?? '';
   const asked = keepMine(clean(params.name), userText);
 
-  // The database checks the stored role. This also covers an adult using a child surface.
-  if (!ADULT_ROLES.has(caller.role)) {
-    return { ok: false, kind: 'report', result: 'Only adults can use object locations right now.' };
+  // The database checks the stored role again.
+  const isChild = caller.role === 'child';
+  if (!isChild && !ADULT_ROLES.has(caller.role)) {
+    return { ok: false, kind: 'report', result: 'You cannot use object locations.' };
+  }
+  if (isChild && tool === 'forgetObject') {
+    return { ok: false, kind: 'report', result: 'Nothing was forgotten. Only adults can delete an object. If it moved, tell me where it is now.' };
   }
 
   // Without a name, "my keys" would act on the shared "keys".
@@ -234,14 +238,18 @@ export async function executeObjectTool(
     if (!normalized || !place) {
       return { ok: false, kind: 'write', result: 'Tell me both the object and where it is.' };
     }
+    const isPrivate = Boolean(params.private) || deps.privateTurn === true || soundsSecret(context);
+    if (isChild && isPrivate) {
+      return { ok: false, kind: 'report', result: 'Not saved. Your whole family can see where things are, and this sounds private.' };
+    }
     const saved = (await rpc('hermes_object_remember', {
       ...scope, p_name: name, p_normalized_name: normalized, p_place: place,
-      p_private: Boolean(params.private) || deps.privateTurn === true || soundsSecret(context),
+      p_private: isPrivate,
     })) as { name: string; previousPlace: string | null; private: boolean; sharedCopy: boolean };
     const moved = saved.previousPlace && saved.previousPlace.toLowerCase() !== place.toLowerCase();
     const notes = [
       saved.private ? ' Only you can see this.' : '',
-      saved.sharedCopy ? ` An older shared location for it is still visible to other adults. To delete that one, say "forget the shared ${saved.name}".` : '',
+      saved.sharedCopy ? ` An older shared location for it is still visible to the rest of the family. To delete that one, say "forget the shared ${saved.name}".` : '',
     ].join('');
     return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}${notes && '.'}${notes}` };
   }

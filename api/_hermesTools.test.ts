@@ -6,7 +6,7 @@ describe('HERMES_TOOLS catalog', () => {
     expect(HERMES_TOOLS.length).toBe(33);
   });
 
-  it('exposes the single canonical non-admin allowlist (20 tools)', () => {
+  it('exposes the single canonical non-admin allowlist (22 tools)', () => {
     expect([...NON_ADMIN_ALLOWED_TOOLS].sort()).toEqual([
       'addAppointment',
       'addMealsToShopping',
@@ -28,8 +28,10 @@ describe('HERMES_TOOLS catalog', () => {
       'updateShopping',
       'updateTask',
       'deleteTask',
+      'rememberObject',
+      'findObject',
     ].filter((v, i, a) => a.indexOf(v) === i).sort());
-    expect(NON_ADMIN_ALLOWED_TOOLS.size).toBe(20);
+    expect(NON_ADMIN_ALLOWED_TOOLS.size).toBe(22);
     // Every allowlisted name must be a real tool in the catalog.
     const names = new Set(HERMES_TOOLS.map((t) => t.name));
     for (const name of NON_ADMIN_ALLOWED_TOOLS) {

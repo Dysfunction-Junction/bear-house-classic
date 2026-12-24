@@ -248,3 +248,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Built before the children's phase, so adults can hide something before children can look.
 - Object tools now run before the private-item path in `api/_hermesChatTurn.ts`; that path writes to the family lists and does not know about objects.
 - Migration `20261224160000_hermes_private_objects.sql` must be applied to production before the merge.
+
+## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: children
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 11 files
+- Children can save and find shared objects. They cannot forget one, keep a private one, or learn that a private one exists.
+- `NON_ADMIN_ALLOWED_TOOLS` goes from 20 to 22 tools (`rememberObject`, `findObject`).
+- Migration `20261224170000_hermes_objects_children.sql` must be applied to production before the merge.
