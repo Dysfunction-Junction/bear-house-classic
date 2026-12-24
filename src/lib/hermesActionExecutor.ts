@@ -107,7 +107,7 @@ async function savePrivately(
 
 // What may still run in a reply that also has something private. Everything
 // else could copy the private words somewhere the family can read.
-const SAFE_WITH_PRIVATE = new Set(['queryHousehold', 'controlDevice', 'discoverSmartHome', 'findObject', 'forgetObject']);
+const SAFE_WITH_PRIVATE = new Set(['queryHousehold', 'controlDevice', 'discoverSmartHome', 'rememberObject', 'findObject', 'forgetObject']);
 
 export async function executeAction(
   action: Action,

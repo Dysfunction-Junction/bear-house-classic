@@ -241,3 +241,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - An independent review found that the model could retry a refused forget with a name the user never said. Forget now needs the full name in the user's own message. Secret-sounding saves are held back.
 - The loop now adopts a run that the turn created after the loop's own attempt failed. Before, that run was never finished.
 - Migration `20261224150000_hermes_objects.sql` must be applied to production before the merge.
+
+## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: private objects
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 10 files
+- An adult can keep an object private. Secret-sounding saves, which phase 1 refused, are now saved privately. The filter is inside the database functions.
+- Built before the children's phase, so adults can hide something before children can look.
+- Object tools now run before the private-item path in `api/_hermesChatTurn.ts`; that path writes to the family lists and does not know about objects.
+- Migration `20261224160000_hermes_private_objects.sql` must be applied to production before the merge.

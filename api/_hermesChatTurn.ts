@@ -23,7 +23,7 @@ import {
   type PrivateMember,
   type SavePrivateItemDeps,
 } from './_hermesPrivateCore.js';
-import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL } from './_hermesObjects.js';
+import { executeObjectTool, OBJECT_TOOLS, OBJECT_TURN_GOAL, type ObjectTurnState } from './_hermesObjects.js';
 import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuery.js';
 import { logError } from './_log.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
@@ -59,8 +59,8 @@ export interface ExecuteHermesChatTurnInput {
   objectTurn?: boolean;
   /** What the user said just before userText. A short answer can depend on it. */
   earlierUserText?: string;
-  /** Names already forgotten in this turn, so "forget the keys and the passport" can finish. */
-  forgottenNames?: Set<string>;
+  /** Shared by the steps of one turn. The object tools change it. */
+  objectState?: ObjectTurnState;
 }
 
 export interface ExecuteHermesChatTurnResult {
@@ -71,6 +71,8 @@ export interface ExecuteHermesChatTurnResult {
   serverExecSkipped: boolean;
   modelToolFeedback: string[];
   hadReads: boolean;
+  /** An object tool named a private object, so later steps must not write to shared lists. */
+  touchedPrivate?: boolean;
   sharedSucceeded: number;
   sharedFailed: number;
   nextStepOffset: number;
@@ -247,6 +249,7 @@ export async function executeHermesChatTurn(
   const modelToolFeedback: string[] = [];
   const touchedSharedKeys = new Set<string>();
   let hadReads = false;
+  let touchedPrivate = false;
   let sharedSucceeded = 0;
   let sharedFailed = 0;
   let proposalsCreated = 0;
@@ -257,6 +260,28 @@ export async function executeHermesChatTurn(
     for (let actionIndex = 0; actionIndex < actions.length; actionIndex++) {
       const action = actions[actionIndex];
       const params = action.params ?? {};
+
+      if (OBJECT_TOOLS.has(action.type)) {
+        const isRead = action.type === 'findObject';
+        if (isRead) hadReads = true;
+        try {
+          const outcome = await objectTool(caller, action.type, params, {
+            now: deps.now, userText, earlierUserText: input.earlierUserText, turn: input.objectState,
+          });
+          const { private: isPrivate, ...shown } = outcome;
+          if (isPrivate) touchedPrivate = true;
+          serverExecutedActions.push({ ...action, ...shown });
+          modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
+        } catch (error) {
+          logFailure('objectTool', error, { tool: action.type });
+          const msg = isRead
+            ? 'Could not look up object locations right now.'
+            : 'Could not update that object right now. Please try again.';
+          serverExecutedActions.push({ ...action, result: msg, ok: false, kind: isRead ? 'read' : 'report' });
+          modelToolFeedback.push(`${action.type}: failed — ${msg}`);
+        }
+        continue;
+      }
 
       if (isPrivateAction(params)) {
         if (Object.hasOwn(PRIVATE_UPDATE_LIST_BY_TOOL, action.type)) {
@@ -377,26 +402,6 @@ export async function executeHermesChatTurn(
             kind: 'read',
           });
           modelToolFeedback.push(`queryHousehold: failed — ${msg}`);
-        }
-        continue;
-      }
-
-      if (OBJECT_TOOLS.has(action.type)) {
-        const isRead = action.type === 'findObject';
-        if (isRead) hadReads = true;
-        try {
-          const outcome = await objectTool(caller, action.type, params, {
-            now: deps.now, userText, earlierUserText: input.earlierUserText, forgottenNames: input.forgottenNames,
-          });
-          serverExecutedActions.push({ ...action, ...outcome });
-          modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
-        } catch (error) {
-          logFailure('objectTool', error, { tool: action.type });
-          const msg = isRead
-            ? 'Could not look up object locations right now.'
-            : 'Could not update that object right now. Please try again.';
-          serverExecutedActions.push({ ...action, result: msg, ok: false, kind: isRead ? 'read' : 'report' });
-          modelToolFeedback.push(`${action.type}: failed — ${msg}`);
         }
         continue;
       }
@@ -526,6 +531,7 @@ export async function executeHermesChatTurn(
     serverExecSkipped,
     modelToolFeedback,
     hadReads,
+    touchedPrivate,
     sharedSucceeded,
     sharedFailed,
     nextStepOffset: stepIndex,
