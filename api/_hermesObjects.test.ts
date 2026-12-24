@@ -311,6 +311,7 @@ describe('executeObjectTool', () => {
     ['This is a surprise for Dana', true],
     ['This is a surprise for Dana at Christmas', true],
     ['any gift ideas for Grandma?', null],
+    ['what gift can I make for mom', null],
     ['secret: the ring is in my drawer', true],
     ["Don't tell Dana, her surprise party is on Friday", true],
     ['Dana is not supposed to know what I got her for Christmas', true],
@@ -331,6 +332,7 @@ describe('executeObjectTool', () => {
     ['the shared drive is in the bag', 'drive', ['shared drive'], [], 'ask'],
     ['not the shared watch, my watch is in the bag', 'my watch', ["Sam's watch"], [], 'unchanged'],
     ['not the shared watch, my watch is in the bag', 'watch', ["Sam's watch"], [], 'ask'],
+    ["Not the family's shared watch, the watch is in the bag", 'watch', ["Sam's watch"], [], 'ask'],
     ["It isn't the shared watch", 'watch', ["Sam's watch"], [], 'ask'],
     ['My watch is next to the shared watch, in the bag', 'my watch', ["Sam's watch"], [], 'unchanged'],
     ['the shared watch is in the drawer and mine is in the bag', 'watch', ["Sam's watch"], [], 'ask'],
@@ -352,6 +354,8 @@ describe('executeObjectTool', () => {
 
   it.each([
     ['I got Dana a necklace as a gift', 'it is in the hall closet'],
+    ["I just got Dana's birthday present", "It's a necklace, I put it in the hall closet"],
+    ['I bought a present for Dana', "it's a necklace, it's in the hall closet"],
     ["I hid nothing, but Dana's christmas present came, a necklace", 'the necklace is in the hall closet'],
   ])('remembers that it is a gift: "%s", then "%s"', async (earlierUserText, userText) => {
     const rpc = saving({ name: 'x', previousPlace: null });
