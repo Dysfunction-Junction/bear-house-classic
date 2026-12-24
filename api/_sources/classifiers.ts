@@ -73,13 +73,28 @@ function pantryHas(name: string, pantryNames: readonly string[]): boolean {
   });
 }
 
-function itemLines(text: string): string[] {
+const BILL = /\b(amount due|payment due|total due|balance due|bill is ready|due date)\b/i;
+
+function itemLines(text: string, limit = 8): string[] {
   return text
     .split(/\r?\n/)
     .map((line) => line.replace(/^[\s*\-•]+/, '').trim())
     .filter((line) => line.length >= 3 && line.length <= 60)
     .filter((line) => !DROPPED_LINE.test(line))
     .filter((line) => !/^(subject|from|to|ingredients)\b/i.test(line))
+    .slice(0, limit);
+}
+
+const RECEIPT_NOISE = /^(cash|credit|debit|visa|mastercard|amex|discover|payment|paid|tender|tips?|ebt|snap|store|order|cashier|register|transaction|points|rewards|balance|items?|qty|kroger|safeway|whole foods|instacart)(\s+(card|tend(er)?|due|total|number|no\.?|id|market))?\s*([#:$\d]|$)|^(welcome|hi|hello|dear|view)\b|\b(sub ?total|total|tax|change due|amount due|you owe|savings|you saved|coupons?|discounts?|receipt|thank(s| you)|unsubscribe|grocery|(service|delivery|bag|bottle) (fee|deposit)|fees?)\b|https?:|www\.|@/i;
+const TRAILING_PRICE = /\s*\$?\s*\d{1,4}\.\d{2}(\s*[a-z])?$/i;
+
+/** Item lines of a grocery receipt. A line with a price is an item; without one it is only a guess. */
+function receiptItems(text: string): Array<{ name: string; priced: boolean }> {
+  return itemLines(text, 40)
+    .filter((line) => !RECEIPT_NOISE.test(line))
+    .map((line) => ({ name: line.replace(TRAILING_PRICE, '').trim(), priced: TRAILING_PRICE.test(line) }))
+    // Dates, phone numbers and street addresses start with or are mostly digits.
+    .filter(({ name, priced }) => /[a-z]{3}/i.test(name) && !/\d{1,2}[/:-]\d{2}/.test(name) && (priced || !/^\d{3,}/.test(name)))
     .slice(0, 8);
 }
 
@@ -107,13 +122,14 @@ export function classifyInboundEmail(input: ClassifyEmailInput): ClassifiedEmail
   const lower = combined.toLowerCase();
 
   if (/\b(kroger|safeway|whole foods|instacart|grocery receipt|your grocery)\b/i.test(combined)) {
-    const lines = itemLines(text).filter((line) => !/amount due|receipt|kroger|grocery/i.test(line));
-    const items = (lines.length ? lines : [subject || 'Grocery items']).filter((name) => !pantryHas(name, pantry));
-    if (!items.length) return [];
-    return items.map((name) => hint('addPantry', name, clipQuote(name), 0.9, { category: 'pantry', notes: 'grocery receipt' }));
+    return receiptItems(text)
+      .filter(({ name }) => !pantryHas(name, pantry))
+      // Below 0.85 the household is asked first.
+      .map(({ name, priced }) => hint('addPantry', name, clipQuote(name), priced ? 0.9 : 0.8, { category: 'pantry', notes: 'grocery receipt' }));
   }
 
-  if (/\b(kwh|kilowatt|therms|usage (is|was)|higher than last|usage spike)\b/i.test(combined)) {
+  // A power or gas bill also names its usage. The amount due matters more.
+  if (!BILL.test(lower) && /\b(kwh|kilowatt|therms|usage (is|was)|higher than last|usage spike)\b/i.test(combined)) {
     const quote = sentence(combined, /kwh|therms|higher than last|usage/i);
     return [hint('addTask', 'Utility usage looks high', quote, 0.9, { category: 'Utilities' })];
   }
@@ -169,8 +185,8 @@ export function classifyInboundEmail(input: ClassifyEmailInput): ClassifiedEmail
     return [hint('addTask', subject || 'Keep this receipt', quote, 0.9, { category: 'Receipts' })];
   }
 
-  if (/\b(amount due|payment due|bill is ready|due date)\b/i.test(lower)) {
-    const quote = sentence(combined, /amount due|payment due|due date|bill is ready/i);
+  if (BILL.test(lower)) {
+    const quote = sentence(combined, /amount due|payment due|total due|balance due|due date|bill is ready/i);
     return [hint('addBill', subject || 'Bill due', quote, 0.9, { amount: money(combined), category: 'Bills' })];
   }
 

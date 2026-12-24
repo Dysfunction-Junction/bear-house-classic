@@ -1,12 +1,19 @@
 import type { HermesExtractHint } from '../_hermesTypes.js';
 import { clipQuote } from './quote.js';
-import type { RawObservationInput, SourcePlugin, SourcePollContext } from './types.js';
+import type { RawObservationInput, SourcePlugin, SourcePollContext, SourcePollResult } from './types.js';
 
 export interface CalendarEventFixture {
   id: string;
   title: string;
   date: string;
   provider: 'google_calendar' | 'outlook_calendar';
+}
+
+/** Events from the calendars one household member connected. */
+export interface MemberCalendarEvents {
+  ownerMemberId: string;
+  events: CalendarEventFixture[];
+  needsReconnect: boolean;
 }
 
 function withinTwoWeeks(date: string, localDay: string): boolean {
@@ -18,7 +25,7 @@ function withinTwoWeeks(date: string, localDay: string): boolean {
 }
 
 export function createCalendarSource(deps: {
-  listEvents?: (ctx: SourcePollContext) => Promise<{ events: CalendarEventFixture[]; needsReconnect: boolean }>;
+  listEvents?: (ctx: SourcePollContext) => Promise<MemberCalendarEvents[]>;
 } = {}): SourcePlugin {
   return {
     key: 'calendars_oauth',
@@ -32,38 +39,50 @@ export function createCalendarSource(deps: {
         const { listConnectedCalendarEvents } = await import('./calendarOauth.js');
         return listConnectedCalendarEvents(ctx);
       }
-      const owner = ctx.members.find((m) => m.role === 'superadmin' || m.role === 'admin') ?? ctx.members[0];
-      if (!owner) return [{ status: 'off', ownerMemberId: null, observations: [] }];
-      const { events, needsReconnect } = await deps.listEvents(ctx);
-      if (needsReconnect) return [{ status: 'needs_reconnect', ownerMemberId: owner.id, observations: [] }];
-      const observations: RawObservationInput[] = events
-        .filter((event) => withinTwoWeeks(event.date, ctx.localDay))
-        .map((event) => {
-          const quote = clipQuote(`${event.title} on ${event.date}`);
-          const hint: HermesExtractHint = {
-            action_type: 'addAppointment',
-            title: clipQuote(event.title, 120),
-            quote,
-            confidence: 0.9,
-            amount: null,
-            category: 'Calendar',
-            notes: event.provider,
-          };
-          return {
-            householdId: ctx.householdId,
-            sourceKey: 'calendars_oauth',
-            ownerMemberId: owner.id,
-            externalId: `${event.provider}:${event.id}`,
-            title: hint.title,
-            body: quote,
-            link: null,
-            visibility: 'owner' as const,
-            extractHint: hint,
-          };
-        });
-      return [{ status: 'ok', ownerMemberId: owner.id, observations }];
+      const groups = await deps.listEvents(ctx);
+      const results: SourcePollResult[] = [];
+      for (const { ownerMemberId, events, needsReconnect } of groups) {
+        if (!ctx.members.some((m) => m.id === ownerMemberId)) continue;
+        if (ctx.memberSettingsById.get(ownerMemberId)?.private_mode) continue;
+        // One broken connection must not hide the member's other calendars.
+        if (needsReconnect) results.push({ status: 'needs_reconnect', ownerMemberId, observations: [] });
+        results.push({ status: 'ok', ownerMemberId, observations: toObservations(ctx, ownerMemberId, events) });
+      }
+      return results.length ? results : [{ status: 'off', ownerMemberId: null, observations: [] }];
     },
   };
+}
+
+function toObservations(
+  ctx: SourcePollContext,
+  ownerMemberId: string,
+  events: CalendarEventFixture[],
+): RawObservationInput[] {
+  return events
+    .filter((event) => withinTwoWeeks(event.date, ctx.localDay))
+    .map((event) => {
+      const quote = clipQuote(`${event.title} on ${event.date}`);
+      const hint: HermesExtractHint = {
+        action_type: 'addAppointment',
+        title: clipQuote(event.title, 120),
+        quote,
+        confidence: 0.9,
+        amount: null,
+        category: 'Calendar',
+        notes: event.provider,
+      };
+      return {
+        householdId: ctx.householdId,
+        sourceKey: 'calendars_oauth',
+        ownerMemberId,
+        externalId: `${event.provider}:${event.id}`,
+        title: hint.title,
+        body: quote,
+        link: null,
+        visibility: 'owner' as const,
+        extractHint: hint,
+      };
+    });
 }
 
 export const calendarSourcePlugin = createCalendarSource();

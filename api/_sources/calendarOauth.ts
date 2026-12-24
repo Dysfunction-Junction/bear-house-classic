@@ -1,7 +1,7 @@
 import { decryptSecret, encryptSecret, signGmailState, verifyGmailState } from '../_crypto.js';
 import { supabaseRestUrl, supabaseServiceHeaders } from '../_db.js';
 import type { SourcePollContext, SourcePollResult } from './types.js';
-import { createCalendarSource, type CalendarEventFixture } from './calendarSync.js';
+import { createCalendarSource, type CalendarEventFixture, type MemberCalendarEvents } from './calendarSync.js';
 
 export type CalendarProvider = 'google_calendar' | 'outlook_calendar';
 
@@ -124,15 +124,19 @@ export async function listProviderEvents(
   provider: CalendarProvider,
   accessToken: string,
   localDay: string,
+  timeZone?: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<CalendarEventFixture[]> {
   const start = `${localDay}T00:00:00Z`;
   const endDate = new Date(Date.parse(`${localDay}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
   const end = `${endDate}T23:59:59Z`;
   const url = provider === 'google_calendar'
-    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(start)}&timeMax=${encodeURIComponent(end)}`
+    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(start)}&timeMax=${encodeURIComponent(end)}${timeZone ? `&timeZone=${encodeURIComponent(timeZone)}` : ''}`
     : `https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`;
-  const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+  // Without this Outlook answers in UTC, which puts evening events on the next day.
+  if (provider === 'outlook_calendar' && timeZone) headers.Prefer = `outlook.timezone="${timeZone}"`;
+  const res = await fetchImpl(url, { headers });
   if (!res.ok) throw new Error(`calendar list ${res.status}`);
   const json = await res.json() as {
     items?: Array<{ id?: string; summary?: string; start?: { date?: string; dateTime?: string } }>;
@@ -187,33 +191,60 @@ export async function saveCalendarRefreshToken(row: {
   if (!res.ok) throw new Error(`save calendar connection ${res.status}`);
 }
 
+async function readConnection(
+  connection: ConnectionRow,
+  ctx: SourcePollContext,
+): Promise<{ events: CalendarEventFixture[]; needsReconnect: boolean }> {
+  const reconnect = { events: [], needsReconnect: true };
+  if (connection.status === 'needs_reconnect') return reconnect;
+  let refresh = '';
+  try {
+    refresh = await decryptSecret(connection.refresh_token);
+  } catch {
+    return reconnect;
+  }
+  const token = await exchangeRefreshToken(connection.provider, refresh);
+  if ('reconnect' in token) return reconnect;
+  return {
+    events: await listProviderEvents(connection.provider, token.accessToken, ctx.localDay, ctx.timeZone),
+    needsReconnect: false,
+  };
+}
+
+/** Group by the member who connected each calendar, so nobody's events land on someone else. */
+export async function collectMemberEvents(
+  connections: ConnectionRow[],
+  read: (connection: ConnectionRow) => Promise<{ events: CalendarEventFixture[]; needsReconnect: boolean }>,
+): Promise<MemberCalendarEvents[]> {
+  const byMember = new Map<string, MemberCalendarEvents>();
+  let lastError: unknown;
+  for (const connection of connections) {
+    let result: { events: CalendarEventFixture[]; needsReconnect: boolean };
+    try {
+      result = await read(connection);
+    } catch (e) {
+      lastError = e;
+      console.error('[calendars] one connection failed:', e instanceof Error ? e.message : 'unknown error');
+      continue;
+    }
+    const ownerMemberId = connection.owner_member_id;
+    const group = byMember.get(ownerMemberId) ?? { ownerMemberId, events: [], needsReconnect: false };
+    group.events.push(...result.events);
+    group.needsReconnect ||= result.needsReconnect;
+    byMember.set(ownerMemberId, group);
+  }
+  // Nothing worked: report it, so the pass marks this source as failed.
+  if (lastError !== undefined && byMember.size === 0) throw lastError;
+  return [...byMember.values()];
+}
+
 export async function listConnectedCalendarEvents(ctx: SourcePollContext): Promise<SourcePollResult[]> {
   const plugin = createCalendarSource({
     listEvents: async () => {
-      if (!process.env.ENCRYPTION_KEY) return { events: [], needsReconnect: false };
-      const connections = await listConnections(ctx.householdId);
-      const events: CalendarEventFixture[] = [];
-      let needsReconnect = false;
-      for (const connection of connections) {
-        if (connection.status === 'needs_reconnect') {
-          needsReconnect = true;
-          continue;
-        }
-        let refresh = '';
-        try {
-          refresh = await decryptSecret(connection.refresh_token);
-        } catch {
-          needsReconnect = true;
-          continue;
-        }
-        const token = await exchangeRefreshToken(connection.provider, refresh);
-        if ('reconnect' in token) {
-          needsReconnect = true;
-          continue;
-        }
-        events.push(...await listProviderEvents(connection.provider, token.accessToken, ctx.localDay));
-      }
-      return { events, needsReconnect };
+      if (!process.env.ENCRYPTION_KEY) return [];
+      const connections = (await listConnections(ctx.householdId))
+        .filter((c) => !ctx.memberSettingsById.get(c.owner_member_id)?.private_mode);
+      return collectMemberEvents(connections, (connection) => readConnection(connection, ctx));
     },
   });
   return plugin.poll(ctx);

@@ -220,7 +220,11 @@ export function buildChatRunSummaries(
             (action.decision === 'auto' || action.decision === 'approved') &&
             action.undo_payload !== null
           );
-          const label = buildStepLabel(
+          // A shared run may contain an action that is private to its owner.
+          const hidden = run.owner_member_id !== viewer.id
+            && !!step.action_id
+            && !(action && canMemberSeeAction(viewer, memberSettings, action));
+          const label = hidden ? null : buildStepLabel(
             step.tool_name,
             (action?.payload as Record<string, unknown> | undefined) ?? step.tool_input,
           );
@@ -231,8 +235,8 @@ export function buildChatRunSummaries(
             label,
             status: step.status,
             actionId: step.action_id,
-            targetKey: action?.target_key ?? null,
-            targetItemId: action?.target_item_id ?? null,
+            targetKey: hidden ? null : action?.target_key ?? null,
+            targetItemId: hidden ? null : action?.target_item_id ?? null,
             undoable,
             errorCode: step.error_code,
             startedAt: step.started_at,

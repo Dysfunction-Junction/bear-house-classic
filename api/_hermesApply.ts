@@ -136,11 +136,17 @@ export async function applyHermesAction(
 
   const existingRaw = await getKey(targetKey, input.householdId);
   const existingArr = Array.isArray(existingRaw) ? (existingRaw as Record<string, unknown>[]) : [];
-  const item = buildTargetItem(candidate, effectiveVisibility, promoteSharedList, input.defaultPersonName, nowMs, existingArr);
+  // The Home Assistant webhook adds its task at once. Point to that task; do not add it again.
+  const alertTask = candidate.actionType === 'addTask' && candidate.evidence.external_id.startsWith('ha:')
+    ? existingArr.find((r) => r.completed !== true
+        && String(r.text ?? '').trim().toLowerCase() === candidate.payload.title.trim().toLowerCase())
+    : undefined;
+  const item = alertTask
+    ?? buildTargetItem(candidate, effectiveVisibility, promoteSharedList, input.defaultPersonName, nowMs, existingArr);
   const itemId = String(item.id);
   const previousItem = existingArr.find((r) => r.id === itemId) ?? null;
 
-  await upsertItem(input.householdId, targetKey, item, rowOwnerId);
+  if (!alertTask) await upsertItem(input.householdId, targetKey, item, rowOwnerId);
 
   // Verify by re-reading (PR #77 truth invariant).
   const afterRaw = await getKey(targetKey, input.householdId);
@@ -157,8 +163,9 @@ export async function applyHermesAction(
     ? {
         targetKey,
         itemId,
-        mode: previousItem ? 'restore' : 'remove',
-        previousItem,
+        // Undo on an alert takes its task away. Restoring it would change nothing.
+        mode: previousItem && !alertTask ? 'restore' : 'remove',
+        previousItem: alertTask ? null : previousItem,
       }
     : null;
 

@@ -18,10 +18,11 @@ async function pickupTitles(plugin: Parameters<typeof runSourceThroughNightly>[0
 describe('TEST fixtures for the remaining nightly sources', () => {
   it('produces a pickup from a connected calendar', async () => {
     const titles = await pickupTitles(createCalendarSource({
-      listEvents: async () => ({
+      listEvents: async () => [{
+        ownerMemberId: 'm-parent-a',
         needsReconnect: false,
         events: [{ id: 'TEST-1', title: 'TEST Dentist', date: '2026-12-18', provider: 'google_calendar' }],
-      }),
+      }],
     }));
     expect(titles).toContain('TEST Dentist');
   });
@@ -85,7 +86,7 @@ describe('TEST fixtures for the remaining nightly sources', () => {
     });
     const token = await exchangeRefreshToken('google_calendar', 'refresh', fetchImpl as unknown as typeof fetch);
     expect(token).toEqual({ accessToken: 'access' });
-    const events = await listProviderEvents('google_calendar', 'access', '2026-12-14', fetchImpl as unknown as typeof fetch);
+    const events = await listProviderEvents('google_calendar', 'access', '2026-12-14', 'America/Chicago', fetchImpl as unknown as typeof fetch);
     expect(events[0].title).toBe('TEST Practice');
   });
 });

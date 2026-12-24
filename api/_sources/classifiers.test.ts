@@ -28,6 +28,30 @@ describe('inbound email classifiers', () => {
     expect(rows[0].body).not.toContain(MARKER);
   });
 
+  it('reads a power bill as a bill even when it names the usage', () => {
+    const [row] = classifyInboundEmail({ subject: 'TEST Power', text: 'You used 900 kWh. Amount due $120.50 by January 5, 2027.' });
+    expect(row.hint).toMatchObject({ action_type: 'addBill', amount: 120.5 });
+    const [dated] = classifyInboundEmail({ subject: 'TEST Power', text: 'Amount: $120.50. Due date: January 5, 2027. You used 900 kWh.' });
+    expect(dated.hint.action_type).toBe('addBill');
+    const [usage] = classifyInboundEmail({ subject: 'TEST Power', text: 'Your usage is higher than last month: 900 kWh.' });
+    expect(usage.hint.title).toBe('Utility usage looks high');
+  });
+
+  it('keeps receipt headers, totals and addresses out of the pantry', () => {
+    const text = [
+      'Thank you for shopping', 'Kroger #123', '123 Main Street', '12/14/2026 5:15 PM', 'TEST Milk 2% $3.99',
+      'TEST Bread 2.50 F', 'TEST Oats', 'Subtotal $6.49', 'Sales Tax 0.40', 'TOTAL 6.89', 'VISA 6.89',
+    ].join('\n');
+    const rows = classifyInboundEmail({ subject: 'TEST Kroger receipt', text });
+    expect(rows.map((row) => [row.title, row.hint.confidence])).toEqual([
+      ['TEST Milk 2%', 0.9], ['TEST Bread', 0.9], ['TEST Oats', 0.8],
+    ]);
+    const names = (lines: string[]) => classifyInboundEmail({ subject: 'TEST Kroger receipt', text: lines.join('\n') }).map((row) => row.title);
+    expect(names(['TOTAL 6.89', 'Service fee $3.99', 'Tip $5.00', 'EBT 6.89', 'You owe $12.00', 'Cash 20.00'])).toEqual([]);
+    const real = ['Organic Whole Store Brand Eggs', 'Cash-Back Ground Beef', '100 Calorie Snack Packs', 'Snap Peas', 'Balance Bar', 'Store Brand Eggs'];
+    expect(names(real.map((name) => `${name} 4.00`))).toEqual(real);
+  });
+
   it('turns recipe ingredients into shopping lines', () => {
     const rows = classifyInboundEmail({
       subject: 'TEST banana bread',
