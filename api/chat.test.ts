@@ -1087,6 +1087,8 @@ describe('objectOnlyText', () => {
   it('points at the results only when every action was an object tool that already ran', () => {
     expect(objectOnlyText({ text: '', actions: [], serverExecutedActions: [find] })).toBe('Here is the result:');
     expect(objectOnlyText({ text: 'On the desk.', actions: [], serverExecutedActions: [find] })).toBe('On the desk.');
+    expect(objectOnlyText({ text: 'I kept it private for you.', actions: [], serverExecutedActions: [{ type: 'rememberObject', ok: false }] })).toBe('Here is the result:');
+    expect(objectOnlyText({ text: 'Saved.', actions: [], serverExecutedActions: [{ type: 'rememberObject', ok: true }] })).toBe('Saved.');
     expect(objectOnlyText({ text: '', actions: [], serverExecutedActions: [find, { type: 'addTask' }] })).toBe('');
     expect(objectOnlyText({ text: '', actions: [{}], serverExecutedActions: [find] })).toBe('');
     expect(objectOnlyText({ text: '', actions: [], serverExecutedActions: [] })).toBe('');

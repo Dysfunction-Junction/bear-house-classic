@@ -621,19 +621,26 @@ describe('object tools in a chat turn', () => {
 });
 
 describe('who is offered object tools', () => {
-  const offered = async (over: Record<string, unknown>) => {
+  const build = (over: Record<string, unknown>) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]', { status: 200 })));
-    const context = await buildHermesContext({
+    return buildHermesContext({
       householdId: 'hh-1', viewerMemberId: 'm-sam', callerRole: 'admin', canControlDevices: true,
       surface: 'hermes-chat', enableTools: true, objectMemory: true, modelId: 'm', clientSnapshot: 'x', ...over,
     } as Parameters<typeof buildHermesContext>[0]);
-    return context.tools.map((t) => t.name).filter((name) => OBJECT_TOOLS.has(name));
   };
+  const offered = async (over: Record<string, unknown>) =>
+    (await build(over)).tools.map((t) => t.name).filter((name) => OBJECT_TOOLS.has(name));
 
   it('offers forget only to adults, and nothing when the server loop does not run', async () => {
     expect(await offered({})).toEqual(['rememberObject', 'findObject', 'forgetObject']);
     expect(await offered({ callerRole: 'child' })).toEqual(['rememberObject', 'findObject']);
     expect(await offered({ objectMemory: false })).toEqual([]);
     expect(await offered({ callerRole: 'child', objectMemory: false })).toEqual([]);
+  });
+
+  it('tells the model that a child cannot delete an object, so it does not try another tool', async () => {
+    const rule = 'This user cannot delete a saved object location';
+    expect((await build({ callerRole: 'child' })).system).toContain(rule);
+    expect((await build({})).system).not.toContain(rule);
   });
 });
