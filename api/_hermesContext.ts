@@ -1,6 +1,7 @@
 import { dbGet, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdMemory } from './_db.js';
 import { PRIVATE_CONTEXT_LISTS, filterVisibleFamilyItems, ownerPrivateKey } from './_hermesPrivacy.js';
 import { HERMES_SYSTEM_PROMPT } from './_aiModels.js';
+import { OBJECT_TOOLS } from './_hermesObjects.js';
 import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
 import { HERMES_SNAPSHOT_KEYS } from './_familyKeys.js';
@@ -17,6 +18,8 @@ export interface HermesContextInput {
   clientSnapshot?: string;
   sealedPersona?: string;
   enableTools: boolean;
+  /** True only when the server loop will run the object tools for a known caller. */
+  objectMemory?: boolean;
   neutralMode: boolean;
   requestedRole?: string;
   modelId: string;
@@ -135,6 +138,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const isAdmin = (input.callerRole === 'admin' || input.callerRole === 'superadmin') && !isChild;
   const tools = input.enableTools
     ? HERMES_TOOLS.filter((tool) => {
+      if (OBJECT_TOOLS.has(tool.name)) return input.objectMemory === true && isAdmin;
       if (tool.name === 'controlDevice' || tool.name === 'discoverSmartHome') return input.canControlDevices && !isChild;
       return isAdmin || NON_ADMIN_ALLOWED_TOOLS.has(tool.name);
     })
@@ -170,6 +174,9 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'If asked what model you are running on, answer from "Model this turn" and do not substitute a different model.',
     'If asked what you can do, answer only from the role-scoped capability list below.',
   ].filter(Boolean).join('\n');
+  const objectRule = tools.some((tool) => tool.name === 'findObject')
+    ? 'For any question about where a household object is, call findObject every time. Never answer from earlier messages or MY MEMORY, because the object may have moved or been forgotten. Save object locations with rememberObject, never updateMemory or genericAction.'
+    : '';
   const truthRules = [
     '═══ TRUTH RULES ═══',
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
@@ -183,7 +190,8 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
     'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
     'If a task, shopping item, or activity is already listed, the app updates or skips it instead of duplicating it.',
     'When someone asks for help replying calmly to a tense message (from a teacher, landlord, coworker, family member, or ex), offer a calm rewrite and mention they can open the Calm Reply tool.',
-  ].join('\n');
+    objectRule,
+  ].filter(Boolean).join('\n');
   const neutralHint = input.neutralMode && !isChild
     ? '[Hermes Neutral Co-Parent Mode Active]\nUse brief, informative, friendly, firm (BIFF) language focused only on child logistics. Remove blame, sarcasm, and emotion; do not take sides or use wit. Reply with ONLY the ready-to-send message text: no intro such as "Here is...", no label, and no explanation. Do not invent times or details the user did not give and do not use bracketed placeholders for unknown facts.'
     : '';

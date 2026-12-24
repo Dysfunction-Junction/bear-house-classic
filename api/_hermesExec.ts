@@ -103,7 +103,7 @@ export interface ExecuteChatToolOptions {
 }
 
 /** Tools that may still run in a private turn. Mirrors the browser list. */
-export const SAFE_WITH_PRIVATE_TOOLS = new Set(['queryHousehold', 'controlDevice', 'discoverSmartHome']);
+export const SAFE_WITH_PRIVATE_TOOLS = new Set(['queryHousehold', 'controlDevice', 'discoverSmartHome', 'findObject', 'forgetObject']);
 
 export interface HermesExecDeps {
   getKey?: (key: string, householdId: string) => Promise<unknown>;

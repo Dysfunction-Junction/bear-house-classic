@@ -493,6 +493,39 @@ export const HERMES_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: 'rememberObject',
+    description: 'Save where a household object is now, for example "the spare keys are in the junk drawer". Use it again when the object moves or the saved place was wrong. The whole family can see it, so never use it for anything private, secret, or a hidden gift.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'The object, in the user\'s words. Keep "my" if they said it, e.g. "my passport".' },
+        place: { type: 'string', maxLength: 200, description: 'Where it is, e.g. "junk drawer in the kitchen".' },
+      },
+      required: ['name', 'place'],
+    },
+  },
+  {
+    name: 'findObject',
+    description: 'Look up where a household object was last seen. Leave name out to list every saved object.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'The object, in the user\'s words. Keep "my" if they said it.' },
+      },
+    },
+  },
+  {
+    name: 'forgetObject',
+    description: 'Permanently delete an object and every place it was seen. Use ONLY when the user explicitly asks to forget or delete it. If it moved, use rememberObject instead.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: 80, description: 'The exact saved name of the object.' },
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'markMealCooked',
     description: 'Mark a planned meal as cooked and decrement pantry ingredients.',
     input_schema: {

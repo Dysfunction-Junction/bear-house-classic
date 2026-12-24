@@ -1,0 +1,278 @@
+/**
+ * Hermes object memory: where a household object was last seen.
+ * Phase 1: shared household objects, adults only. These tools never create a
+ * chat run or step, so the object text is stored only in the object tables.
+ */
+import { supabaseRestUrl, supabaseServiceHeaders } from './_db.js';
+import type { HermesCallerContext } from './_hermesExec.js';
+
+export const OBJECT_TOOLS = new Set(['rememberObject', 'findObject', 'forgetObject']);
+
+/** Replaces the user's words as the goal of any run in a turn that uses an object tool. */
+export const OBJECT_TURN_GOAL = 'Object memory turn';
+
+export interface ObjectRecord {
+  id: string;
+  name: string;
+  normalizedName: string;
+  place: string;
+  seenAt: string;
+  reportedBy: string | null;
+}
+
+export interface ObjectToolResult {
+  ok: boolean;
+  result: string;
+  kind: 'write' | 'read' | 'report';
+}
+
+type ObjectCaller = Pick<HermesCallerContext, 'householdId' | 'memberId' | 'memberName' | 'role'>;
+export type ObjectRpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>;
+
+const ADULT_ROLES = new Set(['admin', 'superadmin']);
+const MAX_LISTED = 20;
+
+async function callObjectRpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const res = await fetch(supabaseRestUrl(`rpc/${fn}`), {
+    method: 'POST',
+    headers: supabaseServiceHeaders(),
+    body: JSON.stringify(args),
+  });
+  // Status only: a Postgres error body can repeat the object name into the logs.
+  if (!res.ok) throw new Error(`${fn} failed: ${res.status}`);
+  return res.json();
+}
+
+const clean = (value: unknown): string => String(value ?? '').replace(/\s+/g, ' ').trim();
+
+const singular = (word: string): string => (word.length > 3 ? word.replace(/([^s])s$/, '$1') : word);
+
+/** Lowercase words. Keeps + and # so "C++ book" and "C# book" differ, and marks so non-Latin names survive. */
+const split = (text: string): string[] =>
+  text.normalize('NFKC').toLowerCase().replace(/s['’]s(?![\p{L}\p{N}])/gu, 's').replace(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}+#]+/u).filter(Boolean);
+
+const withoutArticle = (name: string): string => name.replace(/^(?:the|a|an|our)\s+(?=\S)/i, '');
+
+/** The stored key. "The spare keys" and "spare key" are one object. */
+export function normalizeObjectName(name: string): string {
+  const parts = split(withoutArticle(name.trim()));
+  return [...parts.slice(0, -1), ...parts.slice(-1).map(singular)].join(' ');
+}
+
+const isMine = (name: string): boolean => /^my\s+\S/i.test(name);
+
+/** "my keys" from Sam becomes "Sam's keys", so two adults' keys stay separate. */
+export function resolveObjectName(raw: unknown, memberName: string | undefined): string {
+  const name = clean(raw);
+  const owner = clean(memberName);
+  return isMine(name) && owner ? name.replace(/^my\s+/i, () => `${owner}'s `) : name;
+}
+
+const words = (text: string): string[] => split(text).map(singular);
+const covers = (a: string[], b: string[]): boolean => b.every((w) => a.includes(w));
+
+/**
+ * matches: the exact name, or every object whose name contains all the words asked for.
+ * similar: objects that share only part of the question ("car" for "car keys"). Never an answer.
+ */
+export function matchObjects(
+  raw: unknown,
+  memberName: string | undefined,
+  objects: ObjectRecord[],
+): { matches: ObjectRecord[]; similar: ObjectRecord[] } {
+  const plain = clean(raw).replace(/^my\s+(?=\S)/i, '');
+  for (const name of [resolveObjectName(raw, memberName), plain]) {
+    const exact = objects.filter((o) => o.normalizedName === normalizeObjectName(name));
+    if (exact.length) return { matches: exact, similar: [] };
+  }
+  const asked = words(normalizeObjectName(plain));
+  if (!asked.length) return { matches: [], similar: [] };
+  const matches = objects.filter((o) => covers(words(o.normalizedName), asked));
+  return { matches, similar: matches.length ? [] : objects.filter((o) => covers(asked, words(o.normalizedName))) };
+}
+
+const NOT = String.raw`\b(?:\w+n['’]t|(?:do|does|did|ca|wo|should|could|must)nt|can\s?not|not|never|no\s?one|nobody)`;
+const SECRECY = new RegExp([
+  /\bprivate(?:ly)?\b(?!\s+(?:school|lesson|practice|parking|property))/.source,
+  /\b(?:secret(?:ly|s)?|surprise|confidential|hush|sh{2,}|hid(?:e|es|ing|den)?|peek(?:ing)?)\b/.source,
+  /\bkeep\b[^.?!\n]{0,20}\bquiet\b/.source,
+  /\bbetween\s+(?:us|you\s+and\s+me|me\s+and\s+you)\b/.source,
+  /\bto\s+(?:yourself|ourselves|myself)\b/.source,
+  /\b(?:do\s+not|don['’]?t|never)\s+(?:ever\s+)?(?:let(?!\s+me\b)|tell|show|mention|say)\b/.source,
+  /\b(?:do\s+not|don['’]?t|never)\s+want\b[^.?!\n]{0,40}\b(?:know|see|find|finding)\b/.source,
+  String.raw`${NOT}\b[^.?!\n]{0,30}\b(?:tell(?!\s+you\b)|finds?\s+out)\b`,
+  // "I don't know where it was" is about the speaker. "I never want Sam to know" is not.
+  String.raw`(?<!\b(?:i|we|you)\s+(?:(?:do|did|can|could)\s+)?)${NOT}\s+(?:know|see)s?\b`,
+  String.raw`${NOT}\s+(?!know|see)\w[^.?!\n]{0,30}\b(?:know|see)s?\b`,
+  String.raw`\b(?:(?:must|should)(?:n['’]?t|\s+not)|not\s+supposed\s+to)\b[^.?!\n]{0,15}\bfind\b`,
+  String.raw`\b(?:so|where|somewhere)\s+(?:that\s+)?(?!i\b|we\b)[^.?!\n]{0,30}(?:n['’]t|\bnot|\bnever)\b[^.?!\n]{0,15}\bfind\b`,
+].join('|'), 'i');
+
+/** Wider than hasPrivateRequest on purpose: holding back a save is safer than showing it to every adult. */
+export const soundsSecret = (userText: string): boolean => SECRECY.test(userText);
+
+/** True when the words of the name appear together in the text. */
+function mentions(text: string, name: string): boolean {
+  const said = words(text);
+  const wanted = words(name);
+  return said.some((_, i) => wanted.every((w, k) => said[i + k] === w));
+}
+
+/** The model can drop "my". Put it back when the user only ever said "my keys", or "keys" would mean the shared keys. */
+function keepMine(name: string, text: string): string {
+  if (!name || isMine(name) || !mentions(text, name)) return name;
+  const said = words(text);
+  const wanted = words(name);
+  const always = said.every((_, i) => !wanted.every((w, k) => said[i + k] === w) || said[i - 1] === 'my');
+  return always ? `my ${name}` : name;
+}
+
+const FORGET_MESSAGE = new RegExp([
+  /^\s*((?:(?:ok|okay|yes|yeah|hey|hi|please|now|actually|also|and|then|just|hermes|go\s+ahead\s+and|(?:can|could|would|will)\s+you|you\s+can|i(?:['’]d|\s+would)\s+like\s+you\s+to|i\s+(?:want|need)\s+you\s+to)[\s,.!]+)*)/,
+  /(?:forget|delete|remove|erase|get\s+rid\s+of)\s+([\s\S]+?)([\s.!?]*)$/,
+].map((pattern) => pattern.source).join(''), 'i');
+const POLITE_END = /[\s,.!]+(?:please|now|too|also|thanks|thank\s+you|completely|permanently|entirely|for\s+(?:me|good)|anymore|hermes|from\s+(?:your|the)\s+memory)$/i;
+
+/**
+ * The ways to read what a message asks to forget. Empty unless the whole message
+ * is one command, so nothing before or after it can cancel or change it.
+ */
+function forgetPhrases(userText: string): string[] {
+  // A command is short. The limit also keeps the pattern fast on a very long message.
+  if (userText.length > 500) return [];
+  const [, opening = '', rest = '', end = ''] = userText.match(FORGET_MESSAGE) ?? [];
+  if (!rest || (end.includes('?') && !/please|(?:can|could|would|will)\s+you/i.test(opening))) return [];
+  const phrases = [rest];
+  for (let last = rest; POLITE_END.test(last);) phrases.push(last = last.replace(POLITE_END, ''));
+  return phrases.flatMap((phrase) => {
+    const where = phrase.match(/^where\s+(.+?)\s+(?:are|is|was|were)$/i);
+    return where ? [phrase, where[1]] : [phrase];
+  });
+}
+
+/**
+ * True only when the user's whole message is a command to forget this object by its
+ * full name. The model picks the tool input, and it does retry a refused "keys"
+ * with "Dana's keys", so a loose match here would delete something nobody named.
+ */
+export function userAskedToForget(
+  userText: string,
+  normalizedName: string,
+  memberName: string | undefined,
+  savedNames: string[] = [normalizedName],
+): boolean {
+  const key = (phrase: string) => normalizeObjectName(resolveObjectName(phrase, memberName));
+  const phrases = forgetPhrases(userText);
+  // The longest reading that is a saved name wins, so "salt and pepper shakers" is not "salt".
+  const whole = phrases.map(key).find((phrase) => savedNames.includes(phrase));
+  if (whole !== undefined) return whole === normalizedName;
+  return phrases.some((phrase) => {
+    const parts = phrase.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(key);
+    return parts.every((part) => savedNames.includes(part)) && parts.includes(normalizedName);
+  });
+}
+
+export function formatAge(seenAt: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(seenAt)) / 60_000);
+  const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (!Number.isFinite(minutes)) return 'at an unknown time';
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return ago(minutes, 'minute');
+  if (minutes < 48 * 60) return ago(Math.floor(minutes / 60), 'hour');
+  return ago(Math.floor(minutes / (24 * 60)), 'day');
+}
+
+const describe = (o: ObjectRecord, now: number): string =>
+  `${o.name}: ${o.place} (${o.reportedBy ?? 'a former member'} said so ${formatAge(o.seenAt, now)})`;
+
+const nameList = (objects: ObjectRecord[]): string => {
+  const more = objects.length - MAX_LISTED;
+  return objects.slice(0, MAX_LISTED).map((o) => o.name).join(', ') + (more > 0 ? `, and ${more} more` : '');
+};
+
+export async function executeObjectTool(
+  caller: ObjectCaller,
+  tool: string,
+  params: Record<string, unknown>,
+  deps: { rpc?: ObjectRpc; now?: () => number; userText?: string; earlierUserText?: string; forgottenNames?: Set<string> } = {},
+): Promise<ObjectToolResult> {
+  const rpc = deps.rpc ?? callObjectRpc;
+  const now = (deps.now ?? Date.now)();
+  const scope = { p_household_id: caller.householdId, p_member_id: caller.memberId };
+  const userText = deps.userText ?? '';
+  const named = withoutArticle(clean(params.name));
+  const earlier = deps.earlierUserText ?? '';
+  // "In the car" answers "Where did I put my keys?", so that message says whose keys they are.
+  const asked = keepMine(named, mentions(userText, named) ? userText : earlier);
+
+  // The database checks the stored role. This also covers an adult using a child surface.
+  if (!ADULT_ROLES.has(caller.role)) {
+    return { ok: false, kind: 'report', result: 'Only adults can use object locations right now.' };
+  }
+
+  // Without a name, "my keys" would act on the shared "keys".
+  if (tool !== 'findObject' && isMine(asked) && !clean(caller.memberName)) {
+    return { ok: false, kind: 'report', result: 'Nothing was changed. I could not check your name just now, so I cannot tell which one is yours.' };
+  }
+
+  if (tool === 'rememberObject') {
+    // An earlier message counts if it is about the same object, or if this one does not name it.
+    const context = mentions(userText, named) && !mentions(earlier, named) ? userText : `${earlier}\n${userText}`;
+    if (soundsSecret(context)) {
+      return { ok: false, kind: 'report', result: 'Not saved. Every adult here can see object locations, and this sounds private.' };
+    }
+    const name = resolveObjectName(asked, caller.memberName);
+    const place = clean(params.place);
+    const normalized = normalizeObjectName(name);
+    if (!normalized || !place) {
+      return { ok: false, kind: 'write', result: 'Tell me both the object and where it is.' };
+    }
+    const saved = (await rpc('hermes_object_remember', {
+      ...scope, p_name: name, p_normalized_name: normalized, p_place: place,
+    })) as { name: string; previousPlace: string | null };
+    const moved = saved.previousPlace && saved.previousPlace.toLowerCase() !== place.toLowerCase();
+    return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}` };
+  }
+
+  const objects = (await rpc('hermes_object_list', scope)) as ObjectRecord[];
+
+  if (tool === 'findObject') {
+    if (!asked) {
+      if (!objects.length) return { ok: true, kind: 'read', result: 'No object locations are saved yet.' };
+      const more = objects.length - MAX_LISTED;
+      const lines = objects.slice(0, MAX_LISTED).map((o) => describe(o, now));
+      return { ok: true, kind: 'read', result: lines.join('\n') + (more > 0 ? `\nAnd ${more} more.` : '') };
+    }
+    const { matches: found, similar } = matchObjects(asked, caller.memberName, objects);
+    // Not found and ambiguous are successful lookups. A failure here would trip the loop's failure limit.
+    if (!found.length) return { ok: true, kind: 'read', result: `No saved location for ${asked}.${similar.length ? ` Similar names: ${nameList(similar)}.` : ''}` };
+    if (found.length > 1) return { ok: true, kind: 'read', result: `More than one match. Which one: ${nameList(found)}?` };
+    return { ok: true, kind: 'read', result: describe(found[0], now) };
+  }
+
+  if (tool === 'forgetObject') {
+    const wanted = normalizeObjectName(resolveObjectName(asked, caller.memberName));
+    const target = objects.find((o) => o.normalizedName === wanted);
+    if (!target || !userAskedToForget(userText, target.normalizedName, caller.memberName, [...objects.map((o) => o.normalizedName), ...(deps.forgottenNames ?? [])])) {
+      const { matches, similar } = matchObjects(asked, caller.memberName, objects);
+      const near = matches.length ? matches : similar;
+      return {
+        ok: false,
+        kind: 'report',
+        result: near.length
+          ? `Nothing was forgotten. To delete one, send only "forget" and its full name: ${nameList(near)}.`
+          : `Nothing was forgotten. No saved location for ${asked || 'that'}.`,
+      };
+    }
+    const deleted = await rpc('hermes_object_forget', { ...scope, p_object_id: target.id });
+    deps.forgottenNames?.add(target.normalizedName);
+    if (deleted !== true) return { ok: false, kind: 'report', result: `${target.name} was already forgotten.` };
+    return {
+      ok: true,
+      kind: 'report',
+      result: `Forgot ${target.name} and everywhere it was seen. Earlier chat messages may still mention it.`,
+    };
+  }
+
+  return { ok: false, kind: 'report', result: 'Unknown object tool.' };
+}

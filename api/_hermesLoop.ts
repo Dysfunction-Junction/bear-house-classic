@@ -10,9 +10,10 @@ import {
   type ServerExecutedAction,
 } from './_hermesChatTurn.js';
 import { KEY_BY_TOOL, type HermesCallerContext } from './_hermesExec.js';
+import { OBJECT_TOOLS, OBJECT_TURN_GOAL } from './_hermesObjects.js';
 import { SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { logError } from './_log.js';
-import { createHermesChatRun, transitionHermesChatRun } from './_hermesRuns.js';
+import { createHermesChatRun, setHermesChatRunGoal, transitionHermesChatRun } from './_hermesRuns.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
 export const HERMES_LOOP_LIMITS = {
@@ -101,6 +102,7 @@ export async function runHermesAgentLoop(
   const now = deps.now ?? Date.now;
   const createRun = deps.createRun ?? createHermesChatRun;
   const transitionRun = deps.transitionRun ?? transitionHermesChatRun;
+  const setRunGoal = deps.setRunGoal ?? setHermesChatRunGoal;
   const startedAt = now();
 
   const workingMessages = input.messages.map((m) => ({ ...m }));
@@ -119,6 +121,11 @@ export async function runHermesAgentLoop(
   let totalProposalsCreated = 0;
   const accumulatedPendingProposals: Array<{ actionId: string; stepId: string | null; toolName: string; label: string }> = [];
   let turnPrivate = hasPrivateRequest([], input.userText);
+  let objectTurn = false;
+  let goalNeedsRewrite = false;
+  const forgotten = new Set<string>();
+  const forgottenNames = new Set<string>();
+  const earlierUserText = input.messages.filter((m) => m.role === 'user').slice(-3, -1).map((m) => m.content).join('\n');
   let runId: string | null = null;
   const logFailure = (op: string, error: unknown) =>
     logError('hermes-loop', error, { op, requestId: input.requestId, runId, householdId: input.caller.householdId });
@@ -177,7 +184,20 @@ export async function runHermesAgentLoop(
         loopStopReason = 'max_tool_calls';
         break;
       }
-      const allowedBatch = step.actions.slice(0, remainingBudget);
+      // A repeated forget would report "Forgot keys", then "No saved location for keys".
+      // A failed one may run again, so that a database error does not end in a false "Done".
+      const inBatch = new Set<string>();
+      const allowedBatch = step.actions.slice(0, remainingBudget).filter((action) => {
+        if (action.type !== 'forgetObject') return true;
+        const key = canonicalActionKey(action);
+        if (forgotten.has(key) || inBatch.has(key)) return false;
+        inBatch.add(key);
+        return true;
+      });
+      if (allowedBatch.length === 0) {
+        loopStopReason = 'completed';
+        break;
+      }
 
       let hitRepeat = false;
       for (const action of allowedBatch) {
@@ -196,6 +216,18 @@ export async function runHermesAgentLoop(
 
       turnPrivate = turnPrivate || hasPrivateRequest(allowedBatch, input.userText);
 
+      if (!objectTurn && allowedBatch.some((a) => OBJECT_TOOLS.has(a.type))) {
+        objectTurn = true;
+        if (runId) {
+          // An earlier step already stored the user's words as the goal.
+          await setRunGoal(input.caller.householdId, runId, OBJECT_TURN_GOAL)
+            .catch((error) => {
+              goalNeedsRewrite = true;
+              logFailure('setRunGoal', error);
+            });
+        }
+      }
+
       const batchNeedsRun =
         !runId &&
         !runCreationFailed &&
@@ -209,7 +241,9 @@ export async function runHermesAgentLoop(
         try {
           const goal = turnPrivate
             ? 'Private chat turn'
-            : (input.userText.trim() || 'Hermes chat turn').slice(0, 4000);
+            : objectTurn
+              ? OBJECT_TURN_GOAL
+              : (input.userText.trim() || 'Hermes chat turn').slice(0, 4000);
           const run = await createRun({
             caller: input.caller,
             goal,
@@ -233,10 +267,15 @@ export async function runHermesAgentLoop(
           stepOffset,
           deferTransition: true,
           forcePrivateTurn: turnPrivate,
+          objectTurn,
+          earlierUserText,
+          forgottenNames,
         },
         deps,
       );
 
+      // The turn retries run creation after a failure here. Adopt that run so it is finished too.
+      runId = runId ?? turn.runId;
       stepOffset = turn.nextStepOffset;
       totalToolCalls += allowedBatch.length;
       totalSharedSucceeded += turn.sharedSucceeded;
@@ -244,6 +283,9 @@ export async function runHermesAgentLoop(
       totalProposalsCreated += turn.proposalsCreated;
       accumulatedPendingProposals.push(...turn.pendingProposals);
       accumulatedServerActions.push(...turn.serverExecutedActions);
+      for (const done of turn.serverExecutedActions) {
+        if (done.type === 'forgetObject' && done.ok) forgotten.add(canonicalActionKey(done));
+      }
       accumulatedRemainingActions.push(...turn.remainingActions);
       for (const [k, rows] of Object.entries(turn.updatedLists)) {
         accumulatedUpdatedLists[k] = rows;
@@ -286,6 +328,10 @@ export async function runHermesAgentLoop(
       );
     }
   } finally {
+    if (runId && goalNeedsRewrite) {
+      await setRunGoal(input.caller.householdId, runId, OBJECT_TURN_GOAL)
+        .catch((error) => logFailure('setRunGoalRetry', error));
+    }
     if (runId) {
       if (totalProposalsCreated > 0) {
         await transitionRun({

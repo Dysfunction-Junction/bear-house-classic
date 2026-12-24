@@ -495,6 +495,7 @@ export async function dbUpdateHermesChatRun(
   runId: string,
   patch: Partial<Pick<
     HermesChatRunRow,
+    | 'goal'
     | 'status'
     | 'wait_reason'
     | 'current_step'

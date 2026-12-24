@@ -233,3 +233,11 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Verified: `npm run typecheck`, `npm run lint`, `npm run check:api`, `npm run eval:hermes:validate` (53 valid / 16 critical), `npm run build`, and full Vitest (`NODE_OPTIONS=--no-experimental-webstorage`) **`205/205` files, `1,975/1,975` tests passed**.
 - Triad diff review (`gpt-6-astra` failover): fixed initial read error boundary (`502`), non-string rename rejection, ambiguous-match `409`/clarification, authoritative `upsertItem` cache return, compensating recipient rollback, UI edit-session lock/IME composition guard, and added regression tests. Note: `family_data` read-modify-upsert atomicity matches existing `complete`/`delete` in `api/hermes-private.ts` (a transactional SQL RPC migration would be a separate follow-up).
 - Still open outside this PR: merging PR #111/#112 (Dependabot) and this PR, applying the 4 Dec 14 Supabase migrations (`20261214120000`–`20261214150000`), and optional metered Claude-tier evals.
+
+## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory, phase 1
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 17 files
+- Adults can save, move, find, list and forget shared household objects in chat. Plan and phases: `docs/HERMES_OBJECT_MEMORY_PLAN_2026-12-24.md`. Branch `feat/hermes-object-memory`; not merged or deployed.
+- Object text is stored only in `hermes_objects` and `hermes_object_sightings`. A run in the same turn gets a fixed goal instead of the user's words.
+- An independent review found that the model could retry a refused forget with a name the user never said. Forget now needs the full name in the user's own message. Secret-sounding saves are held back.
+- The loop now adopts a run that the turn created after the loop's own attempt failed. Before, that run was never finished.
+- Migration `20261224150000_hermes_objects.sql` must be applied to production before the merge.

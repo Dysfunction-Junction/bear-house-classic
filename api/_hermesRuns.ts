@@ -126,6 +126,12 @@ export async function transitionHermesChatRun(
   return updated;
 }
 
+/** Replace the stored user text of an active run, for a turn whose words must not be kept. */
+export async function setHermesChatRunGoal(householdId: string, runId: string, goal: string): Promise<void> {
+  const updated = await dbUpdateHermesChatRun(householdId, runId, { goal }, 'active');
+  if (!updated) throw new Error('Hermes chat run goal updated no row');
+}
+
 export function canMemberSeeChatRun(
   viewer: { id: string; role: string },
   run: Pick<HermesChatRunRow, 'owner_member_id' | 'visibility'>,
