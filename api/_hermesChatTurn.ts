@@ -59,6 +59,8 @@ export interface ExecuteHermesChatTurnInput {
   objectTurn?: boolean;
   /** What the user said just before userText. A short answer can depend on it. */
   earlierUserText?: string;
+  /** Names already forgotten in this turn, so "forget the keys and the passport" can finish. */
+  forgottenNames?: Set<string>;
 }
 
 export interface ExecuteHermesChatTurnResult {
@@ -383,7 +385,9 @@ export async function executeHermesChatTurn(
         const isRead = action.type === 'findObject';
         if (isRead) hadReads = true;
         try {
-          const outcome = await objectTool(caller, action.type, params, { now: deps.now, userText, earlierUserText: input.earlierUserText });
+          const outcome = await objectTool(caller, action.type, params, {
+            now: deps.now, userText, earlierUserText: input.earlierUserText, forgottenNames: input.forgottenNames,
+          });
           serverExecutedActions.push({ ...action, ...outcome });
           modelToolFeedback.push(`${action.type}: ${outcome.ok ? 'verified' : 'failed'} — ${outcome.result}`);
         } catch (error) {

@@ -56,7 +56,6 @@ describe('object names', () => {
     ['forget the keys', 'keys'],
     ['Please delete the spare keys, thanks', 'spare keys'],
     ['Can you delete the spare keys?', 'spare keys'],
-    ['never mind, forget the keys', 'keys'],
     ['get rid of the spare keys for me', 'spare keys'],
     ['forget my keys', "Sam's keys"],
     ["forget James' keys", "James's keys"],
@@ -87,6 +86,10 @@ describe('object names', () => {
     ['I forget where the keys are', 'keys'],
     ['Did you delete the keys?', 'keys'],
     ['delete the keys?', 'keys'],
+    ['Delete the keys?!', 'keys'],
+    ['You can delete the keys?', 'keys'],
+    ['never mind, forget the keys', 'keys'],
+    [`delete the keys${' '.repeat(8000)}x`, 'keys'],
     ['What happens if I delete the keys?', 'keys'],
     ['Dana said "forget the keys"', 'keys'],
     ["you shouldn't delete the keys", 'keys'],
@@ -128,6 +131,8 @@ describe('object names', () => {
     "We can't let Sam find out: the ring is in the closet",
     'I never want Sam to know the ring is in the closet',
     'Shh, the ring is in the closet',
+    "I put the ring in the closet where Sam won't find it",
+    'Sam is not supposed to find the ring in the closet',
     'keep it quiet, the ring is in the closet',
     'he must not find it, the ring is in the closet',
   ])('treats as secret: %s', (text) => expect(soundsSecret(text)).toBe(true));
@@ -140,6 +145,7 @@ describe('object names', () => {
     "I don't know if I told you, but the ladder is in the garage",
     'I do not know who moved it, but the ladder is in the garage',
     'The private school forms are in the desk',
+    "I couldn't find the scissors, they're in the drawer",
     "I put the keys on the hook so I don't have to look for them",
     "If you can't see it, the drill is behind the paint",
   ])('treats as ordinary: %s', (text) => expect(soundsSecret(text)).toBe(false));
@@ -183,6 +189,21 @@ describe('executeObjectTool', () => {
     expect(rpc).toHaveBeenLastCalledWith('hermes_object_forget', expect.objectContaining({ p_object_id: 'id-spare keys' }));
   });
 
+  it('finishes a request to forget two objects', async () => {
+    const forgottenNames = new Set<string>();
+    const saved = [obj('keys'), obj('passport')];
+    const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
+      if (fn === 'hermes_object_list') return [...saved];
+      saved.splice(saved.findIndex((o) => o.id === args.p_object_id), 1);
+      return true;
+    });
+    for (const name of ['keys', 'passport']) {
+      const out = await executeObjectTool(caller, 'forgetObject', { name }, { rpc, userText: 'forget the keys and the passport', forgottenNames });
+      expect(out.ok).toBe(true);
+    }
+    expect(saved).toEqual([]);
+  });
+
   it('does not let the model pick a name the user did not say', async () => {
     const rpc = vi.fn().mockResolvedValue([obj("Sam's keys"), obj("Dana's keys")]);
     expect((await run1('forgetObject', { name: "Dana's keys" }, rpc, caller, 'forget the keys')).ok).toBe(false);
@@ -203,6 +224,8 @@ describe('executeObjectTool', () => {
     expect(rpc).toHaveBeenCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams key' }));
     const found = await run1('findObject', { name: 'keys' }, vi.fn().mockResolvedValue([obj('keys', 'hook'), obj("Sam's keys", 'car')]), caller, 'where are my keys?');
     expect(found.result).toContain("Sam's keys: car");
+    await run1('rememberObject', { name: 'the keys', place: 'car' }, rpc, caller, 'My keys are in the car');
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'sams key' }));
     await run1('rememberObject', { name: 'keys', place: 'hook' }, rpc, caller, 'my keys are in my bag and the keys are on the hook');
     expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_normalized_name: 'key' }));
     await executeObjectTool(caller, 'rememberObject', { name: 'keys', place: 'car' }, { rpc, userText: 'in the car', earlierUserText: 'Where did I put my keys?' });

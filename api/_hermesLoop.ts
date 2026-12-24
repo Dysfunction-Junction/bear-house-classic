@@ -124,6 +124,7 @@ export async function runHermesAgentLoop(
   let objectTurn = false;
   let goalNeedsRewrite = false;
   const forgotten = new Set<string>();
+  const forgottenNames = new Set<string>();
   const earlierUserText = input.messages.filter((m) => m.role === 'user').slice(-3, -1).map((m) => m.content).join('\n');
   let runId: string | null = null;
   const logFailure = (op: string, error: unknown) =>
@@ -268,6 +269,7 @@ export async function runHermesAgentLoop(
           forcePrivateTurn: turnPrivate,
           objectTurn,
           earlierUserText,
+          forgottenNames,
         },
         deps,
       );
