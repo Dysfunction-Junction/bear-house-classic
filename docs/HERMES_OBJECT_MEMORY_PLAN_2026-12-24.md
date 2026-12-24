@@ -81,7 +81,6 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - A secrecy request makes the next save private too, even if it is about something else. The reply says so.
 - "My keys are in the shared keys bowl" can save a shared copy, because it contains the words "shared keys".
 - "Don't tell Dana" on an earlier line of a long message is missed if the next message names a new object.
-
 - If your private "keys" and a shared object's second name "ring" are different things, a private report of the ring moves your keys. The reply names the object and its old place, and "undo" takes it back.
 
 ## Before starting phase 5

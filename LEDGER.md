@@ -261,6 +261,7 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 ## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: undo, past places, second names
 **Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 11 files
 - Adults can undo the newest report of an object, list its last 10 places, and give it up to 5 second names. PR #124.
+- PR #125, found in the live browser test: a hidden object with two names keeps one private note, and both names find it.
 - Undo sends the ID of the report the user was looking at, so a newer report from someone else is never removed.
 - Phase 5 (camera) is not started: it needs Home Assistant, which is down.
 - Migration `20261224180000_hermes_object_history.sql` goes to production before the merge.
