@@ -633,6 +633,153 @@ describe('object tools in a chat turn', () => {
   });
 });
 
+describe('undo, past places and second names', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+  const item = (name: string, over: Partial<ObjectRecord> = {}): ObjectRecord =>
+    ({ ...obj(name, 'drawer'), sightingId: 7, reportedByMe: true, seenAt: at(5), ...over });
+  const fake = (saved: ObjectRecord[], results: Record<string, unknown> = {}) =>
+    vi.fn(async (fn: string, _args: Record<string, unknown>): Promise<unknown> => (fn === 'hermes_object_list' ? saved : results[fn]));
+  const run = (tool: string, params: Record<string, unknown>, rpc: ReturnType<typeof fake>, userText: string, over = {}) =>
+    executeObjectTool(caller, tool, params, { rpc, userText, now: () => now, ...over });
+  const undone = { hermes_object_undo: { status: 'undone', place: 'hook', seenAt: at(3000), reportedBy: 'Alex' } };
+  const changed = (rpc: ReturnType<typeof fake>) => rpc.mock.calls.filter(([fn]) => fn !== 'hermes_object_list');
+
+  it('undoes the newest report and says what counts again', async () => {
+    const rpc = fake([item('keys')], undone);
+    const out = await run('undoObjectMove', { name: 'keys' }, rpc, 'Undo the last move of the keys');
+    expect(out).toMatchObject({ ok: true, result: 'Removed the report "drawer". keys: hook (Alex said so 2 days ago)' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_undo', expect.objectContaining({ p_object_id: 'id-keys', p_sighting_id: 7 }));
+  });
+
+  it.each([
+    ['The keys are in the car', 'keys'],
+    ["Don't undo the keys", 'keys'],
+    ['Did you undo the keys?', 'keys'],
+    ['Put the keys back to the drawer', 'keys'],
+  ])('does not undo for "%s"', async (userText, name) => {
+    const rpc = fake([item('keys')], undone);
+    expect((await run('undoObjectMove', { name }, rpc, userText)).ok).toBe(false);
+    expect(changed(rpc)).toEqual([]);
+  });
+
+  it('takes "undo that" as your own newest report, never what the model picked', async () => {
+    const mine = item('remote', { seenAt: at(10) });
+    const theirs = item('keys', { reportedByMe: false, seenAt: at(1) });
+    const first = fake([theirs, mine], undone);
+    expect((await run('undoObjectMove', {}, first, 'undo that')).ok).toBe(true);
+    expect(changed(first)[0][1].p_object_id).toBe('id-remote');
+
+    for (const [saved, params] of [
+      [[theirs, mine], { name: 'keys' }],
+      [[theirs], {}],
+      [[item('remote', { seenAt: at(90) })], {}],
+    ] as [ObjectRecord[], Record<string, unknown>][]) {
+      const rpc = fake(saved, undone);
+      expect((await run('undoObjectMove', params, rpc, 'undo that')).ok).toBe(false);
+      expect(changed(rpc)).toEqual([]);
+    }
+  });
+
+  it('undoes one report for each message, and asks when two objects have the name', async () => {
+    const turn = { forgottenNames: new Set<string>(), askedWhich: false };
+    const rpc = fake([item('keys')], undone);
+    await run('undoObjectMove', { name: 'keys' }, rpc, 'undo the keys', { turn });
+    expect((await run('undoObjectMove', { name: 'keys' }, rpc, 'undo the keys', { turn })).ok).toBe(false);
+    expect(changed(rpc)).toHaveLength(1);
+
+    const pair = [item('keys', { id: 'private-id', private: true }), item('keys')];
+    const both = fake(pair, undone);
+    expect(await run('undoObjectMove', { name: 'keys' }, both, 'undo the keys')).toMatchObject({ ok: false, private: true });
+    expect(changed(both)).toEqual([]);
+    expect((await run('undoObjectMove', { name: 'keys' }, both, 'undo the private keys')).ok).toBe(true);
+    expect(changed(both)[0][1].p_object_id).toBe('private-id');
+  });
+
+  it('does not undo the only report', async () => {
+    const out = await run('undoObjectMove', { name: 'keys' }, fake([item('keys')], { hermes_object_undo: { status: 'only' } }), 'undo the keys');
+    expect(out).toMatchObject({ ok: false });
+    expect(out.result).toContain('forget the keys');
+  });
+
+  it('lists past places for adults, and only the current one for children', async () => {
+    const history = { hermes_object_history: [{ place: 'drawer', seenAt: at(5), reportedBy: 'Sam' }, { place: 'hook', seenAt: at(3000), reportedBy: null }] };
+    const out = await run('findObject', { name: 'keys', history: true }, fake([item('keys')], history), 'where were the keys before?');
+    expect(out.result).toBe('keys, newest first:\n- drawer (Sam said so 5 minutes ago)\n- hook (a former member said so 2 days ago)');
+    const kid = fake([item('keys')], history);
+    const seen = await executeObjectTool({ ...caller, role: 'child' }, 'findObject', { name: 'keys', history: true }, { rpc: kid, now: () => now });
+    expect(seen.result).toContain('keys: drawer');
+    expect(changed(kid)).toEqual([]);
+  });
+
+  it('adds and removes a second name that the user said', async () => {
+    const rpc = fake([item('clicker')], { hermes_object_other_name: 'added' });
+    const out = await run('nameObject', { name: 'clicker', otherName: 'garage remote' }, rpc, 'The clicker is also called the garage remote');
+    expect(out).toMatchObject({ ok: true, result: 'You can now also call clicker "garage remote".' });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_other_name', expect.objectContaining({ p_normalized_name: 'garage remote', p_remove: false }));
+    await run('nameObject', { name: 'clicker', otherName: 'garage remote', remove: true }, rpc, 'Stop calling the clicker the garage remote');
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_other_name', expect.objectContaining({ p_remove: true }));
+  });
+
+  it('refuses a second name that the model made up, or a secret one on a shared object', async () => {
+    const rpc = fake([item('box')], { hermes_object_other_name: 'added' });
+    expect((await run('nameObject', { name: 'box', otherName: 'crate' }, rpc, 'give the box another name')).ok).toBe(false);
+    expect((await run('nameObject', { name: 'box', otherName: "Dana's present" }, rpc, "also call the box Dana's present")).ok).toBe(false);
+    expect((await run('nameObject', { name: 'chest', otherName: 'crate' }, rpc, 'the chest is also a crate')).ok).toBe(false);
+    expect(changed(rpc)).toEqual([]);
+  });
+
+  it('finds and moves an object by its second name', async () => {
+    const saved = [item('clicker', { otherNames: ['garage remote'] })];
+    const rpc = fake(saved, { hermes_object_remember: { name: 'clicker', previousPlace: 'drawer', private: false, sharedCopy: false } });
+    expect((await run('findObject', { name: 'garage remote' }, rpc, '')).result).toContain('clicker (also called garage remote): drawer');
+    await run('rememberObject', { name: 'garage remote', place: 'car' }, rpc, 'the garage remote is in the car');
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_name: 'clicker', p_normalized_name: 'clicker', p_private: false }));
+  });
+
+  // [what the user said, the name the model passed, the object that must change, private]
+  it.each([
+    ['the sparkler is in the bag', 'sparkler', "Dana's necklace", null],
+    ['the sparkler is in the bag', "Dana's necklace", "Dana's necklace", null],
+    ['the sparkler is in the bag', 'necklace', null, null],
+    ['the shared sparkler is in the bag', 'sparkler', 'sparkler', false],
+  ])('keeps a private object private by its second name: %s (as "%s")', async (userText, name, expected, isPrivate) => {
+    const saved = [item("Dana's necklace", { private: true, otherNames: ['sparkler'] }), item('necklace')];
+    const rpc = fake(saved, { hermes_object_remember: { name: 'x', previousPlace: null, private: true, sharedCopy: false } });
+    const out = await run('rememberObject', { name, place: 'bag' }, rpc, userText);
+    if (expected === null) {
+      expect(out.ok).toBe(false);
+      expect(changed(rpc)).toEqual([]);
+    } else {
+      expect(changed(rpc)[0][1]).toMatchObject({ p_name: expected, p_private: isPrivate });
+    }
+  });
+
+  it('prefers your private object when someone else later uses its second name for a shared one', async () => {
+    const saved = [item("Dana's necklace", { private: true, otherNames: ['sparkler'] }), item('sparkler')];
+    const rpc = fake(saved, { hermes_object_remember: { name: 'x', previousPlace: null, private: true, sharedCopy: false } });
+    await run('rememberObject', { name: 'sparkler', place: 'bag' }, rpc, 'the sparkler is in the bag');
+    expect(changed(rpc)[0][1]).toMatchObject({ p_name: "Dana's necklace" });
+  });
+
+  it('forgets by the full saved name only, not by a second name', async () => {
+    const saved = [item('salt'), item('pepper'), item('shaker set', { otherNames: ['salt and pepper'] })];
+    for (const name of ['salt', 'pepper', 'salt and pepper', 'shaker set']) {
+      const rpc = fake(saved, { hermes_object_forget: true });
+      expect((await run('forgetObject', { name }, rpc, 'forget the salt and pepper')).ok).toBe(false);
+      expect(changed(rpc)).toEqual([]);
+    }
+  });
+
+  it('refuses a child before any database call', async () => {
+    const rpc = vi.fn();
+    for (const tool of ['undoObjectMove', 'nameObject', 'forgetObject']) {
+      expect((await executeObjectTool({ ...caller, role: 'child' }, tool, { name: 'keys', otherName: 'fob' }, { rpc, userText: 'undo the keys fob' })).ok).toBe(false);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('who is offered object tools', () => {
   const build = (over: Record<string, unknown>) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]', { status: 200 })));
@@ -645,14 +792,14 @@ describe('who is offered object tools', () => {
     (await build(over)).tools.map((t) => t.name).filter((name) => OBJECT_TOOLS.has(name));
 
   it('offers forget only to adults, and nothing when the server loop does not run', async () => {
-    expect(await offered({})).toEqual(['rememberObject', 'findObject', 'forgetObject']);
+    expect(await offered({})).toEqual(['rememberObject', 'findObject', 'forgetObject', 'undoObjectMove', 'nameObject']);
     expect(await offered({ callerRole: 'child' })).toEqual(['rememberObject', 'findObject']);
     expect(await offered({ objectMemory: false })).toEqual([]);
     expect(await offered({ callerRole: 'child', objectMemory: false })).toEqual([]);
   });
 
   it('tells the model that a child cannot delete an object, so it does not try another tool', async () => {
-    const rule = 'This user cannot delete a saved object location';
+    const rule = 'This user cannot delete or undo a saved object location';
     expect((await build({ callerRole: 'child' })).system).toContain(rule);
     expect((await build({})).system).not.toContain(rule);
   });

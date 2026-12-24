@@ -7,6 +7,7 @@ const migration = (file: string) => readFileSync(resolve(import.meta.dirname, '.
 const sharedSql = migration('20261224150000_hermes_objects.sql');
 const privateSql = migration('20261224160000_hermes_private_objects.sql');
 const childSql = migration('20261224170000_hermes_objects_children.sql');
+const historySql = migration('20261224180000_hermes_object_history.sql');
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const SAM = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -41,6 +42,7 @@ beforeAll(async () => {
   `);
   await db.exec(privateSql);
   await db.exec(childSql);
+  await db.exec(historySql);
   upgraded = await list();
 }, 60_000);
 
@@ -57,7 +59,7 @@ beforeEach(async () => {
   `);
 });
 
-type Row = { id: string; name: string; place: string; reportedBy: string | null; private: boolean };
+type Row = { sightingId: number; otherNames: string[]; reportedByMe: boolean; id: string; name: string; place: string; reportedBy: string | null; private: boolean };
 async function rpc<T>(call: string): Promise<T> {
   await db.exec('set role service_role');
   try {
@@ -202,6 +204,69 @@ describe('Hermes objects migration', () => {
     expect(await count('hermes_objects')).toBe(0);
   });
 
+  const undo = (member: string, o: Row, house = A) => rpc<{ status: string; place?: string }>(`hermes_object_undo('${house}', '${member}', '${o.id}', ${o.sightingId})`);
+  const history = (member: string, id: string, house = A) => rpc<{ place: string }[]>(`hermes_object_history('${house}', '${member}', '${id}')`);
+  const alsoCall = (member: string, id: string, name: string, remove = false, house = A) =>
+    rpc<string>(`hermes_object_other_name('${house}', '${member}', '${id}', '${name}', ${remove})`);
+
+  it('undoes only the report the caller was looking at, and never the last one', async () => {
+    await remember(SAM, 'garage');
+    await remember(ALEX, 'desk');
+    const [seen] = await list();
+    expect(seen).toMatchObject({ reportedByMe: false, otherNames: [] });
+    expect(await undo(SAM, seen)).toMatchObject({ status: 'undone', place: 'garage', reportedBy: 'Sam' });
+    expect(await undo(SAM, seen)).toEqual({ status: 'changed' });
+    const [last] = await list();
+    expect(last).toMatchObject({ place: 'garage', reportedByMe: true });
+    expect(await undo(SAM, last)).toEqual({ status: 'only' });
+    expect(await count('hermes_object_sightings')).toBe(1);
+  });
+
+  it('shows the last ten places, newest first', async () => {
+    for (let i = 1; i <= 12; i++) await remember(SAM, `shelf ${i}`);
+    const past = await history(SAM, (await list())[0].id);
+    expect(past).toHaveLength(10);
+    expect([past[0].place, past[9].place]).toEqual(['shelf 12', 'shelf 3']);
+  });
+
+  it('keeps a private object out of history, undo and naming for everyone else', async () => {
+    await keep(SAM, 'safe');
+    await keep(SAM, 'desk');
+    const [mine] = await list(SAM);
+    for (const [member, house] of [[ALEX, A], [OUTSIDER, B]] as const) {
+      expect(await history(member, mine.id, house)).toEqual([]);
+      expect(await undo(member, mine, house)).toEqual({ status: 'changed' });
+      expect(await alsoCall(member, mine.id, 'fob', false, house)).toBe('missing');
+    }
+    await expect(history(KID, mine.id)).rejects.toThrow(/not_authorized/);
+    await expect(undo(KID, mine)).rejects.toThrow(/not_authorized/);
+    await expect(alsoCall(KID, mine.id, 'fob')).rejects.toThrow(/not_authorized/);
+    expect(await count('hermes_object_sightings')).toBe(2);
+  });
+
+  it('adds up to five second names, each on one object only', async () => {
+    await remember(SAM, 'hook');
+    await remember(SAM, 'shelf', A, 'remote');
+    const [remote, keys] = await list();
+    expect(await alsoCall(SAM, keys.id, 'fob')).toBe('added');
+    expect(await alsoCall(SAM, keys.id, 'fob')).toBe('exists');
+    expect(await alsoCall(SAM, remote.id, 'fob')).toBe('taken');
+    expect(await alsoCall(SAM, remote.id, 'spare keys')).toBe('taken');
+    for (const n of ['a', 'b', 'c', 'd']) expect(await alsoCall(SAM, keys.id, n)).toBe('added');
+    expect(await alsoCall(SAM, keys.id, 'e')).toBe('full');
+    expect(await alsoCall(SAM, keys.id, 'a', true)).toBe('removed');
+    expect(await alsoCall(SAM, keys.id, 'a', true)).toBe('missing');
+    expect((await list(KID)).find((o) => o.id === keys.id)?.otherNames).toEqual(['fob', 'b', 'c', 'd']);
+  });
+
+  it('does not reveal that a name is taken by a private object', async () => {
+    await keep(SAM, 'safe', 'ring');
+    await remember(ALEX, 'hook');
+    const [keys] = await list(ALEX);
+    expect(await alsoCall(ALEX, keys.id, 'ring')).toBe('added');
+    expect(await alsoCall(SAM, keys.id, 'ring')).toBe('exists');
+  });
+
   it('leaves one save function, so the server version before the deploy still works', async () => {
     const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from pg_proc where proname = 'hermes_object_remember'`);
     expect(rows[0].n).toBe(1);
@@ -216,6 +281,9 @@ describe('Hermes objects migration', () => {
       `select public.hermes_object_remember('${A}', '${SAM}', 'x', 'x', 'y', true)`,
       `select public.hermes_object_forget('${A}', '${SAM}', '${A}')`,
       `select public.hermes_object_member_role('${A}', '${SAM}')`,
+      `select public.hermes_object_history('${A}', '${SAM}', '${A}')`,
+      `select public.hermes_object_undo('${A}', '${SAM}', '${A}', 1)`,
+      `select public.hermes_object_other_name('${A}', '${SAM}', '${A}', 'x')`,
     ]) {
       await db.exec('set role authenticated');
       await expect(db.query(statement)).rejects.toThrow(/permission denied/);

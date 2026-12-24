@@ -257,3 +257,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Live, PR #121. Migration `20261224170000_hermes_objects_children.sql` is applied to production.
 - The live test found two wrong replies: a refused secret save still said "kept it private", and a child's forget request went to an unrelated tool. Fixed in PR #122.
 - A gift or a secret now holds back every shared write in the same reply, even if the model did not mark the save private.
+
+## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: undo, past places, second names
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 11 files
+- Adults can undo the newest report of an object, list its last 10 places, and give it up to 5 second names. PR #124.
+- Undo sends the ID of the report the user was looking at, so a newer report from someone else is never removed.
+- Phase 5 (camera) is not started: it needs Home Assistant, which is down.
+- Migration `20261224180000_hermes_object_history.sql` goes to production before the merge.
