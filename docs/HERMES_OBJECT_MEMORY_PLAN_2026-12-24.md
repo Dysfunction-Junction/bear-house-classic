@@ -69,7 +69,7 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - Past places: the last 10, newest first.
 - An object can have up to 5 second names. A save or a lookup by a second name goes to that object. The user must say the second name; the model cannot make one up.
 - A second name of a private object is private too. It keeps a report private, just as the full name does.
-- A private report by the second name of a shared object becomes a private object with that second name. While both exist, Hermes asks when a report could mean either.
+- A private report by the second name of a shared object becomes a private object with that second name. If you already keep it private under its other name, the report moves that one. While both exist, Hermes asks when a report could mean either.
 - Forget still needs the object's own name. A second name deletes nothing.
 - Children cannot undo, see past places or add names.
 

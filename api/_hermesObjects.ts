@@ -398,7 +398,8 @@ export async function executeObjectTool(
     }
     // A second name is saved under the object's own name. Your private object comes before a shared one, unless you said "shared".
     // A private save never uses the name of a shared object: a later report by the name you used must find it.
-    const target = saysShared && !isPrivate ? open : own ?? (isPrivate ? undefined : open);
+    // If you already keep that thing private under its other name, the save moves it, so that there is no second, old note.
+    const target = saysShared && !isPrivate ? open : own ?? (isPrivate ? (linked.length === 1 ? linked[0] : undefined) : open);
     const bySecondName = !isPrivate && target === open && open !== undefined && open.normalizedName !== key;
     const saved = (await rpc('hermes_object_remember', {
       ...scope, p_name: target?.name ?? saveAs.name, p_normalized_name: target?.normalizedName ?? key, p_place: place,
@@ -411,7 +412,7 @@ export async function executeObjectTool(
       saved.private ? ' Only you can see this.' : '',
       saved.sharedCopy ? ` An older shared location for it is still visible to the rest of the family. To delete that one, say "forget the shared ${saved.name}".` : '',
       // No advice to delete: the shared object can be a different thing.
-      isPrivate && !own && open && open.normalizedName !== key ? ` This is also a name for the shared ${open.name}, which the family can still see.` : '',
+      isPrivate && !own && open && !saved.sharedCopy ? ` This is also a name for the shared ${open.name}, which the family can still see.` : '',
     ].join('');
     return { ok: true, kind: 'write', result: `${saved.name}: ${place}${moved ? ` (was: ${saved.previousPlace})` : ''}${notes && '.'}${notes}`, ...flag([saved]) };
   }

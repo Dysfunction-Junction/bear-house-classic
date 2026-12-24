@@ -762,6 +762,16 @@ describe('undo, past places and second names', () => {
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_normalized_name: 'clicker', p_private: false });
   });
 
+  // The model can save "I hid the garage remote" as "clicker", and the next report as "garage remote".
+  it.each([['clicker', 'garage remote'], ['garage remote', 'clicker']])(
+    'keeps one private object when "%s" is private and the next private report says "%s"', async (first, next) => {
+      const rpc = fake([item(first, { id: 'private-id', private: true }), item('clicker', { otherNames: ['garage remote'] })],
+        { hermes_object_remember: { name: first, previousPlace: 'attic', private: true, sharedCopy: false } });
+      const out = await run('rememberObject', { name: next, place: 'sock drawer', private: true }, rpc, `I hid the ${next} in the sock drawer, keep it private`);
+      expect(changed(rpc)[0][1]).toMatchObject({ p_normalized_name: first, p_private: true });
+      expect(out.result).toContain('shared clicker');
+    });
+
   it('shows every object that has exactly this name', async () => {
     const rpc = fake([item('ring', { place: 'safe', private: true }), item('keys', { place: 'hook', otherNames: ['ring'] })]);
     const { result } = await run('findObject', { name: 'ring' }, rpc, 'where is the ring?');
