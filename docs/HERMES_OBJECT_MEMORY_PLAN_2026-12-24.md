@@ -5,9 +5,9 @@ Each phase is one pull request, works on its own, and is used before the next on
 
 | Phase | What you can do after it | Who | Status |
 |---|---|---|---|
-| 1 | Save, move, find, list and forget shared objects | Adults | Done: pull request 119 |
-| 3 | Keep an object private | Adults | Built before phase 2, so adults can hide something before children can look |
-| 2 | Save and find shared objects | Children | Built |
+| 1 | Save, move, find, list and forget shared objects | Adults | Done, PR #119 |
+| 3 | Keep an object private | Adults | Done, PR #120. Built before phase 2, so adults can hide something before children can look |
+| 2 | Save and find shared objects | Children | Done, PR #121 |
 | 4 | Undo a wrong report, see past places, use a second name | Adults | Only if missed in use |
 | 5 | See a "possible" camera sighting and confirm it | Adults | Only when there is a camera feed |
 

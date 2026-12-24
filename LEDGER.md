@@ -236,21 +236,22 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 
 ## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory, phase 1
 **Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 17 files
-- Adults can save, move, find, list and forget shared household objects in chat. Plan and phases: `docs/HERMES_OBJECT_MEMORY_PLAN_2026-12-24.md`. Branch `feat/hermes-object-memory`; not merged or deployed.
+- Adults can save, move, find, list and forget shared household objects in chat. Plan and phases: `docs/HERMES_OBJECT_MEMORY_PLAN_2026-12-24.md`. Live, PR #119.
 - Object text is stored only in `hermes_objects` and `hermes_object_sightings`. A run in the same turn gets a fixed goal instead of the user's words.
 - An independent review found that the model could retry a refused forget with a name the user never said. Forget now needs the full name in the user's own message. Secret-sounding saves are held back.
 - The loop now adopts a run that the turn created after the loop's own attempt failed. Before, that run was never finished.
-- Migration `20261224150000_hermes_objects.sql` must be applied to production before the merge.
+- Migration `20261224150000_hermes_objects.sql` is applied to production.
 
 ## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: private objects
 **Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 10 files
 - An adult can keep an object private. Secret-sounding saves, which phase 1 refused, are now saved privately. The filter is inside the database functions.
 - Built before the children's phase, so adults can hide something before children can look.
 - Object tools now run before the private-item path in `api/_hermesChatTurn.ts`; that path writes to the family lists and does not know about objects.
-- Migration `20261224160000_hermes_private_objects.sql` must be applied to production before the merge.
+- Four review rounds found wordings that showed a private place to others or deleted the wrong object. Hermes now asks when a name could mean a private object, instead of guessing.
+- Live, PR #120. Migration `20261224160000_hermes_private_objects.sql` is applied to production.
 
 ## 2026-12-24 — Claude Opus 5.6 (Claude Code) — Hermes object memory: children
 **Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 11 files
 - Children can save and find shared objects. They cannot forget one, keep a private one, or learn that a private one exists.
 - `NON_ADMIN_ALLOWED_TOOLS` goes from 20 to 22 tools (`rememberObject`, `findObject`).
-- Migration `20261224170000_hermes_objects_children.sql` must be applied to production before the merge.
+- PR #121. Migration `20261224170000_hermes_objects_children.sql` goes to production before the merge.
