@@ -311,11 +311,61 @@ describe('executeObjectTool', () => {
     ['This is a surprise for Dana', true],
     ['This is a surprise for Dana at Christmas', true],
     ['any gift ideas for Grandma?', null],
-    ['secret: the ring is in my drawer', null],
+    ['secret: the ring is in my drawer', true],
+    ["Don't tell Dana, her surprise party is on Friday", true],
+    ['Dana is not supposed to know what I got her for Christmas', true],
   ])('after "%s", an ordinary save has private = %s', async (earlierUserText, expected) => {
     const rpc = saving({ name: 'necklace', previousPlace: null });
     await executeObjectTool(caller, 'rememberObject', { name: 'necklace', place: 'attic' }, { rpc, earlierUserText, userText: 'the necklace is in the attic' });
     expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_private: expected }));
+  });
+
+  // [what the user said, the name the model passed, private objects, shared objects, what must happen]
+  it.each([
+    ["Dana's necklace is in the bag", 'necklace', ["Dana's necklace"], ['necklace'], 'ask'],
+    ['the spare keys are in the bag', 'keys', ['spare keys'], ['keys'], 'ask'],
+    ['the necklace is in the bag', 'necklace', ["Dana's necklace"], ['necklace'], 'ask'],
+    ['the spare keys are in the bag', 'spare keys', ['keys'], ['spare keys'], 'unchanged'],
+    ['the shared necklace is in the bag', 'necklace', ["Dana's necklace"], ['necklace'], 'shared'],
+    ['the shared drive is in the bag', 'shared drive', ['shared drive'], [], 'unchanged'],
+    ['the shared drive is in the bag', 'drive', ['shared drive'], [], 'ask'],
+    ['not the shared watch, my watch is in the bag', 'my watch', ["Sam's watch"], [], 'unchanged'],
+    ['not the shared watch, my watch is in the bag', 'watch', ["Sam's watch"], [], 'ask'],
+    ["It isn't the shared watch", 'watch', ["Sam's watch"], [], 'ask'],
+    ['My watch is next to the shared watch, in the bag', 'my watch', ["Sam's watch"], [], 'unchanged'],
+    ['the shared watch is in the drawer and mine is in the bag', 'watch', ["Sam's watch"], [], 'ask'],
+    ['the shared car keys are in the bag', 'car keys', ['keys'], [], 'shared'],
+    ['the birthday necklace is in the bag', 'birthday necklace', ['necklace for Dana'], [], 'ask'],
+    ['the passport is next to my watch in the bag', 'passport', ["Sam's watch"], [], 'unchanged'],
+  ])('%s (as "%s") with private %j and shared %j -> %s', async (userText, name, hidden, open, expected) => {
+    const rpc = saving({ name: 'x', previousPlace: null }, [...hidden.map((n) => ({ ...obj(n), private: true as const })), ...open.map((n) => obj(n))]);
+    const out = await run1('rememberObject', { name, place: 'bag' }, rpc, caller, userText);
+    const saved = rpc.mock.calls.find(([fn]) => fn === 'hermes_object_remember')?.[1];
+    expect(saved ? { null: 'unchanged', false: 'shared', true: 'private' }[String(saved.p_private)] : out.ok ? '?' : 'ask').toBe(expected);
+  });
+
+  it('keeps "mine" private when the user turns down the shared one', async () => {
+    const rpc = saving({ name: 'x', previousPlace: null }, [{ ...obj("Sam's watch"), private: true }]);
+    await run1('rememberObject', { name: 'my watch', place: 'bag', private: true }, rpc, caller, 'No, not the shared watch, I mean mine');
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_private: true }));
+  });
+
+  it.each([
+    ['I got Dana a necklace as a gift', 'it is in the hall closet'],
+    ["I hid nothing, but Dana's christmas present came, a necklace", 'the necklace is in the hall closet'],
+  ])('remembers that it is a gift: "%s", then "%s"', async (earlierUserText, userText) => {
+    const rpc = saving({ name: 'x', previousPlace: null });
+    await executeObjectTool(caller, 'rememberObject', { name: 'necklace', place: 'hall closet' }, { rpc, earlierUserText, userText });
+    expect(rpc).toHaveBeenLastCalledWith('hermes_object_remember', expect.objectContaining({ p_private: true }));
+  });
+
+  it('finds an object when the question says "private" or "shared"', async () => {
+    const saved = [{ ...obj("Sam's watch", 'safe'), private: true as const }, obj('watch', 'hook'), obj('car keys', 'bowl')];
+    const find = async (name: string) => (await run1('findObject', { name }, vi.fn().mockResolvedValue(saved))).result;
+    expect(await find('my private watch')).toContain("Sam's watch: safe");
+    expect(await find('private watch')).toContain("Sam's watch: safe");
+    expect(await find('shared watch')).toContain('watch: hook');
+    expect(await find('shared car keys')).toContain('car keys: bowl');
   });
 
   it('answers with both when a shared and a private object have the same name', async () => {

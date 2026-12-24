@@ -105,7 +105,6 @@ export function matchObjects(
 }
 
 const GIFT = /\bgifts?\b(?!\s+(?:wrap|bag|box|tag|card|paper))|(?:['’]s|\b(?:his|her|their|the|a|birthday|christmas|xmas|holiday))\s+present\b|\bpresents\b/i;
-const GIVES_PLACE = /\b(?:is|are|was|were|put|left|hid|moved)\b[^.?!\n]*\b(?:in|on|under|behind|inside|at|by|near|to|above|below)\b/i;
 const NOT = String.raw`\b(?:\w+n['’]t|(?:do|does|did|ca|wo|should|could|must)nt|can\s?not|not|never|no\s?one|nobody)`;
 const SECRECY = new RegExp([
   /\bprivate(?:ly)?\b(?!\s+(?:school|lesson|practice|parking|property))/.source,
@@ -125,6 +124,7 @@ const SECRECY = new RegExp([
 
 /** Wider than hasPrivateRequest on purpose: a save only you can see is safer than one every adult can see. */
 export const soundsSecret = (userText: string): boolean => SECRECY.test(userText) || hasPrivateRequest([], userText);
+const NOT_SHARED = new RegExp(String.raw`(?:${NOT}|\b(?:instead\s+of|rather\s+than))\s+(?:\w+\s+){0,3}?shared\b`, 'gi');
 export const mentionsGift = (text: string): boolean => GIFT.test(text);
 
 /** True when the words of the name appear together in the text. */
@@ -223,7 +223,9 @@ function forgetTargets(
 /** Two names that could mean one thing: "watch" and "Sam's watch", or "Dana's necklace" and "birthday necklace". */
 function couldBeSame(a: string, b: string): boolean {
   const [x, y] = [words(a), words(b)];
-  return covers(x, y) || covers(y, x) || x[x.length - 1] === y[y.length - 1];
+  // The thing itself comes last, or before "for": "necklace for Dana".
+  const things = (name: string[]) => [name[name.length - 1], name[name.indexOf('for') - 1]].filter(Boolean);
+  return covers(x, y) || covers(y, x) || things(x).some((thing) => things(y).includes(thing));
 }
 
 export function formatAge(seenAt: string, now: number): string {
@@ -288,20 +290,35 @@ export async function executeObjectTool(
     const dropScope = !isSaved && (scopeOf(name) === 'private' || mine.some((o) => couldBeSame(o.normalizedName, bareKey)));
     const saveAs = dropScope ? { name: bare, key: bareKey } : { name, key: normalized };
     const plain = stripScope(named).replace(/^my\s+/i, '');
-    const saysShared = [plain, bare].some((n) => mentions(userText, `shared ${n}`));
+    const key = saveAs.key;
+    const longer = (a: string, b: string) => a !== b && covers(words(a), words(b));
 
-    // An earlier message counts if it is about this object, if this one does not name it, or if it asks for
-    // secrecy without giving a place itself ("Can you keep a secret?").
-    const justBefore = earlier.split('\n').pop() ?? '';
-    // "This is a surprise for Dana at Christmas" points at the next message, so it is not complete. If in doubt: private, and the reply says so.
-    const complete = GIVES_PLACE.test(justBefore) && !/\b(?:it|this|that|these|those|them)\b/i.test(justBefore);
-    const before = !mentions(userText, named) || mentions(earlier, named) ? earlier : complete ? '' : justBefore;
+    // Which private objects did the user call by their full name? "The shared keys" is not the private "keys".
+    const spoken = mentions(userText, plain) ? userText : `${earlier}\n${userText}`;
+    const said = words(spoken.replace(/\bprivate\s+/gi, '').replace(/\bmy\b/gi, () => `${clean(caller.memberName)}'s`));
+    const namedMine = mine.filter((o) => {
+      const wanted = words(o.normalizedName);
+      return said.some((_, i) => said[i - 1] !== 'shared' && wanted.every((w, k) => said[i + k] === w));
+    });
+    const saysMine = namedMine.some((o) => o.normalizedName === key);
+    const saysShared = !saysMine && !/\bmine\b/i.test(userText)
+      && [plain, bare].some((n) => mentions(userText.replace(NOT_SHARED, ' '), `shared ${n}`));
+
+    // An earlier message counts if it is about this object, or if this one does not name it. A request for
+    // secrecy just before always counts: if that was about something else, the reply still says "Only you can see this".
+    const about = !mentions(userText, named) || mentions(earlier, named);
+    const before = about ? earlier : earlier.split('\n').pop() ?? '';
     const isPrivate = soundsSecret(userText) || mentionsGift(`${userText}\n${name}`)
-      || (!saysShared && (Boolean(params.private) || soundsSecret(before)));
+      || (!saysShared && (Boolean(params.private) || soundsSecret(before) || (about && mentionsGift(earlier))));
 
-    // A saved name settles it only if the user said that name. The model could turn "the keys" into "spare keys".
-    const exact = objects.some((o) => o.normalizedName === saveAs.key && (o.private || mentions(`${earlier}\n${userText}`, plain)));
-    const unclear = isPrivate || saysShared || exact ? [] : mine.filter((o) => couldBeSame(o.normalizedName, saveAs.key));
+    // The model can shorten "Dana's necklace" to "necklace", which may be the name of a shared one.
+    const shortened = namedMine.filter((o) => couldBeSame(o.normalizedName, key) && !(longer(key, o.normalizedName) && mentions(userText, plain)));
+    // Any other saved name is enough only if the user said it and it is not short for a private one.
+    const settled = saysShared || mine.some((o) => o.normalizedName === key)
+      || (objects.some((o) => o.normalizedName === key) && mentions(spoken, plain) && !mine.some((o) => longer(o.normalizedName, key)));
+    const unclear = isPrivate || saysMine ? []
+      : shortened.length ? shortened
+        : settled ? [] : mine.filter((o) => couldBeSame(o.normalizedName, key));
     if (deps.turn?.askedWhich) {
       return { ok: false, kind: 'report', result: `Not saved: ${saveAs.name}. Please answer the question first, then tell me again.` };
     }
@@ -336,7 +353,14 @@ export async function executeObjectTool(
       const lines = objects.slice(0, MAX_LISTED).map((o) => describe(o, now));
       return { ok: true, kind: 'read', result: lines.join('\n') + (more > 0 ? `\nAnd ${more} more.` : ''), ...flag(objects) };
     }
-    const { matches: found, similar } = matchObjects(asked, caller.memberName, objects);
+    let { matches: found, similar } = matchObjects(asked, caller.memberName, objects);
+    if (!found.length && scopeOf(asked)) {
+      // "My private watch" is saved as "Sam's watch".
+      const inScope = objects.filter((o) => (o.private === true) === (scopeOf(asked) === 'private'));
+      for (const some of [inScope, objects]) {
+        if (!found.length) ({ matches: found, similar } = matchObjects(stripScope(asked), caller.memberName, some));
+      }
+    }
     // Not found and ambiguous are successful lookups. A failure here would trip the loop's failure limit.
     if (!found.length) return { ok: true, kind: 'read', result: `No saved location for ${asked}.${similar.length ? ` Similar names: ${nameList(similar)}.` : ''}`, ...flag(similar) };
     // A shared and a private object with one name are both answers.
