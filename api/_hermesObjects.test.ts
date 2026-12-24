@@ -572,6 +572,19 @@ describe('object tools in a chat turn', () => {
     expect(res.serverExecutedActions[0]).not.toHaveProperty('private');
   });
 
+  it('holds back shared writes in the same reply as a gift, even if the model did not mark it private', async () => {
+    const d = deps();
+    d.objectTool.mockResolvedValue({ ok: true, kind: 'write', result: 'necklace: closet', private: true });
+    const save = { type: 'rememberObject', params: { name: 'necklace', place: 'closet' } };
+    const res = await executeHermesChatTurn({
+      caller, userText: "Dana's present, the necklace, is in the closet",
+      actions: [save, { type: 'addTask', params: { text: 'Wrap the necklace' } }, { type: 'updateMemory', params: { content: 'necklace in closet' } }],
+    }, d);
+    expect(d.executeTool).not.toHaveBeenCalled();
+    expect(res.remainingActions).toEqual([]);
+    expect(res.serverExecutedActions.map((a) => a.ok)).toEqual([true, false, false]);
+  });
+
   it('shows the same refusal once when the model tries another name', async () => {
     const d = deps();
     d.objectTool.mockResolvedValue({ ok: false, kind: 'report', result: 'Nothing was forgotten.' });

@@ -56,10 +56,18 @@ Rollback: revert the merge. The two tables can stay, because nothing else uses t
 - If a name could mean a private object ("the watch" for a private "Sam's watch"), Hermes saves nothing in that turn and asks which one. Only the user's next message can answer. "The shared watch" means the one the family can see.
 - If the user says the full name of a private object, it stays private, whatever name the model passes on.
 - If the message just before asked for secrecy, the save is private and the reply says so.
-- After a private object is named in a turn, later steps of that turn cannot write to a shared list.
+- After a private object is named in a turn, later steps of that turn cannot write to a shared list. If the message itself sounds secret or mentions a gift, nothing in the same reply can either.
+- Chat text is not stored on the server. The dashboard chat keeps the last 50 messages on the device, per person.
 - One person can have a private object with the same name as a shared one. Hermes then shows both, and asks which one to forget. If an older shared location still exists after a private save, Hermes says so.
 - To share a private object, forget it and save it again.
 - If the owner leaves the household, their private objects are deleted.
+
+## Known limits
+
+- "My scooter" and "the scooter" are two objects. Use the same name each time.
+- A secrecy request makes the next save private too, even if it is about something else. The reply says so.
+- "My keys are in the shared keys bowl" can save a shared copy, because it contains the words "shared keys".
+- "Don't tell Dana" on an earlier line of a long message is missed if the next message names a new object.
 
 ## Before starting phase 4 or 5
 

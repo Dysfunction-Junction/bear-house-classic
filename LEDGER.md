@@ -254,4 +254,6 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 11 files
 - Children can save and find shared objects. They cannot forget one, keep a private one, or learn that a private one exists.
 - `NON_ADMIN_ALLOWED_TOOLS` goes from 20 to 22 tools (`rememberObject`, `findObject`).
-- PR #121. Migration `20261224170000_hermes_objects_children.sql` goes to production before the merge.
+- Live, PR #121. Migration `20261224170000_hermes_objects_children.sql` is applied to production.
+- The live test found two wrong replies: a refused secret save still said "kept it private", and a child's forget request went to an unrelated tool. Fixed in PR #122.
+- A gift or a secret now holds back every shared write in the same reply, even if the model did not mark the save private.
