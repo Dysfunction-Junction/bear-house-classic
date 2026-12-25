@@ -14,6 +14,12 @@ const MARGIN = 0.35; // Surroundings to learn from, as a share of the box.
 /** An object with the colors of its surroundings, such as a metal pot in a metal sink, can
  * vanish. Then the choice leans toward "object" a little more on each new try. */
 const LEANS = [0, 1, 2, 3.5];
+/** How much of the line may only follow the box, before there is no outline at all. A shape
+ * that fills nearly the whole box is more suspect. */
+const MAX_BOX_LINE = 0.25;
+const FULL_BOX = 0.8;
+const MAX_BOX_LINE_WHEN_FULL = 0.1;
+const VISIBLE_EDGE = 30; // Color distance across a line that a person can see as an edge.
 const MIN_LEFT = 0.2; // Below this share of the box, a round lost the object.
 const MIN_SHARE = 0.12; // Smaller than this share of the box: the trace did not work.
 
@@ -254,6 +260,34 @@ const loopArea = (loop: Point[]) => Math.abs(loop.reduce((sum, p, i) => {
   return sum + p[0] * q[1] - q[0] * p[1];
 }, 0)) / 2;
 
+/** Share of the line that lies on the box where the photo shows no edge. A counter or a glass
+ * wall goes on past its box, so its "outline" would only be the box. The frame of the photo
+ * does not count: an object can be cut off there. `limits`: left, top, right, bottom. */
+function followsBox(loops: Point[][], rgb: Float64Array, width: number, height: number, limits: number[]): number {
+  const color = (x: number, y: number) => [0, 1, 2].map((a) => {
+    let sum = 0;
+    let count = 0;
+    for (let v = Math.max(0, Math.round(y) - 1); v <= Math.min(height - 1, Math.round(y) + 1); v++) {
+      for (let u = Math.max(0, Math.round(x) - 1); u <= Math.min(width - 1, Math.round(x) + 1); u++) { sum += rgb[(v * width + u) * 3 + a]; count++; }
+    }
+    return sum / count;
+  });
+  let all = 0;
+  let follows = 0;
+  for (const loop of loops) for (const [x, y] of loop) {
+    const side = [x, y, x, y].findIndex((at, i) => Math.abs(at - limits[i]) <= 2);
+    const [dx, dy] = side < 0 ? [0, 0] : [[-1, 0], [0, -1], [1, 0], [0, 1]][side];
+    const [ox, oy] = [x + 5 * dx, y + 5 * dy];
+    if (ox < 0 || oy < 0 || ox >= width || oy >= height) continue;
+    all++;
+    if (side < 0) continue;
+    const within = color(x - 4 * dx, y - 4 * dy);
+    const beyond = color(ox, oy);
+    if (Math.hypot(...within.map((c, a) => c - beyond[a])) < VISIBLE_EDGE) follows++;
+  }
+  return all > 0 ? follows / all : 1;
+}
+
 /** The part of the photo to look at, in whole pixels of the photo. */
 export function cropAround(box: Box, size: { width: number; height: number }): { x: number; y: number; width: number; height: number } {
   const dx = Math.max((box.right - box.left) * size.width * MARGIN, 12);
@@ -294,6 +328,9 @@ export function traceObject(pixels: Pixels, box: Box): Point[][] {
     if (loops.length > 0 && loops[0].area >= MIN_SHARE * area) break;
     loops = [];
   }
-  return loops.filter((l) => l.area >= 0.15 * loops[0].area).slice(0, 3)
-    .map((l) => smooth(l.loop, Math.max(width, height) / 300).map(([x, y]): Point => [x / width, y / height]));
+  loops = loops.filter((l) => l.area >= 0.15 * loops[0].area).slice(0, 3);
+  const limits = [box.left * width, box.top * height, box.right * width, box.bottom * height];
+  const full = loops.reduce((sum, l) => sum + l.area, 0) > FULL_BOX * area;
+  if (followsBox(loops.map((l) => l.loop), rgb, width, height, limits) > (full ? MAX_BOX_LINE_WHEN_FULL : MAX_BOX_LINE)) return [];
+  return loops.map((l) => smooth(l.loop, Math.max(width, height) / 300).map(([x, y]): Point => [x / width, y / height]));
 }

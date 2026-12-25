@@ -10,14 +10,20 @@ import { handleCorsPreflight } from './_cors.js';
 import { GEMINI_MODEL } from './_aiModels.js';
 import { geminiThinkingConfig } from './_geminiTools.js';
 
+/** A full room scan uses about 1,200 tokens, plus thinking. */
+const MAX_TOKENS = 8192;
+/** An edge route must begin its answer within 25 seconds, or the user sees a bare 504. */
+const DEADLINE_MS = 23_000;
+
 async function callGeminiVision(
   imageBase64: string,
   mediaType: string,
   prompt: string,
-  apiKey: string
+  apiKey: string,
+  signal: AbortSignal
 ): Promise<string> {
   const mimeType = mediaType || 'image/jpeg';
-  // Gemini's thinking counts against maxOutputTokens: at 1024 it could use up the
+  // Gemini's thinking counts against maxOutputTokens: with too few it could use up the
   // answer and return JSON that stops halfway.
   const thinkingConfig = geminiThinkingConfig(GEMINI_MODEL);
   const res = await fetch(
@@ -25,6 +31,7 @@ async function callGeminiVision(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      signal,
       body: JSON.stringify({
         contents: [
           {
@@ -39,7 +46,7 @@ async function callGeminiVision(
             ],
           },
         ],
-        generationConfig: { maxOutputTokens: 4096, ...(thinkingConfig ? { thinkingConfig } : {}) },
+        generationConfig: { maxOutputTokens: MAX_TOKENS, ...(thinkingConfig ? { thinkingConfig } : {}) },
       }),
     }
   );
@@ -95,6 +102,8 @@ export default async function handler(req: Request): Promise<Response> {
   }
   const preferGemini = provider === 'gemini' && !!geminiKey;
 
+  const signal = AbortSignal.timeout(DEADLINE_MS); // For both tries together.
+
   // Primary: Claude Sonnet
   if (anthropicKey && !preferGemini) {
     try {
@@ -102,10 +111,11 @@ export default async function handler(req: Request): Promise<Response> {
       const response = await fetch(t.url, {
         method: 'POST',
         headers: t.headers,
+        signal,
         body: JSON.stringify({
           model: t.model,
           // Thinking counts against max_tokens, and this model always may think first.
-          max_tokens: 4096,
+          max_tokens: MAX_TOKENS,
           output_config: { effort: 'low' },
           messages: [{
             role: 'user',
@@ -125,15 +135,17 @@ export default async function handler(req: Request): Promise<Response> {
       }
       if (!geminiKey) return j({ error: await response.text() }, response.status);
     } catch (e: any) {
+      if (signal.aborted) return j({ error: 'The AI took too long to answer. Try again.' }, 504);
       if (!geminiKey) return serverError(e?.message || 'Network error', 'vision:claude', e);
     }
   }
 
   // Fallback / Secondary: Gemini Flash
   try {
-    const text = await callGeminiVision(imageBase64, mediaType || 'image/jpeg', withBoxRule(prompt, 'grid1000', imageSize), geminiKey!);
+    const text = await callGeminiVision(imageBase64, mediaType || 'image/jpeg', withBoxRule(prompt, 'grid1000', imageSize), geminiKey!, signal);
     return j({ text, ...(imageSize ? { boxFormat: 'grid1000' } : {}) });
   } catch (e: any) {
+    if (signal.aborted) return j({ error: 'The AI took too long to answer. Try again.' }, 504);
     return serverError(e?.message || 'Network error', 'vision:gemini', e);
   }
 }

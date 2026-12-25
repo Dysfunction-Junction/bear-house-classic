@@ -52,6 +52,19 @@ describe('traceObject', () => {
     expect(match(loops, ellipse)).toBeGreaterThan(0.5);
   });
 
+  it('gives nothing when nothing in the box stands out, instead of the box', () => {
+    expect(traceObject(photo(() => false, [0, 0, 0], [150, 150, 150]), box)).toEqual([]);
+    // Two kinds of surface that both go on past the box, like a counter against a wall.
+    expect(traceObject(photo((_x, y) => y > 45, [90, 90, 95], [180, 180, 175]), box)).toEqual([]);
+  });
+
+  it('keeps a real rectangle that fills its box, also when the photo cuts it off', () => {
+    const book = (x: number, y: number) => x > 28 && x < 92 && y > 16 && y < 74;
+    expect(match(traceObject(photo(book, [160, 40, 40], [170, 170, 160]), box), book)).toBeGreaterThan(0.9);
+    const cut = (x: number, y: number) => x < 60 && y > 40;
+    expect(match(traceObject(photo(cut, [160, 40, 40], [170, 170, 160]), { left: 0, top: 38 / H, right: 62 / W, bottom: 1 }), cut)).toBeGreaterThan(0.9);
+  });
+
   it('gives nothing when there are no surroundings to compare with', () => {
     expect(traceObject(photo(ellipse, [0, 0, 0], [255, 255, 255]), { left: 0, top: 0, right: 1, bottom: 1 })).toEqual([]);
   });

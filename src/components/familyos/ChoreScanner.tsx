@@ -27,13 +27,22 @@ interface Props {
   onSave: (chores: DetectedChore[], room: string) => void;
 }
 
-interface Photo { src: string; canvas: HTMLCanvasElement; base64: string; size: ImageSize }
+interface Photo {
+  src: string;
+  canvas: HTMLCanvasElement;
+  /** For the cloud models. */
+  base64: string;
+  size: ImageSize;
+  /** For the phone's own AI, which is much smaller. */
+  phoneBase64: string;
+}
 interface Shot { id: string; src: string; size: ImageSize; marks: PhotoMark[]; tracing: boolean }
 
 const PHOTO_SIDE = 1920; // Shown and traced on this device.
 /** Sent to the vision model. Small things in a wide room are lost below about this size.
  * It stays under Claude's own limit, so the pixel coordinates in its answer fit the photo. */
 const SENT_SIDE = 1568;
+const PHONE_WIDTH = 768;
 /** Set after the user once chose outlines over the phone's own AI, which cannot point. */
 const OUTLINE_KEY = 'scanner_cloud_outlines';
 
@@ -163,19 +172,21 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     };
     const canvas = draw(video, video.videoWidth, video.videoHeight, Math.min(1, PHOTO_SIDE / Math.max(video.videoWidth, video.videoHeight)));
     const small = canvas && draw(canvas, canvas.width, canvas.height, Math.min(1, SENT_SIDE / Math.max(canvas.width, canvas.height)));
-    if (!canvas || !small) return null;
+    const phone = canvas && draw(canvas, canvas.width, canvas.height, Math.min(1, PHONE_WIDTH / canvas.width));
+    if (!canvas || !small || !phone) return null;
     return {
       canvas,
       src: canvas.toDataURL('image/jpeg', 0.85),
       base64: small.toDataURL('image/jpeg', 0.8).split(',')[1],
       size: { width: small.width, height: small.height },
+      phoneBase64: phone.toDataURL('image/jpeg', 0.6).split(',')[1],
     };
   }, []);
 
   /** The phone's own AI can list chores, but it cannot point to them. */
   const callVision = useCallback(async (photo: Photo, prompt: string, cloudPrompt: string, outline: boolean) => {
     if (!outline) {
-      const onDevice = await tryOnDeviceVision(photo.base64, prompt);
+      const onDevice = await tryOnDeviceVision(photo.phoneBase64, prompt);
       if (onDevice.ok) {
         setLastSource('on-device');
         return { ok: true, text: onDevice.text, boxFormat: undefined, onDevice: true };

@@ -131,7 +131,7 @@ describe('POST /api/vision', () => {
 
     await handler(req({ prompt: 'scan room', imageBase64: 'aW1hZ2VkYXRh', provider: 'gemini' }));
     const sent = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
-    expect(sent.generationConfig).toEqual({ maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'LOW' } });
+    expect(sent.generationConfig).toEqual({ maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'LOW' } });
   });
 
   it('reads the answer when Claude thinks first', async () => {
