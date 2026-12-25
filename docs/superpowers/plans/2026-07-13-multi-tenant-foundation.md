@@ -166,10 +166,10 @@ begin
   returning id into v_household_id;
 
   insert into public.household_members (household_id, name, email, role, color) values
-    (v_household_id, 'Daddy', 'michael711hebert@gmail.com', 'superadmin', 'indigo'),
-    (v_household_id, 'Mommy', 'hpfanatic009@gmail.com', 'admin', 'pink'),
-    (v_household_id, 'Abriana', 'littlebear8998@gmail.com', 'child', 'purple'),
-    (v_household_id, 'Julia', 'jchebert2010@gmail.com', 'child', 'blue'),
+    (v_household_id, 'Daddy', 'owner@example.com', 'superadmin', 'indigo'),
+    (v_household_id, 'Mommy', 'parent@example.com', 'admin', 'pink'),
+    (v_household_id, 'Abriana', 'child1@example.com', 'child', 'purple'),
+    (v_household_id, 'Julia', 'child2@example.com', 'child', 'blue'),
     (v_household_id, 'Lucy', null, 'pet', 'amber');
 
   update public.family_data set household_id = v_household_id where household_id is null;
@@ -354,8 +354,8 @@ export function onAuthStateChange(cb: (loggedIn: boolean) => void): () => void {
 This is a one-time manual data step, not application code: after Daddy first signs in with Google via the new flow (Step 5 below will make this possible), run:
 ```sql
 update public.household_members
-set auth_user_id = (select id from auth.users where email = 'michael711hebert@gmail.com')
-where email = 'michael711hebert@gmail.com' and auth_user_id is null;
+set auth_user_id = (select id from auth.users where email = 'owner@example.com')
+where email = 'owner@example.com' and auth_user_id is null;
 ```
 Repeat per-member as each person first signs in. (A self-service "claim my row on first login" flow is deferred to a follow-up — for this plan, the household superadmin runs this SQL for each existing member once, since there are only 5.)
 
