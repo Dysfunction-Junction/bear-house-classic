@@ -28,7 +28,9 @@ interface Props {
 const anchor = (outline: Point[]): Point => outline.reduce((best, p) => (p[1] < best[1] ? p : best));
 
 const ScanPhoto: React.FC<Props> = ({ src, size, marks, selected, onSelect }) => (
-  <div className="relative" style={{ aspectRatio: `${size.width} / ${size.height}`, maxWidth: '100%', maxHeight: '100%', height: size.height >= size.width ? '100%' : undefined, width: size.height >= size.width ? undefined : '100%' }}>
+  // The photo is as large as fits, and never stretched: the outlines depend on its shape.
+  <div className="w-full h-full flex items-center justify-center" style={{ containerType: 'size' }}>
+  <div className="relative" style={{ aspectRatio: `${size.width} / ${size.height}`, width: `min(100cqw, ${(100 * size.width) / size.height}cqh)` }}>
     <img src={src} alt="Scanned room" className="absolute inset-0 w-full h-full" />
     <svg className="absolute inset-0 w-full h-full" viewBox="0 0 1 1" preserveAspectRatio="none" role="img" aria-label="Outlined items">
       {marks.map((m, k) => m.outlines.map((outline, i) => {
@@ -57,6 +59,7 @@ const ScanPhoto: React.FC<Props> = ({ src, size, marks, selected, onSelect }) =>
         </button>
       );
     }))}
+  </div>
   </div>
 );
 

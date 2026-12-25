@@ -296,3 +296,11 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Found in a live scanner test: some Gemini scans failed with "Bad response". Gemini's thinking counts against `maxOutputTokens`, and it used 558 to 869 of the 1,024 tokens.
 - `api/vision.ts` now uses `geminiThinkingConfig` (LOW), as the camera look does, and allows 4,096 tokens. This also covers receipt and school photo scans.
 - Checked: 6 direct calls with the new setting all finished normally with valid JSON and no thinking tokens. Claude's 1,024 limit is unchanged.
+
+## 2026-12-25 — Claude Opus 5.6 (Claude Code) — Chore scanner outlines items and keeps the storage layout up to date
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered`
+- Each listed chore has a number and a color, and the thing itself is traced in the photo with the same number and color. The AI's box is only the starting point and is never drawn. Tracing (`src/lib/traceOutline.ts`, `maxFlow.ts`) runs in a worker on the device: no download, quota or network. An item without a clear shape gets only its number.
+- SlimSAM was compared on six items from public photos and not used. The built-in tracer found all six. SlimSAM scored 0.45 on a metal pot in a metal sink and needed about 5 s for each photo on 16 threads, plus about 14 MB of model and a looser CSP.
+- `POST /api/house-layout` (adults only) records what the scanner saw and applies corrections, with compare-and-set. `familyos_house_layout` can no longer be written through `/api/data-write`. The scanner only adds; it skips locked places and names that a parent removed. Its own items are suggested as a storage place only from the second visit.
+- Recognition: cloud scans get a photo of up to 1568 px instead of 768 px, and a prompt that goes area by area with up to 12 chores instead of 4. The phone's own AI keeps the short prompt.
+- A photo that the phone's own AI read goes to a cloud model only after the user taps "Outline these items". The choice is remembered on that device.
