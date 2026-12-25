@@ -42,8 +42,9 @@ const SERVER_MANAGED_KEY_PREFIXES = [
   'ratelimit_',
 ];
 
-// Exact keys written only by api/health-check.ts; the UI only reads them.
-const SERVER_MANAGED_KEYS = new Set(['system_health', 'health_alert_state']);
+// Exact keys with one writer. system_health and health_alert_state: api/health-check.ts.
+// familyos_house_layout: api/house-layout.ts, which lets only parents change it.
+const SERVER_MANAGED_KEYS = new Set(['system_health', 'health_alert_state', 'familyos_house_layout']);
 
 function sameInstant(a: string, b: string): boolean {
   if (a === b) return true;

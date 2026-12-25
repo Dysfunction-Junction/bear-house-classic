@@ -40,7 +40,33 @@ export const VisionBodySchema = z.object({
   mediaType: z.string().optional().default('image/jpeg'), // free-form: Anthropic validates media type itself
   prompt: z.string().min(1),
   provider: z.enum(['claude', 'gemini']).optional(),
+  // Pixel size of the photo. When present, the reply may contain "boxes" and the route
+  // tells the model which coordinates to use. See api/vision.ts.
+  imageSize: z.object({
+    width: z.number().int().min(1).max(4096),
+    height: z.number().int().min(1).max(4096),
+  }).optional(),
 });
+
+const StorageId = z.string().trim().min(1).max(60);
+const ItemName = z.string().trim().min(1).max(60);
+
+export const HouseLayoutBodySchema = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('observe'),
+    sightings: z.array(z.object({ storageId: StorageId, items: z.array(ItemName).min(1).max(12) })).min(1).max(12),
+  }),
+  z.object({
+    op: z.literal('correct'),
+    change: z.object({
+      storageId: StorageId,
+      description: z.string().trim().min(1).max(80).optional(),
+      roomName: z.string().trim().min(1).max(40).optional(),
+      contents: z.array(ItemName).max(40).optional(),
+      locked: z.boolean().optional(),
+    }).strict(),
+  }),
+]);
 
 export const ClientMetricBodySchema = z.object({
   event: z.literal('household_load'),

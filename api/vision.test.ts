@@ -134,6 +134,31 @@ describe('POST /api/vision', () => {
     expect(sent.generationConfig).toEqual({ maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'LOW' } });
   });
 
+  it('reads the answer when Claude thinks first', async () => {
+    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+    vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: 'sk-ant-123' });
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '[]' }] }),
+    } as any);
+    const res = await handler(req({ prompt: 'scan room', imageBase64: 'aW1n' }));
+    expect(await res.json()).toEqual({ text: '[]' });
+  });
+
+  it('gives each model its own box coordinates, also when Claude falls back to Gemini', async () => {
+    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+    vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: 'sk-ant-123', geminiKey: 'g' });
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({ ok: false, status: 529, text: async () => 'Overloaded' } as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '[]' }] } }] }) } as any);
+    const res = await handler(req({ prompt: 'scan room', imageBase64: 'aW1n', imageSize: { width: 768, height: 1024 } }));
+    const [toClaude, toGemini] = vi.mocked(fetch).mock.calls.map((c) => String(c[1]?.body));
+    expect(toClaude).toContain('768 pixels wide and 1024 pixels high');
+    expect(toGemini).toContain('[ymin, xmin, ymax, xmax], normalized to 0-1000');
+    expect(toGemini).not.toContain('pixels wide');
+    expect(await res.json()).toEqual({ text: '[]', boxFormat: 'grid1000' });
+  });
+
   it('rejects GET requests with 405 Method Not Allowed', async () => {
     vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
     const res = await handler(req(null, 'Bearer valid-token', 'GET'));

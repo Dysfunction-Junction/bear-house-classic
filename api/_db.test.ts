@@ -7,6 +7,7 @@ import {
   dbLogHermesRepair, dbGetHermesRepairSummary, dbArchiveExpiredMemory,
   dbUpsertHermesWeeklyFeedback, dbCountHermesRepairsBySuccess,
   dbCountFlaggedHermesHouseholds, dbCountPendingMemoryReview, dbHitIpRateLimit,
+  dbGetRow, dbReplaceIfUnchanged,
 } from './_db';
 
 // Every function under test calls the global fetch() directly (no SDK) —
@@ -717,5 +718,25 @@ describe('dbHitIpRateLimit', () => {
   it('throws when the RPC returns no row', async () => {
     mockFetchSequence([{ ok: true, json: {} }]);
     await expect(dbHitIpRateLimit('b', 'hash', 2000, 60_000)).rejects.toThrow('no row');
+  });
+});
+
+describe('read-change-write on one family_data row', () => {
+  it('tells a failed read from a missing row', async () => {
+    mockFetchSequence([{ ok: false, status: 503 }, { ok: true, json: [] }]);
+    await expect(dbGetRow('k', 'h1')).rejects.toThrow('503');
+    expect(await dbGetRow('k', 'h1')).toBeNull();
+  });
+
+  it('writes only the version that was read, inside one household', async () => {
+    const fetchMock = mockFetchSequence([{ ok: true, json: [{ key: 'k' }] }, { ok: true, json: [] }, { ok: false, status: 500 }]);
+    expect(await dbReplaceIfUnchanged('k', 'h1', { a: 1 }, '2026-01-01T00:00:00+00:00')).toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(init.method).toBe('PATCH');
+    const query = new URL(url).searchParams;
+    expect([query.get('key'), query.get('household_id'), query.get('updated_at')]).toEqual(['eq.k', 'eq.h1', 'eq.2026-01-01T00:00:00+00:00']);
+    expect(await dbReplaceIfUnchanged('k', 'h1', {}, null)).toBe(false);
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('updated_at')).toBe('is.null');
+    await expect(dbReplaceIfUnchanged('k', 'h1', {}, 'v')).rejects.toThrow('500');
   });
 });
