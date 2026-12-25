@@ -290,3 +290,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - When a household has a layout in `family_data` under `familyos_house_layout`, the scanner sends its storage places with the photo and shows "Goes in ..." on put-away chores. The place is saved on the task.
 - The app accepts only an id from the layout. Places with no known contents are not offered. Without a layout the prompt is unchanged.
 - The layout is household data. This repo is public, so never commit a real one; the tests use an invented house.
+
+## 2026-12-25 — Claude Opus 5.6 (Claude Code) — Gemini photo scans no longer cut off
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 3 files
+- Found in a live scanner test: some Gemini scans failed with "Bad response". Gemini's thinking counts against `maxOutputTokens`, and it used 558 to 869 of the 1,024 tokens.
+- `api/vision.ts` now uses `geminiThinkingConfig` (LOW), as the camera look does, and allows 4,096 tokens. This also covers receipt and school photo scans.
+- Checked: 6 direct calls with the new setting all finished normally with valid JSON and no thinking tokens. Claude's 1,024 limit is unchanged.
