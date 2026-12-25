@@ -1,15 +1,15 @@
 /**
  * /api/ha-cameras — pulls camera list + snapshots from a household's Home Assistant.
  *
- * Serves live interior camera footage, so it requires the caller's real household
- * session (same as every other authenticated route) rather than a static shared token.
+ * Serves live interior camera footage, so only a signed-in adult may call it, and
+ * the app's shared connection opens only for the household that owns that house.
  *
  * GET /api/ha-cameras                       -> list of camera entities
  * GET /api/ha-cameras?entity=camera.foo      -> single JPEG snapshot (base64 data URI)
  */
 export const config = { runtime: 'edge' };
 
-import { resolveHouseholdId } from './_db.js';
+import { resolveCallerMember } from './_db.js';
 import { resolveHaConfig } from './_haConfig.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { json as j, serverError } from './_responseHelpers.js';
@@ -33,8 +33,10 @@ export default async function handler(req: Request): Promise<Response> {
 
   const authHeader = req.headers.get('authorization') || '';
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-  const householdId = accessToken ? await resolveHouseholdId(accessToken) : null;
-  if (!householdId) return j({ error: 'Unauthorized' }, 401);
+  const caller = accessToken ? await resolveCallerMember(accessToken) : null;
+  if (!caller) return j({ error: 'Unauthorized' }, 401);
+  if (caller.role !== 'admin' && caller.role !== 'superadmin') return j({ error: 'Only adults can see the cameras' }, 403);
+  const { householdId } = caller;
 
   const rl = await checkRateLimit(householdId, 'ha-cameras', 60);
   if (!rl.allowed) {
@@ -43,11 +45,14 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   const url = new URL(req.url);
-  const { haUrl: HA_URL, haToken: HA_TOKEN } = await resolveHaConfig(householdId);
-  if (!HA_URL || !HA_TOKEN) return serverError('Home Assistant is not configured', 'ha-cameras');
+  const entity = url.searchParams.get('entity');
+  if (entity && !/^camera\.[a-z0-9_]+$/.test(entity)) return j({ error: 'Not a camera' }, 400);
+
+  const { haUrl: HA_URL, haToken: HA_TOKEN, shared } = await resolveHaConfig(householdId);
+  const wrongHouse = shared && householdId !== process.env.HOME_ASSISTANT_HOUSEHOLD_ID;
+  if (!HA_URL || !HA_TOKEN || wrongHouse) return serverError('Home Assistant is not configured', 'ha-cameras');
 
   const haHeaders = { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' };
-  const entity = url.searchParams.get('entity');
 
   try {
     if (entity) {
