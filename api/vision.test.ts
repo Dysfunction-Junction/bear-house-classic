@@ -121,6 +121,19 @@ describe('POST /api/vision', () => {
     expect(String(vi.mocked(fetch).mock.calls[0][0])).not.toContain('key=');
   });
 
+  it('limits Gemini thinking so it cannot use up the answer and cut the JSON off', async () => {
+    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+    vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: undefined, geminiKey: 'ai-gemini-456' });
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: '[]' }] } }] }),
+    } as any);
+
+    await handler(req({ prompt: 'scan room', imageBase64: 'aW1hZ2VkYXRh', provider: 'gemini' }));
+    const sent = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    expect(sent.generationConfig).toEqual({ maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'LOW' } });
+  });
+
   it('rejects GET requests with 405 Method Not Allowed', async () => {
     vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
     const res = await handler(req(null, 'Bearer valid-token', 'GET'));

@@ -8,6 +8,7 @@ import { parseBody, VisionBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
 import { handleCorsPreflight } from './_cors.js';
 import { GEMINI_MODEL } from './_aiModels.js';
+import { geminiThinkingConfig } from './_geminiTools.js';
 
 async function callGeminiVision(
   imageBase64: string,
@@ -16,6 +17,9 @@ async function callGeminiVision(
   apiKey: string
 ): Promise<string> {
   const mimeType = mediaType || 'image/jpeg';
+  // Gemini's thinking counts against maxOutputTokens: at 1024 it could use up the
+  // answer and return JSON that stops halfway.
+  const thinkingConfig = geminiThinkingConfig(GEMINI_MODEL);
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
     {
@@ -35,7 +39,7 @@ async function callGeminiVision(
             ],
           },
         ],
-        generationConfig: { maxOutputTokens: 1024 },
+        generationConfig: { maxOutputTokens: 4096, ...(thinkingConfig ? { thinkingConfig } : {}) },
       }),
     }
   );
