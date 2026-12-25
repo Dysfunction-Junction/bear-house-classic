@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
 });
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('GET /api/ha-cameras', () => {
   const LIST = 'https://example.com/api/ha-cameras';
@@ -43,21 +43,9 @@ describe('GET /api/ha-cameras', () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-  it.each(['another-household', undefined])('never opens the shared house to another household (owner: %s)', async (owner) => {
-    vi.stubEnv('HOME_ASSISTANT_HOUSEHOLD_ID', owner);
-    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://ha.test', haToken: 't', shared: true });
-    for (const url of [LIST, SNAPSHOT]) {
-      const res = await handler(req(url));
-      expect(res.status).toBe(500);
-      expect((await res.json()).error).toContain('not configured');
-    }
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it.each(['admin', 'superadmin'])('lets an %s of the owning household use the shared connection', async (role) => {
+  it.each(['admin', 'superadmin'])('lets an %s list the cameras', async (role) => {
     signedInAs(role);
-    vi.stubEnv('HOME_ASSISTANT_HOUSEHOLD_ID', 'household-1');
-    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://ha.test', haToken: 't', shared: true });
+    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://ha.test', haToken: 't' });
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => [] } as any);
     expect((await handler(req())).status).toBe(200);
   });

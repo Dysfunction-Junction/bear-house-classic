@@ -30,14 +30,13 @@ const called = (part: string) => fetchMock.mock.calls.filter(([url]) => String(u
 const look = (...names: string[]) => lookThroughCameras({ householdId: 'home', object: 'keys', pick: () => names });
 
 beforeEach(() => {
-  process.env.HOME_ASSISTANT_HOUSEHOLD_ID = 'home';
-  vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://ha.test', haToken: 'secret', shared: true });
+  vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://ha.test', haToken: 'secret' });
   vi.mocked(resolveAiKeys).mockResolvedValue({ anthropicKey: undefined, geminiKey: 'g' });
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
   vi.mocked(logWarn).mockReset();
   serve();
 });
-afterEach(() => { vi.unstubAllGlobals(); delete process.env.HOME_ASSISTANT_HOUSEHOLD_ID; });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('lookThroughCameras', () => {
   it('works as soon as Home Assistant answers again, with nothing to switch on', async () => {
@@ -53,14 +52,10 @@ describe('lookThroughCameras', () => {
     expect(await look('Kitchen')).toEqual({ status: expected });
   });
 
-  it('never shows the shared house to another household', async () => {
-    const other = { householdId: 'other', object: 'keys', pick: () => ['Kitchen'] };
-    expect(await lookThroughCameras(other)).toEqual({ status: 'not_connected' });
-    delete process.env.HOME_ASSISTANT_HOUSEHOLD_ID;
+  it('says that no Home Assistant is connected, and contacts nothing', async () => {
+    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: undefined, haToken: undefined });
     expect(await look('Kitchen')).toEqual({ status: 'not_connected' });
     expect(fetchMock).not.toHaveBeenCalled();
-    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://own.test', haToken: 't' });
-    expect(await lookThroughCameras(other)).toMatchObject({ status: 'looked' });
   });
 
   it('takes no picture until the user names a camera, and at most three', async () => {

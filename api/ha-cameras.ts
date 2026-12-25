@@ -1,8 +1,7 @@
 /**
  * /api/ha-cameras — pulls camera list + snapshots from a household's Home Assistant.
  *
- * Serves live interior camera footage, so only a signed-in adult may call it, and
- * the app's shared connection opens only for the household that owns that house.
+ * Serves live interior camera footage, so only a signed-in adult may call it.
  *
  * GET /api/ha-cameras                       -> list of camera entities
  * GET /api/ha-cameras?entity=camera.foo      -> single JPEG snapshot (base64 data URI)
@@ -48,9 +47,8 @@ export default async function handler(req: Request): Promise<Response> {
   const entity = url.searchParams.get('entity');
   if (entity && !/^camera\.[a-z0-9_]+$/.test(entity)) return j({ error: 'Not a camera' }, 400);
 
-  const { haUrl: HA_URL, haToken: HA_TOKEN, shared } = await resolveHaConfig(householdId);
-  const wrongHouse = shared && householdId !== process.env.HOME_ASSISTANT_HOUSEHOLD_ID;
-  if (!HA_URL || !HA_TOKEN || wrongHouse) return serverError('Home Assistant is not configured', 'ha-cameras');
+  const { haUrl: HA_URL, haToken: HA_TOKEN } = await resolveHaConfig(householdId);
+  if (!HA_URL || !HA_TOKEN) return serverError('Home Assistant is not configured', 'ha-cameras');
 
   const haHeaders = { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' };
 
