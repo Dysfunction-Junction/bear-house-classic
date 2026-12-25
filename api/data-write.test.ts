@@ -83,7 +83,7 @@ describe('POST /api/data-write', () => {
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it.each(['ratelimit_chat', 'system_health', 'health_alert_state'])('rejects with 403 for server-managed key %s', async (key) => {
+  it.each(['ratelimit_chat', 'system_health', 'health_alert_state', 'familyos_house_layout'])('rejects with 403 for server-managed key %s', async (key) => {
     const res = await handler(req({ key, value: {} }));
     expect(res.status).toBe(403);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();

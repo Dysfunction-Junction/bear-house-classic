@@ -191,6 +191,37 @@ export async function dbGet(key: string, householdId: string): Promise<any> {
   return rows[0]?.value ?? null;
 }
 
+/** Like dbGet, but a failed read throws instead of looking like a missing row. Use it
+ * before a read-change-write, together with dbReplaceIfUnchanged. */
+export async function dbGetRow(key: string, householdId: string): Promise<{ value: any; updatedAt: string | null } | null> {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/family_data?key=eq.${encodeURIComponent(key)}&household_id=eq.${encodeURIComponent(householdId)}&select=value,updated_at`,
+    { headers: headers(serviceKey) }
+  );
+  if (!res.ok) throw new Error(`dbGetRow(${key}) failed: ${res.status}`);
+  const rows = await res.json() as any[];
+  return rows[0] ? { value: rows[0].value, updatedAt: rows[0].updated_at ?? null } : null;
+}
+
+/** Replace a row only when nobody has changed it since dbGetRow. Never creates a row.
+ * Returns false when the row has moved on: read it again and retry. */
+export async function dbReplaceIfUnchanged(key: string, householdId: string, value: any, updatedAt: string | null): Promise<boolean> {
+  const serviceKey = process.env.SUPABASE_SERVICE_KEY!;
+  const version = updatedAt === null ? 'is.null' : `eq.${encodeURIComponent(updatedAt)}`;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/family_data?key=eq.${encodeURIComponent(key)}&household_id=eq.${encodeURIComponent(householdId)}&updated_at=${version}&select=key`,
+    {
+      method: 'PATCH',
+      headers: { ...headers(serviceKey), 'Prefer': 'return=representation' },
+      body: JSON.stringify({ value, updated_at: new Date().toISOString() }),
+    }
+  );
+  if (!res.ok) throw new Error(`dbReplaceIfUnchanged(${key}) failed: ${res.status}`);
+  const rows = await res.json() as any[];
+  return rows.length > 0;
+}
+
 /** Read a family_data key and strip any owner-only items that do not belong to viewerMemberId. */
 export async function dbGetVisible(key: string, householdId: string, viewerMemberId: string | null): Promise<any> {
   const val = await dbGet(key, householdId);

@@ -1,11 +1,14 @@
-import { extractJson } from '../../lib/structuredText';
 import { createCameraPreview } from '@/lib/cameraPreview';
 import { randomUnit } from '../../lib/random';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { X, ScanLine, StopCircle, Plus, CheckCircle2, Camera } from 'lucide-react';
+import { X, ScanLine, StopCircle, Plus, CheckCircle2, Camera, Sparkles, Archive } from 'lucide-react';
 import { callClaudeVision, callGeminiVision, getGeminiDailyUsage, resetGeminiCount, ROOMS } from '@/lib/familyos';
 import { tryOnDeviceVision } from '@/lib/onDeviceVision';
-import { loadStoragePlaces, resolveStorage, withStoragePlaces } from '@/lib/houseLayout';
+import { loadLayoutRooms, loadStoragePlaces, recordSightings, resolveStorage, withStoragePlaces } from '@/lib/houseLayout';
+import { alreadyListedRule, CLOUD_SCAN_PROMPT, LOCATE_RULE, parseScanReply, trackingRule, type Box, type ImageSize, type Point, type Sighting } from '@/lib/choreScan';
+import { createTracer, type Tracer } from '@/lib/outlineTracer';
+import { useAppContext } from '@/contexts/AppContext';
+import ScanPhoto, { markColor, type PhotoMark } from './ScanPhoto';
 
 export interface DetectedChore {
   id: string;
@@ -13,6 +16,8 @@ export interface DetectedChore {
   detail: string;
   priority: 'high' | 'medium' | 'low';
   addedAt: number;
+  /** The same number and color mark this chore in the photo and in the list. */
+  number: number;
   /** Readable storage place, only when the household layout has one that fits. */
   properStorage?: string;
 }
@@ -20,6 +25,37 @@ export interface DetectedChore {
 interface Props {
   onClose: () => void;
   onSave: (chores: DetectedChore[], room: string) => void;
+}
+
+interface Photo {
+  src: string;
+  canvas: HTMLCanvasElement;
+  /** For the cloud models. */
+  base64: string;
+  size: ImageSize;
+  /** For the phone's own AI, which is much smaller. */
+  phoneBase64: string;
+}
+interface Shot { id: string; src: string; size: ImageSize; marks: PhotoMark[]; tracing: boolean }
+
+const PHOTO_SIDE = 1920; // Shown and traced on this device.
+/** Sent to the vision model. Small things in a wide room are lost below about this size.
+ * It stays under Claude's own limit, so the pixel coordinates in its answer fit the photo. */
+const SENT_SIDE = 1568;
+const PHONE_WIDTH = 768;
+/** Set after the user once chose outlines over the phone's own AI, which cannot point. */
+const OUTLINE_KEY = 'scanner_cloud_outlines';
+
+const MAX_SHOTS = 30;
+/** Keeps the newest photo of every listed chore and lets the others go, because a long live
+ * scan would fill the memory. Newest first. */
+function neededShots(shots: Shot[], listed: Set<number>): Shot[] {
+  const covered = new Set<number>();
+  return shots.filter((s) => {
+    const needed = s.tracing || s.marks.some((m) => listed.has(m.number) && !covered.has(m.number));
+    for (const m of s.marks) covered.add(m.number);
+    return needed;
+  }).slice(0, MAX_SHOTS);
 }
 
 type ScanMode = 'live' | 'capture';
@@ -47,7 +83,6 @@ Maximum 4 items per scan. Focus only on what is clearly visible.`;
 
 const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [cameraPreview] = useState(createCameraPreview);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -60,9 +95,25 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const [status, setStatus] = useState<string>('Starting camera…');
   const [analyzing, setAnalyzing] = useState(false);
   const [cameraFailed, setCameraFailed] = useState(false);
+  const { currentRole } = useAppContext();
+  const isParent = currentRole === 'admin' || currentRole === 'superadmin';
+  const [storageRooms] = useState(() => loadLayoutRooms().filter((r) => r.places.some((p) => !p.locked)));
+  const [storageRoom, setStorageRoom] = useState('');
+  const [recorded, setRecorded] = useState<string[]>([]);
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [openShot, setOpenShot] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [cloudOutlines, setCloudOutlines] = useState(() => localStorage.getItem(OUTLINE_KEY) === '1');
+  const [unmarked, setUnmarked] = useState<{ photo: Photo; ids: string[]; storage: boolean } | null>(null);
+  const tracer = useRef<Tracer | null>(null);
+  const nextNumber = useRef(1);
   const [geminiUsage, setGeminiUsage] = useState(() => getGeminiDailyUsage());
-  const seenRef = useRef<Set<string>>(new Set());
+  const seenRef = useRef<Map<string, number>>(new Map()); // Chore text -> its number.
+  const sentSightings = useRef<Set<string>>(new Set());
   const analyzingFrame = useRef(false);
+  const closed = useRef(false);
+  const modeNow = useRef(mode); // An answer can come after the user switched modes.
+  useEffect(() => { modeNow.current = mode; }, [mode]);
 
   const startCamera = useCallback(async () => {
     try {
@@ -102,74 +153,135 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   }, [cameraPreview]);
 
   useEffect(() => {
+    closed.current = false;
     void startCamera();
-    return stopAll;
+    return () => { closed.current = true; stopAll(); tracer.current?.stop(); tracer.current = null; };
   }, [startCamera, stopAll]);
 
-  const captureFrame = useCallback((): string | null => {
+  const capturePhoto = useCallback((): Photo | null => {
     const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState < 2) return null;
-    const maxW = 768;
-    const scale = Math.min(1, maxW / video.videoWidth);
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
-    return dataUrl.split(',')[1];
+    if (!video || video.readyState < 2) return null;
+    const draw = (source: CanvasImageSource, width: number, height: number, scale: number) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+    const canvas = draw(video, video.videoWidth, video.videoHeight, Math.min(1, PHOTO_SIDE / Math.max(video.videoWidth, video.videoHeight)));
+    const small = canvas && draw(canvas, canvas.width, canvas.height, Math.min(1, SENT_SIDE / Math.max(canvas.width, canvas.height)));
+    const phone = canvas && draw(canvas, canvas.width, canvas.height, Math.min(1, PHONE_WIDTH / canvas.width));
+    if (!canvas || !small || !phone) return null;
+    return {
+      canvas,
+      src: canvas.toDataURL('image/jpeg', 0.85),
+      base64: small.toDataURL('image/jpeg', 0.8).split(',')[1],
+      size: { width: small.width, height: small.height },
+      phoneBase64: phone.toDataURL('image/jpeg', 0.6).split(',')[1],
+    };
   }, []);
 
-  const callVision = useCallback(async (base64: string, prompt: string) => {
-    const onDevice = await tryOnDeviceVision(base64, prompt);
-    if (onDevice.ok) {
-      setLastSource('on-device');
-      return { ok: true, text: onDevice.text };
+  /** The phone's own AI can list chores, but it cannot point to them. */
+  const callVision = useCallback(async (photo: Photo, prompt: string, cloudPrompt: string, outline: boolean) => {
+    if (!outline) {
+      const onDevice = await tryOnDeviceVision(photo.phoneBase64, prompt);
+      if (onDevice.ok) {
+        setLastSource('on-device');
+        return { ok: true, text: onDevice.text, boxFormat: undefined, onDevice: true };
+      }
     }
     setLastSource('cloud');
-    if (provider === 'gemini') return callGeminiVision(base64, 'image/jpeg', prompt);
-    return callClaudeVision(base64, 'image/jpeg', prompt);
+    const call = provider === 'gemini' ? callGeminiVision : callClaudeVision;
+    return { ...(await call(photo.base64, 'image/jpeg', cloudPrompt, photo.size)), onDevice: false };
   }, [provider]);
 
-  const analyzeFrame = useCallback(async () => {
+  const track = useCallback(async (seen: Sighting[]) => {
+    const room = storageRooms.find((r) => r.name === storageRoom);
+    if (!isParent || !room) return;
+    const fresh = seen.map((s) => ({ ...s, items: s.items.filter((item) => !sentSightings.current.has(`${s.storageId}|${item.toLowerCase()}`)) }))
+      .filter((s) => s.items.length > 0 && room.places.some((p) => p.id === s.storageId && !p.locked));
+    if (fresh.length === 0) return;
+    try {
+      const saved = await recordSightings(fresh);
+      for (const s of fresh) for (const item of s.items) sentSightings.current.add(`${s.storageId}|${item.toLowerCase()}`);
+      const lines = saved.map((s) => `${room.places.find((p) => p.id === s.storageId)?.description ?? 'Storage'}: ${s.items.join(', ')}`);
+      if (lines.length > 0) setRecorded((prev) => [...lines, ...prev].slice(0, 6));
+    } catch (e) {
+      setRecorded((prev) => [`Not saved: ${(e as Error).message}`, ...prev].slice(0, 6));
+    }
+  }, [isParent, storageRoom, storageRooms]);
+
+  const outlineShot = useCallback(async (shotId: string, photo: Photo, items: { number: number; label: string; box: Box }[]) => {
+    tracer.current ??= createTracer();
+    const active = tracer.current;
+    await Promise.all(items.map(async ({ number, label, box }) => {
+      let outlines: PhotoMark['outlines'] = [];
+      try { outlines = await active.trace(photo.canvas, box); } catch (e) { console.error('[scanner] outline failed', e); }
+      const center: Point = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+      setShots((prev) => prev.map((s) => (s.id === shotId ? { ...s, marks: [...s.marks, { number, label, outlines, center }] } : s)));
+    }));
+    setShots((prev) => prev.map((s) => (s.id === shotId ? { ...s, tracing: false } : s)));
+  }, []);
+
+  const analyzePhoto = useCallback(async (photo: Photo, outline: boolean, replaces: string[] = []) => {
     if (analyzingFrame.current) return;
     analyzingFrame.current = true;
     try {
-      const base64 = captureFrame();
-      if (!base64) { setStatus('Camera not ready — try again.'); return; }
       setAnalyzing(true);
       setStatus('Analyzing…');
       const places = loadStoragePlaces();
-      const result = await callVision(base64, withStoragePlaces(SCAN_PROMPT, places));
+      const watched = isParent ? loadLayoutRooms().find((r) => r.name === storageRoom)?.places.filter((p) => !p.locked) ?? [] : [];
+      const listed = chores.filter((c) => !replaces.includes(c.id)).map((c) => c.chore);
+      const cloudPrompt = [withStoragePlaces(CLOUD_SCAN_PROMPT, places), ...(listed.length > 0 ? [alreadyListedRule(listed)] : []), LOCATE_RULE, ...(watched.length > 0
+        ? [trackingRule(watched.map((p) => ({ id: p.id, label: p.description, contents: p.contents.map((c) => c.name) })))] : [])].join('\n\n');
+      const result = await callVision(photo, withStoragePlaces(SCAN_PROMPT, places), cloudPrompt, outline);
+      if (closed.current) return;
       if (provider === 'gemini') setGeminiUsage(getGeminiDailyUsage());
       if (!result.ok) { setStatus(`Error: ${result.text}`); return; }
-      // Strip markdown fences Gemini sometimes adds
-      const body = result.text.replace(/^```(?:json)?\s*/i, '').trimEnd();
-      const raw = body.endsWith('```') ? body.slice(0, -3).trim() : body.trim();
-      // Extract the JSON array even if there's surrounding text
-      const arrMatch = extractJson(raw, '[');
-      if (!arrMatch) { setStatus(`Bad response — no JSON found. Raw: ${raw.slice(0, 60)}`); return; }
-      const parsed: Array<{ chore: string; detail: string; priority: string; storageId?: unknown }> = JSON.parse(arrMatch);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        setStatus(mode === 'live' ? 'Nothing new spotted — keep moving…' : 'Nothing spotted. Try another angle.');
-        return;
+      const reply = parseScanReply(result.text, result.boxFormat, photo.size);
+      if (!reply) { setStatus(`Bad response — no JSON found. Raw: ${result.text.slice(0, 60)}`); return; }
+      // Before the check for chores: a tidy, open cabinet has contents but no chores.
+      void track(reply.seen);
+
+      if (reply.chores.length > 0 && replaces.length > 0) {
+        for (const c of chores) if (replaces.includes(c.id)) seenRef.current.delete(c.chore.toLowerCase());
+        setChores((prev) => prev.filter((c) => !replaces.includes(c.id)));
       }
       const newChores: DetectedChore[] = [];
-      for (const item of parsed) {
-        const key = item.chore.toLowerCase().trim();
-        if (seenRef.current.has(key)) continue;
-        seenRef.current.add(key);
-        newChores.push({
-          id: `${Date.now()}-${randomUnit()}`,
-          chore: item.chore,
-          detail: item.detail,
-          priority: (['high', 'medium', 'low'].includes(item.priority) ? item.priority : 'medium') as 'high' | 'medium' | 'low',
-          addedAt: Date.now(),
-          properStorage: resolveStorage(item.storageId, places),
-        });
+      const toOutline: { number: number; label: string; box: Box }[] = [];
+      for (const item of reply.chores) {
+        const key = item.chore.toLowerCase();
+        let number = seenRef.current.get(key);
+        if (number === undefined) {
+          number = nextNumber.current++;
+          seenRef.current.set(key, number);
+          newChores.push({
+            id: `${Date.now()}-${randomUnit()}`,
+            chore: item.chore,
+            detail: item.detail,
+            priority: item.priority,
+            addedAt: Date.now(),
+            number,
+            properStorage: resolveStorage(item.storageId, places),
+          });
+        }
+        for (const { label, box } of item.items) toOutline.push({ number, label, box });
       }
-      if (newChores.length > 0) {
+      const storage = watched.length > 0;
+      setUnmarked(result.onDevice && (newChores.length > 0 || storage) ? { photo, ids: newChores.map((c) => c.id), storage } : null);
+      if (toOutline.length > 0 && (modeNow.current === 'capture' || newChores.length > 0)) {
+        const id = `${Date.now()}-${randomUnit()}`;
+        setShots((prev) => [{ id, src: photo.src, size: { width: photo.canvas.width, height: photo.canvas.height }, marks: [], tracing: true }, ...neededShots(prev, new Set(seenRef.current.values()))]);
+        if (modeNow.current === 'capture') { setSelected(null); setOpenShot(id); }
+        void outlineShot(id, photo, toOutline);
+      }
+      if (result.onDevice && storage) {
+        setStatus('Storage not checked: the AI on this phone cannot do that.');
+      } else if (reply.chores.length === 0) {
+        setStatus(mode === 'live' ? 'Nothing new spotted — keep moving…' : 'Nothing spotted. Try another angle.');
+      } else if (newChores.length > 0) {
         setChores(prev => [...newChores, ...prev]);
         setStatus(`Found ${newChores.length} item${newChores.length > 1 ? 's' : ''}${mode === 'live' ? ' — keep scanning…' : ''}`);
       } else {
@@ -181,7 +293,35 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
       analyzingFrame.current = false;
       setAnalyzing(false);
     }
-  }, [captureFrame, callVision, mode, provider]);
+  }, [callVision, chores, isParent, mode, outlineShot, provider, storageRoom, track]);
+
+  const analyzeFrame = useCallback(async () => {
+    if (analyzingFrame.current) return;
+    const photo = capturePhoto();
+    if (!photo) { setStatus('Camera not ready — try again.'); return; }
+    await analyzePhoto(photo, cloudOutlines);
+  }, [analyzePhoto, capturePhoto, cloudOutlines]);
+
+  // Live mode calls this from a timer, so it must always reach the newest version.
+  const latestAnalyze = useRef(analyzeFrame);
+  useEffect(() => { latestAnalyze.current = analyzeFrame; }, [analyzeFrame]);
+
+  /** Sends the photo that the phone's own AI read to the chosen service, and does so for
+   * later photos too, until the user turns it off. The new answer replaces the unmarked chores. */
+  const outlineUnmarked = async () => {
+    if (!unmarked || analyzingFrame.current) return;
+    const { photo, ids } = unmarked;
+    localStorage.setItem(OUTLINE_KEY, '1');
+    setCloudOutlines(true);
+    await analyzePhoto(photo, true, ids);
+  };
+
+  const showChore = (number: number) => {
+    const shot = shots.find((s) => s.marks.some((m) => m.number === number));
+    if (!shot) return;
+    setOpenShot(shot.id);
+    setSelected((prev) => (prev === number && openShot === shot.id ? null : number));
+  };
 
   const toggleLiveScan = () => {
     if (scanning) {
@@ -191,8 +331,9 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     } else {
       setScanning(true);
       setStatus('Scanning…');
-      void analyzeFrame();
-      intervalRef.current = setInterval(() => { void analyzeFrame(); }, 10000);
+      setOpenShot(null);
+      void latestAnalyze.current();
+      intervalRef.current = setInterval(() => { void latestAnalyze.current(); }, 10000);
     }
   };
 
@@ -206,19 +347,26 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   };
 
   const removeChore = (id: string) => {
-    setChores(prev => {
-      const c = prev.find(x => x.id === id);
-      if (c) seenRef.current.delete(c.chore.toLowerCase().trim());
-      return prev.filter(x => x.id !== id);
-    });
+    const removed = chores.find((c) => c.id === id);
+    if (removed) seenRef.current.delete(removed.chore.toLowerCase());
+    setChores((prev) => prev.filter((c) => c.id !== id));
+    setShots((prev) => neededShots(prev, new Set(seenRef.current.values())));
   };
+
+  const shot = shots.find((s) => s.id === openShot);
+  const visibleMarks = (shot?.marks ?? []).filter((m) => chores.some((c) => c.number === m.number));
+  const marked = new Set(shots.flatMap((s) => s.marks.map((m) => m.number)));
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black">
       {/* Camera feed */}
-      <div className="relative flex-shrink-0" style={{ height: '50vh' }}>
+      <div className="relative flex-shrink-0" style={{ height: shot ? '60vh' : '50vh' }}>
         <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
-        <canvas ref={canvasRef} className="hidden" />
+        {shot && (
+          <div className="absolute inset-0 bg-black flex items-center justify-center px-2 pt-12 pb-9">
+            <ScanPhoto src={shot.src} size={shot.size} marks={visibleMarks} selected={selected} onSelect={showChore} />
+          </div>
+        )}
 
         {/* Top bar */}
         <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/70 to-transparent">
@@ -232,7 +380,11 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
           >
             {ROOMS.map(r => <option key={r} value={r}>{r}</option>)}
           </select>
-          <div className="w-6" />
+          {shot ? (
+            <button onClick={() => { setOpenShot(null); setSelected(null); }} className="text-xs font-semibold px-2 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white">
+              Back to camera
+            </button>
+          ) : <div className="w-6" />}
         </div>
 
         {/* Scan overlay corners */}
@@ -256,7 +408,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         <div className="absolute bottom-0 left-0 right-0 px-4 py-2 bg-gradient-to-t from-black/80 to-transparent">
           <div className="flex items-center gap-2">
             {scanning && <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse flex-shrink-0" />}
-            <span className="text-white/80 text-xs flex-1">{status}</span>
+            <span className="text-white/80 text-xs flex-1">{shot?.tracing && !analyzing ? 'Tracing the outlines…' : status}</span>
             {cameraFailed && (
               <button
                 onClick={retryCamera}
@@ -331,6 +483,22 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
           </div>
         </div>
 
+        {/* Storage tracking: parents only, and only when the household has a layout */}
+        {isParent && storageRooms.length > 0 && (
+          <div className="px-4 py-2 flex items-center gap-2 border-b border-slate-800">
+            <Archive className="w-4 h-4 text-teal-300 flex-shrink-0" />
+            <select
+              aria-label="Track storage in"
+              value={storageRoom}
+              onChange={(e) => setStorageRoom(e.target.value)}
+              className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg text-slate-200 text-xs px-2 py-1.5 outline-none"
+            >
+              <option value="">Track storage: off</option>
+              {storageRooms.map((r) => <option key={r.name} value={r.name}>Track storage in {r.name}</option>)}
+            </select>
+          </div>
+        )}
+
         {/* Action buttons */}
         <div className="px-4 py-3 flex items-center gap-3 border-b border-slate-800">
           {mode === 'capture' ? (
@@ -366,6 +534,23 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
 
         {/* Chore list */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
+          {unmarked && !analyzing && (
+            <button onClick={() => { void outlineUnmarked(); }} className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium bg-teal-700 hover:bg-teal-600 text-white transition">
+              <Sparkles className="w-4 h-4" /> {unmarked.storage ? 'Check storage and outline items' : 'Outline these items'} (sends this and future photos to {provider === 'gemini' ? 'Gemini' : 'Claude'})
+            </button>
+          )}
+          {cloudOutlines && (
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+              <span>Photos go to {provider === 'gemini' ? 'Gemini' : 'Claude'}, not to the AI on this phone.</span>
+              <button onClick={() => { localStorage.removeItem(OUTLINE_KEY); setCloudOutlines(false); }} className="underline hover:text-white flex-shrink-0">Turn off</button>
+            </div>
+          )}
+          {recorded.length > 0 && (
+            <div className="border border-teal-700/50 bg-teal-900/20 rounded-xl px-3 py-2 text-xs text-teal-200">
+              <div className="font-semibold">Storage updated</div>
+              {recorded.map((line, i) => <div key={i} className="mt-0.5">{line}</div>)}
+            </div>
+          )}
           {chores.length === 0 ? (
             <div className="text-center text-slate-600 text-sm pt-6">
               {mode === 'capture' ? 'Point camera at a room and tap Capture' : 'Detected chores will appear here'}
@@ -374,15 +559,23 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
             chores.map(c => (
               <div
                 key={c.id}
-                className={`flex items-start gap-3 border rounded-xl px-3 py-2.5 ${PRIORITY_COLORS[c.priority]}`}
+                className={`flex items-start gap-3 border rounded-xl px-3 py-2.5 ${PRIORITY_COLORS[c.priority]} ${selected === c.number ? 'ring-2 ring-white/70' : ''}`}
               >
-                <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${PRIORITY_DOT[c.priority]}`} />
-                <div className="flex-1 min-w-0">
-                  <div className="text-white text-sm font-medium">{c.chore}</div>
+                <div
+                  className="min-w-6 h-6 px-1 rounded-full text-xs leading-6 font-bold text-center text-black flex-shrink-0"
+                  style={{ backgroundColor: marked.has(c.number) ? markColor(c.number) : '#94a3b8' }}
+                >
+                  {c.number}
+                </div>
+                <button type="button" onClick={() => showChore(c.number)} disabled={!marked.has(c.number)} className="flex-1 min-w-0 text-left">
+                  <div className="text-white text-sm font-medium flex items-center gap-2">
+                    {c.chore}
+                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${PRIORITY_DOT[c.priority]}`} />
+                  </div>
                   <div className="text-slate-400 text-xs mt-0.5">{c.detail}</div>
                   {c.properStorage && <div className="text-teal-300 text-xs mt-0.5">Goes in {c.properStorage}</div>}
-                </div>
-                <button onClick={() => removeChore(c.id)} className="text-slate-600 hover:text-slate-400 flex-shrink-0">
+                </button>
+                <button onClick={() => removeChore(c.id)} aria-label={`Remove item ${c.number}`} className="text-slate-600 hover:text-slate-400 flex-shrink-0">
                   <CheckCircle2 className="w-4 h-4" />
                 </button>
               </div>

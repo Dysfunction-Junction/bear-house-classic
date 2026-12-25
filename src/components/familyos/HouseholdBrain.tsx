@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Plus, Mic, MicOff, Trash2, CheckCircle2, Sparkles, Activity, AlertTriangle, Repeat, ChevronDown, Calendar as CalendarIcon, X, ScanLine, Printer, Clock, Home, Power, Loader2, LayoutList, Map } from 'lucide-react';
+import { Plus, Mic, MicOff, Trash2, CheckCircle2, Sparkles, Activity, AlertTriangle, Repeat, ChevronDown, Calendar as CalendarIcon, X, ScanLine, Printer, Clock, Home, Power, Loader2, LayoutList, Map, Archive } from 'lucide-react';
 import ChoreScanner, { type DetectedChore } from '@/components/familyos/ChoreScanner';
+import HouseLayoutPanel from '@/components/familyos/HouseLayoutPanel';
+import { HOUSE_LAYOUT_KEY, loadLayoutRooms } from '@/lib/houseLayout';
 import RoomMapView from '@/components/familyos/RoomMapView';
 import {
   KEYS,
@@ -79,7 +81,10 @@ const DUE_TONE: Record<string, string> = {
 };
 
 const HouseholdBrain: React.FC = () => {
-  const { householdMembers, currentUser } = useAppContext();
+  const { householdMembers, currentUser, currentRole } = useAppContext();
+  const isParent = currentRole === 'admin' || currentRole === 'superadmin';
+  const [hasLayout, setHasLayout] = useState(() => loadLayoutRooms().length > 0);
+  const [showStorage, setShowStorage] = useState(false);
   const PERSONS = householdPersons(householdMembers);
   const TABS = ['Today', ...PERSONS.filter((p) => p !== 'Family' && p !== 'General'), 'Recurring', 'All'];
   const [tasks, setTasks] = useState<Task[]>(() => loadJSON(KEYS.tasks, []));
@@ -201,6 +206,7 @@ const HouseholdBrain: React.FC = () => {
   // listener re-reads it into state so the list actually updates on screen.
   useEffect(() => {
     return onSyncUpdate((key) => {
+      if (key === HOUSE_LAYOUT_KEY || key === '*') setHasLayout(loadLayoutRooms().length > 0);
       if (key !== KEYS.tasks && key !== '*') return;
       const next = loadJSON<Task[]>(KEYS.tasks, []);
       lastAppliedJSON.current = JSON.stringify(next);
@@ -442,6 +448,8 @@ const HouseholdBrain: React.FC = () => {
         />
       )}
 
+      {isParent && showStorage && <HouseLayoutPanel onClose={() => setShowStorage(false)} />}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex-1">
           <h2 className="text-2xl font-bold text-white">Household Brain</h2>
@@ -481,6 +489,11 @@ const HouseholdBrain: React.FC = () => {
           <button onClick={() => setShowScanner(true)} className="bg-violet-600 hover:bg-violet-500 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
             <ScanLine className="w-4 h-4" /> Scan Room
           </button>
+          {isParent && hasLayout && (
+            <button onClick={() => setShowStorage(true)} className="bg-teal-700 hover:bg-teal-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+              <Archive className="w-4 h-4" /> Storage
+            </button>
+          )}
           <button onClick={() => setShowExport(true)} className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
             <Printer className="w-4 h-4" /> Export
           </button>
