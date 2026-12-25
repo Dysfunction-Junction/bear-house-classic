@@ -11,10 +11,10 @@ begin
   returning id into v_household_id;
 
   insert into public.household_members (household_id, name, email, role, color) values
-    (v_household_id, 'Daddy', 'michael711hebert@gmail.com', 'superadmin', 'indigo'),
-    (v_household_id, 'Mommy', 'hpfanatic009@gmail.com', 'admin', 'pink'),
-    (v_household_id, 'Abriana', 'littlebear8998@gmail.com', 'child', 'purple'),
-    (v_household_id, 'Julia', 'jchebert2010@gmail.com', 'child', 'blue'),
+    (v_household_id, 'Daddy', 'owner@example.com', 'superadmin', 'indigo'),
+    (v_household_id, 'Mommy', 'parent@example.com', 'admin', 'pink'),
+    (v_household_id, 'Abriana', 'child1@example.com', 'child', 'purple'),
+    (v_household_id, 'Julia', 'child2@example.com', 'child', 'blue'),
     (v_household_id, 'Lucy', null, 'pet', 'amber');
 
   update public.family_data set household_id = v_household_id where household_id is null;

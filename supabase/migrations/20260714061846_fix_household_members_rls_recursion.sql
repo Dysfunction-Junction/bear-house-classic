@@ -30,5 +30,5 @@ create policy "members read own household" on public.households
 -- sign-in) to the backfilled household_members row, per plan Task 4
 -- Step 2.
 update public.household_members
-set auth_user_id = (select id from auth.users where email = 'michael711hebert@gmail.com')
-where email = 'michael711hebert@gmail.com' and auth_user_id is null;
+set auth_user_id = (select id from auth.users where email = 'owner@example.com')
+where email = 'owner@example.com' and auth_user_id is null;

@@ -1,6 +1,6 @@
 ## FULL-SYSTEM AUDIT — Claude Code Handoff Brief
 
-**Owner:** Michael Hebert (Papa-Bear4216 / michael711hebert@gmail.com)  
+**Owner:** Michael Hebert (Papa-Bear4216)  
 **Generated:** Fri Jul 24, 2026 ~11:15 PM CDT *(regenerated — original ~11:08 PM body was only header-captured)*  
 **Sources:** Pieces LTM + live GCE SSH inventory (tonight) + browser/calendar + prior session architecture  
 **Purpose:** Full-stack context for any Claude Code session. **Do not start greenfield. Prefer finishing half-built loops.**

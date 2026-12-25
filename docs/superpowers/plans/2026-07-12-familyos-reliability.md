@@ -72,7 +72,7 @@ export const FIX_MAP: Record<string, IntegrationFix> = {
     tier: 3,
     keyUrl: 'https://www.amazon.com/ap/signin',
     haReconfigPath: '/config/integrations/integration/alexa_media',
-    prefillUser: 'michael711hebert@gmail.com',
+    prefillUser: 'owner@example.com',
   },
 };
 
@@ -253,7 +253,7 @@ Run (against `vercel dev` or deployed preview):
 curl -s -X POST "$BASE_URL/api/ha-fix" -H "Content-Type: application/json" \
   -d '{"integration":"alexa","token":"'"$WEBHOOK_TOKEN"'"}'
 ```
-Expected JSON: `{"ok":false,"tier":3,"assisted":true,"keyUrl":"https://www.amazon.com/ap/signin","reconfigUrl":"<HA_URL>/config/integrations/integration/alexa_media","prefillUser":"michael711hebert@gmail.com"}`
+Expected JSON: `{"ok":false,"tier":3,"assisted":true,"keyUrl":"https://www.amazon.com/ap/signin","reconfigUrl":"<HA_URL>/config/integrations/integration/alexa_media","prefillUser":"owner@example.com"}`
 
 - [ ] **Step 3: Verify auth guard rejects bad token**
 

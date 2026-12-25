@@ -37,7 +37,6 @@ export const FIX_MAP: Record<string, IntegrationFix> = {
     tier: 3,
     keyUrl: 'https://www.amazon.com/ap/signin',
     haReconfigPath: '/config/integrations/integration/alexa_media',
-    prefillUser: 'michael711hebert@gmail.com',
   },
 };
 
