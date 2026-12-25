@@ -5,13 +5,16 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { X, ScanLine, StopCircle, Plus, CheckCircle2, Camera } from 'lucide-react';
 import { callClaudeVision, callGeminiVision, getGeminiDailyUsage, resetGeminiCount, ROOMS } from '@/lib/familyos';
 import { tryOnDeviceVision } from '@/lib/onDeviceVision';
+import { loadStoragePlaces, resolveStorage, withStoragePlaces } from '@/lib/houseLayout';
 
-interface DetectedChore {
+export interface DetectedChore {
   id: string;
   chore: string;
   detail: string;
   priority: 'high' | 'medium' | 'low';
   addedAt: number;
+  /** Readable storage place, only when the household layout has one that fits. */
+  properStorage?: string;
 }
 
 interface Props {
@@ -118,15 +121,15 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     return dataUrl.split(',')[1];
   }, []);
 
-  const callVision = useCallback(async (base64: string) => {
-    const onDevice = await tryOnDeviceVision(base64, SCAN_PROMPT);
+  const callVision = useCallback(async (base64: string, prompt: string) => {
+    const onDevice = await tryOnDeviceVision(base64, prompt);
     if (onDevice.ok) {
       setLastSource('on-device');
       return { ok: true, text: onDevice.text };
     }
     setLastSource('cloud');
-    if (provider === 'gemini') return callGeminiVision(base64, 'image/jpeg', SCAN_PROMPT);
-    return callClaudeVision(base64, 'image/jpeg', SCAN_PROMPT);
+    if (provider === 'gemini') return callGeminiVision(base64, 'image/jpeg', prompt);
+    return callClaudeVision(base64, 'image/jpeg', prompt);
   }, [provider]);
 
   const analyzeFrame = useCallback(async () => {
@@ -137,7 +140,8 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
       if (!base64) { setStatus('Camera not ready — try again.'); return; }
       setAnalyzing(true);
       setStatus('Analyzing…');
-      const result = await callVision(base64);
+      const places = loadStoragePlaces();
+      const result = await callVision(base64, withStoragePlaces(SCAN_PROMPT, places));
       if (provider === 'gemini') setGeminiUsage(getGeminiDailyUsage());
       if (!result.ok) { setStatus(`Error: ${result.text}`); return; }
       // Strip markdown fences Gemini sometimes adds
@@ -146,7 +150,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
       // Extract the JSON array even if there's surrounding text
       const arrMatch = extractJson(raw, '[');
       if (!arrMatch) { setStatus(`Bad response — no JSON found. Raw: ${raw.slice(0, 60)}`); return; }
-      const parsed: Array<{ chore: string; detail: string; priority: string }> = JSON.parse(arrMatch);
+      const parsed: Array<{ chore: string; detail: string; priority: string; storageId?: unknown }> = JSON.parse(arrMatch);
       if (!Array.isArray(parsed) || parsed.length === 0) {
         setStatus(mode === 'live' ? 'Nothing new spotted — keep moving…' : 'Nothing spotted. Try another angle.');
         return;
@@ -162,6 +166,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
           detail: item.detail,
           priority: (['high', 'medium', 'low'].includes(item.priority) ? item.priority : 'medium') as 'high' | 'medium' | 'low',
           addedAt: Date.now(),
+          properStorage: resolveStorage(item.storageId, places),
         });
       }
       if (newChores.length > 0) {
@@ -375,6 +380,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
                 <div className="flex-1 min-w-0">
                   <div className="text-white text-sm font-medium">{c.chore}</div>
                   <div className="text-slate-400 text-xs mt-0.5">{c.detail}</div>
+                  {c.properStorage && <div className="text-teal-300 text-xs mt-0.5">Goes in {c.properStorage}</div>}
                 </div>
                 <button onClick={() => removeChore(c.id)} className="text-slate-600 hover:text-slate-400 flex-shrink-0">
                   <CheckCircle2 className="w-4 h-4" />

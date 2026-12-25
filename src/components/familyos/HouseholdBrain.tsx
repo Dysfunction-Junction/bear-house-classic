@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Mic, MicOff, Trash2, CheckCircle2, Sparkles, Activity, AlertTriangle, Repeat, ChevronDown, Calendar as CalendarIcon, X, ScanLine, Printer, Clock, Home, Power, Loader2, LayoutList, Map } from 'lucide-react';
-import ChoreScanner from '@/components/familyos/ChoreScanner';
+import ChoreScanner, { type DetectedChore } from '@/components/familyos/ChoreScanner';
 import RoomMapView from '@/components/familyos/RoomMapView';
 import {
   KEYS,
@@ -46,6 +46,7 @@ interface Task {
   priority: string;
   category: string;
   room?: string;
+  properStorage?: string;
   haEntityId?: string;
   dueEstimate?: string; // legacy
   dueDate?: number | null;
@@ -115,7 +116,7 @@ const HouseholdBrain: React.FC = () => {
     return assignee;
   };
 
-  const handleScanSave = (detected: Array<{ id: string; chore: string; detail: string; priority: string; addedAt: number }>, room: string) => {
+  const handleScanSave = (detected: DetectedChore[], room: string) => {
     const roomEntities = getHaEntitiesForRoom(room);
     const newTasks: Task[] = detected.map(d => {
       const matchedEntity = matchHaEntityForChore(d.chore, roomEntities, room);
@@ -131,6 +132,7 @@ const HouseholdBrain: React.FC = () => {
         dueDate: null,
         completed: false,
         createdAt: d.addedAt,
+        properStorage: d.properStorage,
         source: 'chore_scanner',
       } as Task;
     });
@@ -759,6 +761,9 @@ const HouseholdBrain: React.FC = () => {
                         <span className="text-[10px] uppercase tracking-wide bg-orange-900/40 text-orange-300 px-1.5 py-0.5 rounded">{t.category}</span>
                         {t.room && (
                           <span className="text-[10px] uppercase tracking-wide bg-teal-900/40 text-teal-300 px-1.5 py-0.5 rounded">{t.room}</span>
+                        )}
+                        {t.properStorage && (
+                          <span className="text-[10px] bg-slate-700 text-teal-300 px-1.5 py-0.5 rounded">Goes in {t.properStorage}</span>
                         )}
                         {t.haEntityId && (
                           <button

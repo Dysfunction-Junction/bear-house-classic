@@ -6,7 +6,7 @@ import { onSyncUpdate } from '@/lib/sync';
 import { useAppContext } from '@/contexts/AppContext';
 import { logActivity } from '@/lib/householdActivity';
 import { triggerConfetti } from '@/lib/confetti';
-import ChoreScanner from '@/components/familyos/ChoreScanner';
+import ChoreScanner, { type DetectedChore } from '@/components/familyos/ChoreScanner';
 import CameraViewer from '@/components/familyos/CameraViewer';
 
 const STORAGE_KEY = 'familyos_home_maintenance';
@@ -103,7 +103,7 @@ const HomeMaintenance: React.FC = () => {
     return assignee;
   };
 
-  const handleScanSave = (detected: Array<{ id: string; chore: string; detail: string; priority: string; addedAt: number }>) => {
+  const handleScanSave = (detected: DetectedChore[]) => {
     const existingTasks = loadJSON<any[]>('household_tasks', []);
     const newTasks = detected.map(d => ({
       id: uid(),
@@ -116,6 +116,7 @@ const HomeMaintenance: React.FC = () => {
       completed: false,
       createdAt: d.addedAt,
       notes: d.detail,
+      properStorage: d.properStorage,
       source: 'chore_scanner',
     }));
     saveJSON('household_tasks', [...newTasks, ...existingTasks]);
