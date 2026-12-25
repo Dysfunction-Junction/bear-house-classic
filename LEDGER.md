@@ -304,3 +304,5 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - `POST /api/house-layout` (adults only) records what the scanner saw and applies corrections, with compare-and-set. `familyos_house_layout` can no longer be written through `/api/data-write`. The scanner only adds; it skips locked places and names that a parent removed. Its own items are suggested as a storage place only from the second visit.
 - Recognition: cloud scans get a photo of up to 1568 px instead of 768 px, and a prompt that goes area by area with up to 12 chores instead of 4. The phone's own AI keeps the short prompt.
 - A photo that the phone's own AI read goes to a cloud model only after the user taps "Outline these items". The choice is remembered on that device.
+- Recognition measured on two public photos with Claude Sonnet 5.5 (one run each): 7 -> 13 and 10 -> 17 things found. All 30 were traced from the model's own positions.
+- A correction sends single changes (`add`, `remove`, `confirm`, `empty`), never the whole list, so a form that was open for a while does not undo the other parent's change.
