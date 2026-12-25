@@ -16,7 +16,15 @@ const SIGHTING_GAP_MS = 60 * 60 * 1000;
 
 /** The layout reaches every device in the home, a child's too. The scan prompt asks to
  * leave these out; this is the check that does not depend on the model. */
-const PRIVATE_ITEM = /\b(medicines?|medications?|meds|pills?|prescriptions?|passports?|documents?|paperwork|bills|cash|money|wallets?|jewell?ery|guns?|firearms?|ammo|ammunition|gifts?|christmas presents?|birthday presents?|alcohol|liquor|condoms?|vapes?|cannabis|marijuana)\b/i;
+const PRIVATE_ITEM = new RegExp(`\\b(${[
+  'medicines?|medications?|meds|pills?|prescriptions?|insulin|syringes?|inhalers?',
+  'passports?|documents?|paperwork|bills|certificates?|bank statements?|tax(es)?|credit cards?|debit cards?',
+  'cash|money|wallets?|purses?|jewel\\w*|safes?',
+  'guns?|handguns?|shotguns?|firearms?|rifles?|pistols?|revolvers?|weapons?|bullets?|ammo|ammunition',
+  'gifts?|presents?',
+  'alcohol|liquor|(beers?|wines?)(?! (glass|mug|rack|opener))|whisk(e)?ys?|vodka|rum|gin|tequila|bourbon',
+  'cigarettes?|cigars?|tobacco|vapes?|cannabis|marijuana|condoms?|lube|sex toys?',
+].join('|')})\\b`, 'i');
 
 export type Json = Record<string, any>;
 export interface Sighting { storageId: string; items: string[] }
@@ -24,16 +32,24 @@ export interface Correction {
   storageId: string;
   description?: string;
   roomName?: string;
-  contents?: string[];
+  /** Typed by the parent. */
+  add?: string[];
+  remove?: string[];
+  /** Scanner items that the parent looked at and kept. */
+  confirm?: string[];
+  /** Nothing is kept here: takes out every item, also one that was added a moment ago. */
+  empty?: boolean;
   locked?: boolean;
 }
 
 const clean = (value: unknown): string => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 
-/** "Tea Towels" and "tea towel" are the same item. */
+/** "Tea Towels" and "tea towel" are the same item, like "batteries" and "battery". The
+ * result is only for comparing. Devices show 60 characters of a name, so more do not count. */
 export function itemKey(name: unknown): string {
-  return clean(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-    .split(' ').map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)).join(' ');
+  return clean(name).slice(0, 60).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    .split(' ').map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)
+      .replace(/ie$/, 'y').replace(/(ch|sh|x|ss|zz|o)e$/, '$1')).join(' ');
 }
 
 const objects = (value: unknown): Json[] =>
@@ -83,7 +99,8 @@ export function applySightings(layout: Json, sightings: Sighting[], now: number)
   return recorded.length > 0 ? { layout: next, recorded } : null;
 }
 
-/** Returns the changed copy, or null when the place is not in the layout. */
+/** Returns the changed copy, or null when the place is not in the layout. The change names
+ * single items, never the whole list: another parent or a scan may have changed the rest. */
 export function applyCorrection(layout: Json, change: Correction, now: number): Json | null {
   const next = structuredClone(layout);
   const found = findPlace(next, change.storageId);
@@ -92,18 +109,28 @@ export function applyCorrection(layout: Json, change: Correction, now: number): 
 
   if (change.description !== undefined) place.description = clean(change.description);
   if (change.locked !== undefined) place.locked = change.locked;
-  if (change.contents !== undefined) {
+  if (change.add || change.remove || change.confirm || change.empty) {
+    const byKey = (names: string[] = []) => new Map(names.map((n): [string, string] => [itemKey(n), clean(n)]).filter(([key]) => key));
+    const added = byKey(change.add);
+    const confirmed = byKey(change.confirm);
+    const out = byKey(change.remove);
     const before = objects(place.contents);
-    const wanted = new Map<string, string>();
-    for (const raw of change.contents) if (itemKey(raw) && !wanted.has(itemKey(raw))) wanted.set(itemKey(raw), clean(raw));
-    // A name that a parent keeps or types is confirmed: it is no longer only the scanner's guess.
-    place.contents = [...wanted].map(([key, name]) => {
-      const { source: _source, timesSeen: _timesSeen, ...kept } = before.find((c) => itemKey(c.name) === key) ?? {};
-      return { ...kept, name };
-    });
-    const removed = [...(Array.isArray(place.removed) ? place.removed : []), ...before.map((c) => clean(c.name))];
-    place.removed = [...new Map(removed.map((n) => [itemKey(n), n])).entries()]
-      .filter(([key]) => key && !wanted.has(key)).map(([, n]) => n).slice(-MAX_REMOVED);
+    if (change.empty) for (const c of before) out.set(itemKey(c.name), clean(c.name));
+    for (const key of added.keys()) out.delete(key);
+    const known = new Set(before.map((c) => itemKey(c.name)));
+    place.contents = [
+      ...before.filter((c) => !out.has(itemKey(c.name))).map((c) => {
+        const key = itemKey(c.name);
+        if (!added.has(key) && !confirmed.has(key)) return c;
+        const { source: _source, timesSeen: _timesSeen, ...kept } = c; // No longer only a guess.
+        return { ...kept, name: added.get(key) ?? c.name };
+      }),
+      ...[...added].filter(([key]) => !known.has(key)).map(([, name]) => ({ name })),
+    ];
+    const removed = byKey((Array.isArray(place.removed) ? place.removed : []).map(clean));
+    for (const [key, name] of out) removed.set(key, name);
+    for (const key of added.keys()) removed.delete(key);
+    place.removed = [...removed.values()].slice(-MAX_REMOVED);
   }
   place.correctedAt = now;
 

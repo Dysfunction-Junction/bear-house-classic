@@ -9,7 +9,7 @@ import { checkRateLimit } from './_rateLimit.js';
 
 const layout = () => ({ rooms: [{ id: 'r1', name: 'Galley', storageLocations: [{ id: 'g1', description: 'Blue crate', contents: [] }] }] });
 const observe = { op: 'observe', sightings: [{ storageId: 'g1', items: ['candles'] }] };
-const correct = { op: 'correct', change: { storageId: 'g1', contents: ['tea towels'], locked: true } };
+const correct = { op: 'correct', change: { storageId: 'g1', add: ['tea towels'], locked: true } };
 
 const post = (body: unknown, auth = 'Bearer t') => handler(new Request('https://example.com/api/house-layout', {
   method: 'POST', headers: { authorization: auth }, body: JSON.stringify(body),
@@ -86,7 +86,7 @@ describe('POST /api/house-layout', () => {
   it.each([
     {}, { op: 'replace', layout: {} }, { op: 'observe', sightings: [] },
     { op: 'correct', change: { storageId: 'g1', layout: {} } },
-    { op: 'correct', change: { storageId: 'g1', contents: ['x'.repeat(61)] } },
+    { op: 'correct', change: { storageId: 'g1', add: ['x'.repeat(61)] } },
   ])('rejects the body %j', async (body) => {
     expect((await post(body)).status).toBe(400);
     expect(dbReplaceIfUnchanged).not.toHaveBeenCalled();

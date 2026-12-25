@@ -57,7 +57,7 @@ export function trackingRule(places: StoragePlace[]): string {
   return `Also report what is kept in this room's storage places (id | place | known contents):
 ${places.map((p) => `${p.id} | ${p.label} | ${p.contents.join(', ') || 'not known yet'}`).join('\n')}
 
-Return one JSON object instead of the array: {"chores":[...],"seen":[{"storageId":"...","items":["..."]}]}. In "seen", list only things that are clearly inside or on one of these places, at most 8 for each place, as short general names such as "board games". Use the known name when it is the same thing. Leave out clutter near the place, and leave out medicine, documents, money, gifts and weapons. If you are not sure which place it is, leave it out. Never make up an id.`;
+Return one JSON object instead of the array: {"chores":[...],"seen":[{"storageId":"...","items":["..."]}]}. In "seen", list only things that are clearly inside or on one of these places, at most 8 for each place, as short general names such as "board games". Use the known name when it is the same thing. Leave out clutter near the place, and leave out medicine, documents, money, jewelry, gifts, weapons, alcohol and tobacco. If you are not sure which place it is, leave it out. Never make up an id.`;
 }
 
 export function toBox(raw: unknown, format: BoxFormat, size: ImageSize): Box | null {

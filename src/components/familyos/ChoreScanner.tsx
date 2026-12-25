@@ -37,6 +37,18 @@ const SENT_SIDE = 1568;
 /** Set after the user once chose outlines over the phone's own AI, which cannot point. */
 const OUTLINE_KEY = 'scanner_cloud_outlines';
 
+const MAX_SHOTS = 30;
+/** Keeps the newest photo of every listed chore and lets the others go, because a long live
+ * scan would fill the memory. Newest first. */
+function neededShots(shots: Shot[], listed: Set<number>): Shot[] {
+  const covered = new Set<number>();
+  return shots.filter((s) => {
+    const needed = s.tracing || s.marks.some((m) => listed.has(m.number) && !covered.has(m.number));
+    for (const m of s.marks) covered.add(m.number);
+    return needed;
+  }).slice(0, MAX_SHOTS);
+}
+
 type ScanMode = 'live' | 'capture';
 type Provider = 'claude' | 'gemini';
 
@@ -83,13 +95,16 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const [openShot, setOpenShot] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [cloudOutlines, setCloudOutlines] = useState(() => localStorage.getItem(OUTLINE_KEY) === '1');
-  const [unmarked, setUnmarked] = useState<{ photo: Photo; ids: string[] } | null>(null);
+  const [unmarked, setUnmarked] = useState<{ photo: Photo; ids: string[]; storage: boolean } | null>(null);
   const tracer = useRef<Tracer | null>(null);
   const nextNumber = useRef(1);
   const [geminiUsage, setGeminiUsage] = useState(() => getGeminiDailyUsage());
   const seenRef = useRef<Map<string, number>>(new Map()); // Chore text -> its number.
   const sentSightings = useRef<Set<string>>(new Set());
   const analyzingFrame = useRef(false);
+  const closed = useRef(false);
+  const modeNow = useRef(mode); // An answer can come after the user switched modes.
+  useEffect(() => { modeNow.current = mode; }, [mode]);
 
   const startCamera = useCallback(async () => {
     try {
@@ -129,8 +144,9 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   }, [cameraPreview]);
 
   useEffect(() => {
+    closed.current = false;
     void startCamera();
-    return () => { stopAll(); tracer.current?.stop(); tracer.current = null; };
+    return () => { closed.current = true; stopAll(); tracer.current?.stop(); tracer.current = null; };
   }, [startCamera, stopAll]);
 
   const capturePhoto = useCallback((): Photo | null => {
@@ -210,6 +226,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
       const cloudPrompt = [withStoragePlaces(CLOUD_SCAN_PROMPT, places), ...(listed.length > 0 ? [alreadyListedRule(listed)] : []), LOCATE_RULE, ...(watched.length > 0
         ? [trackingRule(watched.map((p) => ({ id: p.id, label: p.description, contents: p.contents.map((c) => c.name) })))] : [])].join('\n\n');
       const result = await callVision(photo, withStoragePlaces(SCAN_PROMPT, places), cloudPrompt, outline);
+      if (closed.current) return;
       if (provider === 'gemini') setGeminiUsage(getGeminiDailyUsage());
       if (!result.ok) { setStatus(`Error: ${result.text}`); return; }
       const reply = parseScanReply(result.text, result.boxFormat, photo.size);
@@ -241,14 +258,17 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         }
         for (const { label, box } of item.items) toOutline.push({ number, label, box });
       }
-      setUnmarked(result.onDevice && newChores.length > 0 ? { photo, ids: newChores.map((c) => c.id) } : null);
-      if (toOutline.length > 0 && (mode === 'capture' || newChores.length > 0)) {
+      const storage = watched.length > 0;
+      setUnmarked(result.onDevice && (newChores.length > 0 || storage) ? { photo, ids: newChores.map((c) => c.id), storage } : null);
+      if (toOutline.length > 0 && (modeNow.current === 'capture' || newChores.length > 0)) {
         const id = `${Date.now()}-${randomUnit()}`;
-        setShots((prev) => [{ id, src: photo.src, size: { width: photo.canvas.width, height: photo.canvas.height }, marks: [], tracing: true }, ...prev]);
-        if (mode === 'capture') { setSelected(null); setOpenShot(id); }
+        setShots((prev) => [{ id, src: photo.src, size: { width: photo.canvas.width, height: photo.canvas.height }, marks: [], tracing: true }, ...neededShots(prev, new Set(seenRef.current.values()))]);
+        if (modeNow.current === 'capture') { setSelected(null); setOpenShot(id); }
         void outlineShot(id, photo, toOutline);
       }
-      if (reply.chores.length === 0) {
+      if (result.onDevice && storage) {
+        setStatus('Storage not checked: the AI on this phone cannot do that.');
+      } else if (reply.chores.length === 0) {
         setStatus(mode === 'live' ? 'Nothing new spotted — keep moving…' : 'Nothing spotted. Try another angle.');
       } else if (newChores.length > 0) {
         setChores(prev => [...newChores, ...prev]);
@@ -275,8 +295,8 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
   const latestAnalyze = useRef(analyzeFrame);
   useEffect(() => { latestAnalyze.current = analyzeFrame; }, [analyzeFrame]);
 
-  /** Sends the photo that the phone's own AI read to the chosen service, and remembers the
-   * choice, so this is one tap once. The new answer replaces the unmarked chores. */
+  /** Sends the photo that the phone's own AI read to the chosen service, and does so for
+   * later photos too, until the user turns it off. The new answer replaces the unmarked chores. */
   const outlineUnmarked = async () => {
     if (!unmarked || analyzingFrame.current) return;
     const { photo, ids } = unmarked;
@@ -319,6 +339,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
     const removed = chores.find((c) => c.id === id);
     if (removed) seenRef.current.delete(removed.chore.toLowerCase());
     setChores((prev) => prev.filter((c) => c.id !== id));
+    setShots((prev) => neededShots(prev, new Set(seenRef.current.values())));
   };
 
   const shot = shots.find((s) => s.id === openShot);
@@ -504,8 +525,14 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
           {unmarked && !analyzing && (
             <button onClick={() => { void outlineUnmarked(); }} className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium bg-teal-700 hover:bg-teal-600 text-white transition">
-              <Sparkles className="w-4 h-4" /> Outline these items (sends the photo to {provider === 'gemini' ? 'Gemini' : 'Claude'})
+              <Sparkles className="w-4 h-4" /> {unmarked.storage ? 'Check storage and outline items' : 'Outline these items'} (sends this and future photos to {provider === 'gemini' ? 'Gemini' : 'Claude'})
             </button>
+          )}
+          {cloudOutlines && (
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+              <span>Photos go to {provider === 'gemini' ? 'Gemini' : 'Claude'}, not to the AI on this phone.</span>
+              <button onClick={() => { localStorage.removeItem(OUTLINE_KEY); setCloudOutlines(false); }} className="underline hover:text-white flex-shrink-0">Turn off</button>
+            </div>
           )}
           {recorded.length > 0 && (
             <div className="border border-teal-700/50 bg-teal-900/20 rounded-xl px-3 py-2 text-xs text-teal-200">

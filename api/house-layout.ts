@@ -11,8 +11,8 @@ const ATTEMPTS = 3;
 
 /**
  * The only way to change the household's storage layout: api/data-write.ts refuses
- * this key. Adults only. The body names one change, never a whole layout, and the
- * change is applied to the row as it is now, so two phones cannot undo each other.
+ * this key. Adults only. The body names single changes, never a whole layout or a whole
+ * list, and they are applied to the row as it is now, so two phones cannot undo each other.
  */
 export default async function handler(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);

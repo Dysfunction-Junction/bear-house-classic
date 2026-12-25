@@ -93,7 +93,11 @@ export interface LayoutCorrection {
   storageId: string;
   description?: string;
   roomName?: string;
-  contents?: string[];
+  add?: string[];
+  remove?: string[];
+  /** Scanner items that the parent looked at and kept. */
+  confirm?: string[];
+  empty?: boolean;
   locked?: boolean;
 }
 

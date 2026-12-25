@@ -9,7 +9,8 @@ import ChoreScanner from './ChoreScanner';
 import HouseholdBrain from './HouseholdBrain';
 import HouseLayoutPanel from './HouseLayoutPanel';
 
-const state = vi.hoisted(() => ({ role: 'admin', trace: vi.fn() }));
+const state = vi.hoisted(() => ({ role: 'admin', trace: vi.fn(), sync: (_key: string) => {} }));
+vi.mock('@/lib/sync', async (original) => ({ ...(await original<object>()), onSyncUpdate: (listener: (key: string) => void) => { state.sync = listener; return () => {}; } }));
 vi.mock('@/lib/onDeviceVision', () => ({ tryOnDeviceVision: vi.fn() }));
 vi.mock('@/lib/confetti', () => ({ triggerConfetti: vi.fn() }));
 vi.mock('@/components/familyos/CameraViewer', () => ({ default: () => null }));
@@ -170,6 +171,54 @@ it('records what is in the picked room once, also when there are no chores', asy
   expect(host.textContent).toContain('Blue crate: candles');
 });
 
+it('says that the phone cannot check storage, and offers the cloud also without chores', async () => {
+  vi.mocked(tryOnDeviceVision).mockResolvedValue({ ok: true, source: 'on-device', text: '[]' });
+  vi.mocked(callClaudeVision).mockResolvedValue(answer({ chores: [], seen: [{ storageId: 'g2', items: ['candles'] }] }));
+  await openScanner();
+  await pick('Track storage in', 'Galley');
+  await click(/Capture & Analyze/);
+  expect(host.textContent).toContain('Storage not checked');
+  await click(/^Check storage and outline items \(sends this and future photos to Claude\)$/);
+  expect(host.textContent).toContain('Tin box: candles');
+  await click(/^Turn off$/);
+  await click(/Capture & Analyze/);
+  expect(callClaudeVision).toHaveBeenCalledTimes(1);
+});
+
+it('starts no tracing when the answer comes after the scanner was closed', async () => {
+  let reply!: (value: ReturnType<typeof answer>) => void;
+  vi.mocked(callClaudeVision).mockReturnValue(new Promise((done) => { reply = done; }));
+  await openScanner();
+  await click(/Capture & Analyze/);
+  await act(async () => root.render(null));
+  await act(async () => reply(answer([chore('Fold jeans', [0, 0, 784, 441])])));
+  expect(state.trace).not.toHaveBeenCalled();
+});
+
+it('does not cover the live camera with a late answer', async () => {
+  let reply!: (value: ReturnType<typeof answer>) => void;
+  vi.mocked(callClaudeVision).mockReturnValue(new Promise((done) => { reply = done; }));
+  await openScanner();
+  await click(/Capture & Analyze/);
+  await click(/Live$/);
+  await act(async () => reply(answer([chore('Fold jeans', [0, 0, 784, 441])])));
+  expect(button(/Back to camera/)).toBeUndefined();
+  await click(/^Fold jeans/);
+  expect(marks()).toHaveLength(1);
+});
+
+it('keeps what the other parent changed while the form was open', async () => {
+  await act(async () => root.render(createElement(HouseLayoutPanel, { onClose: vi.fn() })));
+  await click(/^Blue crate/);
+  const newer = structuredClone(layout) as { rooms: { storageLocations: Record<string, unknown>[] }[] };
+  Object.assign(newer.rooms[0].storageLocations[0], { locked: true, description: 'Red crate', contents: [{ name: 'tea towels' }, { name: 'maps' }] });
+  localStorage.setItem(HOUSE_LAYOUT_KEY, JSON.stringify(newer));
+  await act(async () => state.sync(HOUSE_LAYOUT_KEY));
+  await click(/^Remove tea towels$/);
+  await click(/^Save$/);
+  expect(correctPlace).toHaveBeenLastCalledWith({ storageId: 'g1', remove: ['tea towels'], confirm: ['rope'] });
+});
+
 it.each(['child', 'pet', null])('leaves storage tracking and corrections out of the page for %s', async (role) => {
   state.role = role as string;
   await openScanner();
@@ -189,11 +238,11 @@ it('sends only what a parent changed', async () => {
   await click(/^Blue crate/);
   await click(/^Remove rope$/);
   await click(/^Save$/);
-  expect(correctPlace).toHaveBeenLastCalledWith({ storageId: 'g1', contents: ['tea towels'] });
+  expect(correctPlace).toHaveBeenLastCalledWith({ storageId: 'g1', remove: ['rope'] });
   await click(/^Tin box/);
   await click(/^Nothing goes here$/);
   await click(/^Save$/);
-  expect(correctPlace).toHaveBeenLastCalledWith({ storageId: 'g2', contents: [], locked: true });
+  expect(correctPlace).toHaveBeenLastCalledWith({ storageId: 'g2', empty: true, locked: true });
   await click(/^Bare hook/);
   await click(/^Save$/);
   expect(correctPlace).toHaveBeenCalledTimes(2);

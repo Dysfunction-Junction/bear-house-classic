@@ -7,8 +7,10 @@ import { onSyncUpdate } from '@/lib/sync';
 const NEW_ROOM = '__new__';
 const FIELD = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-teal-500';
 
-/** Correct one storage place. Only the parts that changed are sent. */
-const PlaceForm: React.FC<{ place: LayoutPlace; room: string; rooms: string[]; onDone: () => void }> = ({ place, room, rooms, onDone }) => {
+/** Correct one storage place. Only the parts that changed are sent, compared with what the
+ * form showed when it opened. A change by the other parent in the meantime then stays. */
+const PlaceForm: React.FC<{ place: LayoutPlace; room: string; rooms: string[]; onDone: () => void }> = ({ rooms, onDone, ...now }) => {
+  const [{ place, room }] = useState(now);
   const [description, setDescription] = useState(place.description);
   const [roomChoice, setRoomChoice] = useState(room);
   const [newRoom, setNewRoom] = useState('');
@@ -16,13 +18,14 @@ const PlaceForm: React.FC<{ place: LayoutPlace; room: string; rooms: string[]; o
   const [entry, setEntry] = useState('');
   const [locked, setLocked] = useState(place.locked);
   const [touched, setTouched] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const withEntry = (list: string[]) => {
     const name = entry.replace(/\s+/g, ' ').trim();
     return name && !list.some((c) => c.toLowerCase() === name.toLowerCase()) ? [...list, name] : list;
   };
-  const add = () => { setContents(withEntry(contents)); setEntry(''); setTouched(true); };
+  const add = () => { setContents(withEntry(contents)); setEntry(''); setTouched(true); setEmpty(false); };
   const guesses = place.contents.some((c) => c.fromScanner);
 
   const save = async () => {
@@ -31,7 +34,15 @@ const PlaceForm: React.FC<{ place: LayoutPlace; room: string; rooms: string[]; o
     const change: LayoutCorrection = { storageId: place.id };
     if (description.trim() !== place.description) change.description = description.trim();
     if (targetRoom !== room) change.roomName = targetRoom;
-    if (touched || entry.trim()) change.contents = withEntry(contents);
+    const names = withEntry(contents);
+    const shown = place.contents.map((c) => c.name);
+    const added = names.filter((n) => !shown.includes(n));
+    const removed = shown.filter((n) => !names.includes(n));
+    const confirmed = touched ? place.contents.filter((c) => c.fromScanner && names.includes(c.name)).map((c) => c.name) : [];
+    if (added.length > 0) change.add = added;
+    if (empty && names.length === 0) change.empty = true;
+    else if (removed.length > 0) change.remove = removed;
+    if (confirmed.length > 0) change.confirm = confirmed;
     if (locked !== place.locked) change.locked = locked;
     if (Object.keys(change).length === 1) { onDone(); return; }
     setBusy(true);
@@ -86,7 +97,7 @@ const PlaceForm: React.FC<{ place: LayoutPlace; room: string; rooms: string[]; o
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => { void save(); }} className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white text-sm font-semibold">{busy ? 'Saving…' : 'Save'}</button>
-        <button type="button" onClick={() => { setContents([]); setEntry(''); setLocked(true); setTouched(true); }} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm">Nothing goes here</button>
+        <button type="button" onClick={() => { setContents([]); setEntry(''); setLocked(true); setTouched(true); setEmpty(true); }} className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-sm">Nothing goes here</button>
       </div>
     </div>
   );
