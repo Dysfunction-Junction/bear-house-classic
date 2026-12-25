@@ -284,3 +284,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - `resolveHaConfig` now gives the app's shared Home Assistant connection only to the household in `HOME_ASSISTANT_HOUSEHOLD_ID`. This covers device control, discovery, voice, fixes and cameras in one place, so the separate checks in the camera routes are gone.
 - Another household gets "not configured" until it saves its own connection. If `HOME_ASSISTANT_HOUSEHOLD_ID` is missing, nobody gets the shared connection.
 - `api/ha-fix.ts` now stops when there is no connection; before, it called an address that started with `undefined`.
+
+## 2026-12-25 — Claude Opus 5.6 (Claude Code) — Chore scanner names real storage places
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 7 files
+- When a household has a layout in `family_data` under `familyos_house_layout`, the scanner sends its storage places with the photo and shows "Goes in ..." on put-away chores. The place is saved on the task.
+- The app accepts only an id from the layout. Places with no known contents are not offered. Without a layout the prompt is unchanged.
+- The layout is household data. This repo is public, so never commit a real one; the tests use an invented house.
