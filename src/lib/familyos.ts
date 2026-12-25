@@ -3,6 +3,7 @@ import { extractJson } from './structuredText';
 import { randomUnit } from './random';
 import type { TopModule } from './navVisibility';
 import { apiUrl } from './api';
+import type { BoxFormat, ImageSize } from './choreScan';
 export { authedFetch } from './householdAuth';
 import { authedFetch } from './householdAuth';
 
@@ -751,7 +752,15 @@ export async function callClaude(
   }
 }
 
-export async function callClaudeVision(imageBase64: string, mediaType: string, prompt: string): Promise<{ ok: boolean; text: string }> {
+export interface VisionReply {
+  ok: boolean;
+  text: string;
+  /** Which coordinates the answering model used for "box" values. */
+  boxFormat?: BoxFormat;
+}
+
+/** With `imageSize`, the server adds the coordinate rule of the model that answers. */
+export async function callClaudeVision(imageBase64: string, mediaType: string, prompt: string, imageSize?: ImageSize): Promise<VisionReply> {
   try {
     // Route through server-side proxy so the API key is never exposed in the browser bundle
     const token = await getAccessToken();
@@ -761,14 +770,14 @@ export async function callClaudeVision(imageBase64: string, mediaType: string, p
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ imageBase64, mediaType, prompt }),
+      body: JSON.stringify({ imageBase64, mediaType, prompt, imageSize }),
     });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({ error: res.statusText }));
       return { ok: false, text: `API ${res.status}: ${errData.error || res.statusText}` };
     }
     const data = await res.json();
-    return { ok: true, text: data?.text || '' };
+    return { ok: true, text: data?.text || '', boxFormat: data?.boxFormat };
   } catch (e: any) {
     return { ok: false, text: e?.message || 'Network error' };
   }
@@ -804,7 +813,7 @@ function incrementGeminiCount() {
   localStorage.setItem(GEMINI_COUNT_KEY, JSON.stringify({ date: today, count: count + 1 }));
 }
 
-export async function callGeminiVision(imageBase64: string, mediaType: string, prompt: string): Promise<{ ok: boolean; text: string }> {
+export async function callGeminiVision(imageBase64: string, mediaType: string, prompt: string, imageSize?: ImageSize): Promise<VisionReply> {
   const { count, limit } = getGeminiDailyUsage();
   if (count >= limit) {
     return { ok: false, text: `Gemini daily limit reached (${limit} requests). Resets at midnight PT, or switch to Claude.` };
@@ -819,7 +828,7 @@ export async function callGeminiVision(imageBase64: string, mediaType: string, p
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ imageBase64, mediaType, prompt, provider: 'gemini' }),
+      body: JSON.stringify({ imageBase64, mediaType, prompt, provider: 'gemini', imageSize }),
     });
     incrementGeminiCount();
     if (!res.ok) {
@@ -828,7 +837,7 @@ export async function callGeminiVision(imageBase64: string, mediaType: string, p
       return { ok: false, text: `Gemini ${res.status}: ${errData.error || res.statusText}` };
     }
     const data = await res.json();
-    return { ok: true, text: data?.text || '' };
+    return { ok: true, text: data?.text || '', boxFormat: data?.boxFormat };
   } catch (e: any) {
     return { ok: false, text: e?.message || 'Network error' };
   }
