@@ -62,7 +62,8 @@ async function reloadByDomain(householdId: string, domain: string) {
 
 export async function runFix(householdId: string, integration: string, key?: string): Promise<FixResult> {
   const fix = resolveFix(integration);
-  const { haUrl: HA_URL } = await resolveHaConfig(householdId);
+  const { haUrl: HA_URL, haToken: HA_TOKEN } = await resolveHaConfig(householdId);
+  if (!HA_URL || !HA_TOKEN) return { ok: false, tier: fix.tier, error: 'Home Assistant is not configured' };
 
   try {
     if (fix.tier === 1) {

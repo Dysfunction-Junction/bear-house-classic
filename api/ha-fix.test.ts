@@ -12,6 +12,7 @@ vi.mock('./_rateLimit.js', () => ({
 
 import handler from './ha-fix';
 import { resolveCallerMember } from './_db.js';
+import { resolveHaConfig } from './_haConfig.js';
 import { checkRateLimit } from './_rateLimit.js';
 
 function req(body: unknown | null, method = 'POST', auth = 'Bearer valid-token') {
@@ -30,6 +31,7 @@ describe('POST /api/ha-fix', () => {
     vi.resetAllMocks();
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true }))));
     vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
+    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'https://ha.example.com', haToken: 'fake-token' });
   });
 
   it('rejects with 401 when unauthenticated', async () => {
@@ -67,5 +69,13 @@ describe('POST /api/ha-fix', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.tier).toBe(1);
+  });
+
+  it('contacts nothing for a household without a Home Assistant connection', async () => {
+    vi.mocked(resolveCallerMember).mockResolvedValue(admin as any);
+    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: undefined, haToken: undefined });
+    const res = await handler(req({ integration: 'wyze_bridge' }));
+    expect(await res.json()).toMatchObject({ ok: false, error: 'Home Assistant is not configured' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

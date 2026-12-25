@@ -278,3 +278,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - `api/ha-cameras.ts` had no role check: any signed-in member could load every camera. It now answers 403 to everyone but an admin or superadmin, and the Home screen hides the camera box from them.
 - The app's shared Home Assistant connection shows cameras only to the household in `HOME_ASSISTANT_HOUSEHOLD_ID`, the same rule as `api/_haCameraLook.ts`.
 - Not changed: the other Home Assistant routes still give the shared connection to a household without its own.
+
+## 2026-12-25 — Claude Opus 5.6 (Claude Code) — Shared Home Assistant: owning household only
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 9 files
+- `resolveHaConfig` now gives the app's shared Home Assistant connection only to the household in `HOME_ASSISTANT_HOUSEHOLD_ID`. This covers device control, discovery, voice, fixes and cameras in one place, so the separate checks in the camera routes are gone.
+- Another household gets "not configured" until it saves its own connection. If `HOME_ASSISTANT_HOUSEHOLD_ID` is missing, nobody gets the shared connection.
+- `api/ha-fix.ts` now stops when there is no connection; before, it called an address that started with `undefined`.

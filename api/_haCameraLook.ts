@@ -84,9 +84,8 @@ function readAnswer(text: string, cameras: string[]): { place: string; camera: s
 
 export async function lookThroughCameras({ householdId, object, pick }: CameraLookRequest): Promise<CameraLook> {
   const deadline = AbortSignal.timeout(TOTAL_MS);
-  const { haUrl, haToken, shared } = await resolveHaConfig(householdId);
-  // The shared connection is one real house. Another household must never see its cameras.
-  if (!haUrl || !haToken || (shared && householdId !== process.env.HOME_ASSISTANT_HOUSEHOLD_ID)) return { status: 'not_connected' };
+  const { haUrl, haToken } = await resolveHaConfig(householdId);
+  if (!haUrl || !haToken) return { status: 'not_connected' };
   const ha = (path: string, signal: AbortSignal) =>
     fetchHomeAssistant(haUrl, path, { headers: { Authorization: `Bearer ${haToken}` }, signal });
 
