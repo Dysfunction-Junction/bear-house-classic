@@ -272,3 +272,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - There is no switch: each request contacts Home Assistant, so it works when Home Assistant answers again. No migration.
 - The daily health check sends one push when the cameras come back, or when Home Assistant refuses the saved token.
 - Checked: the live image model with drawn pictures. Not checked: a real camera, because Home Assistant is down.
+
+## 2026-12-25 — Claude Opus 5.6 (Claude Code) — Camera viewer: adults only
+**Metrics:** Claude Opus 5.6 · tokens `not metered` · wall time `not metered` · 4 files
+- `api/ha-cameras.ts` had no role check: any signed-in member could load every camera. It now answers 403 to everyone but an admin or superadmin, and the Home screen hides the camera box from them.
+- The app's shared Home Assistant connection shows cameras only to the household in `HOME_ASSISTANT_HOUSEHOLD_ID`, the same rule as `api/_haCameraLook.ts`.
+- Not changed: the other Home Assistant routes still give the shared connection to a household without its own.

@@ -156,7 +156,7 @@ const HomeMaintenance: React.FC = () => {
         </div>
       </div>
 
-      <CameraViewer />
+      {isAdm && <CameraViewer />}
 
       {/* Category filter */}
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
