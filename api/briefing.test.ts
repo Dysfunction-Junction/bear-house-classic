@@ -23,7 +23,7 @@ function postReq(body: unknown, token = 'household-token') {
 }
 
 function claudeText(text: string) {
-  return { ok: true, json: async () => ({ content: [{ type: 'text', text }] }) } as Response;
+  return { ok: true, json: async () => ({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }] }) } as Response;
 }
 
 beforeEach(() => {

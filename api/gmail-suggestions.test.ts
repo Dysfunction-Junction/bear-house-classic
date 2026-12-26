@@ -94,7 +94,7 @@ describe('POST /api/gmail-suggestions', () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          content: [{ type: 'text', text: '[{"type":"appointment","text":"Dentist Tuesday 9am","person":"Dad"}]' }],
+          content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '[{"type":"appointment","text":"Dentist Tuesday 9am","person":"Dad"}]' }],
         }),
       } as Response);
 

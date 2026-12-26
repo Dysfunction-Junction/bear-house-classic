@@ -137,6 +137,21 @@ describe('/api/secretary', () => {
     expect(body.item.secretaryNote).toBe('Cats need food twice a day');
   });
 
+  it('reads a fenced Claude answer that comes after a thinking block', async () => {
+    const answer = JSON.stringify({ action: 'save', enriched: { text: 'Feed the cat dinner', person: 'Mom', priority: 'High', category: 'Pet', dueEstimate: 'Today' } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '```json\n' + answer + '\n```' }] }),
+    }));
+    try {
+      const body = await (await handler(createPostReq({ item: { text: 'feed cat' }, type: 'task' }))).json();
+      expect(body.secretaryError).toBeUndefined();
+      expect(body.item.text).toBe('Feed the cat dinner');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('gracefully falls back to action: save if AI response fails schema validation', async () => {
     vi.mocked(tryCheapModel).mockResolvedValue('{"action": "invalid_action"}');
 

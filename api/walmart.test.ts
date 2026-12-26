@@ -74,7 +74,7 @@ describe('POST /api/walmart — Gmail scan', () => {
       .mockResolvedValueOnce({ // Claude parse
         ok: true,
         json: async () => ({
-          content: [{ type: 'text', text: '[{"name":"Milk","category":"Groceries","quantity":"1","reason":"ordered 2 weeks ago"}]' }],
+          content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '[{"name":"Milk","category":"Groceries","quantity":"1","reason":"ordered 2 weeks ago"}]' }],
         }),
       } as Response);
 

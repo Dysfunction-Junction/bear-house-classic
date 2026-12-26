@@ -9,7 +9,7 @@ export const config = { runtime: 'edge' };
 import { extractJson } from '../src/lib/structuredText';
 import { tryCheapModel } from './_cheapModel.js';
 import { tryBridge } from './_subscriptionBridge.js';
-import { anthropicTarget } from './_anthropicEndpoint.js';
+import { callHaiku } from './_haiku.js';
 import { resolveHouseholdId } from './_db.js';
 import { resolveAiKeys } from './_aiKeys.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -76,18 +76,6 @@ Rules:
 - Return [] if nothing actionable found
 - Maximum 8 items
 `.trim();
-
-async function callHaiku(prompt: string, apiKey: string): Promise<string> {
-  const t = anthropicTarget(apiKey, 'claude-haiku-5-5');
-  const res = await fetch(t.url, {
-    method: 'POST',
-    headers: t.headers,
-    body: JSON.stringify({ model: t.model, max_tokens: 1024, messages: [{ role: 'user', content: prompt }] }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || `Claude API ${res.status}`);
-  return data?.content?.[0]?.text || '[]';
-}
 
 async function callGemini(prompt: string, apiKey: string): Promise<string> {
   const res = await fetch(
