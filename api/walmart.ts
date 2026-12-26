@@ -10,7 +10,7 @@ export const config = { runtime: 'edge' };
 
 import { extractJson } from '../src/lib/structuredText';
 import { randomUnit } from '../src/lib/random';
-import { anthropicTarget } from './_anthropicEndpoint.js';
+import { callHaiku } from './_haiku.js';
 import { dbGet, dbSet, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { resolveAiKeys } from './_aiKeys.js';
@@ -65,14 +65,7 @@ Return ONLY a JSON array of items to consider restocking (things commonly reorde
 Max 6 items. Skip electronics, one-time purchases, clothing. Focus on consumables.
 Return [] if nothing relevant.`;
 
-  const t = anthropicTarget(apiKey, 'claude-haiku-5-5');
-  const res = await fetch(t.url, {
-    method: 'POST',
-    headers: t.headers,
-    body: JSON.stringify({ model: t.model, max_tokens: 512, messages: [{ role: 'user', content: prompt }] }),
-  });
-  const data = await res.json();
-  const raw = (data?.content?.[0]?.text || '[]').replace(/```json?\s*/gi, '').replace(/```/g, '').trim();
+  const raw = await callHaiku(prompt, apiKey);
   const match = extractJson(raw, '[');
   return match ? JSON.parse(match) : [];
 }

@@ -3,9 +3,10 @@
  */
 export const config = { runtime: 'edge' };
 
+import { extractJson } from '../src/lib/structuredText';
 import { tryCheapModel } from './_cheapModel.js';
 import { tryBridge } from './_subscriptionBridge.js';
-import { anthropicTarget } from './_anthropicEndpoint.js';
+import { callHaiku } from './_haiku.js';
 import { dbGet, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { resolveAiKeys } from './_aiKeys.js';
@@ -17,18 +18,6 @@ import { GEMINI_MODEL, CLAUDE_MODELS, HERMES_PERSONA } from './_aiModels.js';
 import { handleCorsPreflight } from './_cors.js';
 import { webhookToken } from './_webhookToken.js';
 const CATEGORIES = ['Shopping', 'Maintenance', 'Scheduling', 'Pet', 'Important Dates', 'General'];
-
-async function callHaiku(prompt: string, apiKey: string): Promise<string> {
-  const t = anthropicTarget(apiKey, 'claude-haiku-5-5');
-  const res = await fetch(t.url, {
-    method: 'POST',
-    headers: t.headers,
-    body: JSON.stringify({ model: t.model, max_tokens: 512, messages: [{ role: 'user', content: prompt }] }),
-  });
-  const data = await res.json() as any;
-  if (!res.ok) throw new Error(data?.error?.message || `Claude API ${res.status}`);
-  return data?.content?.[0]?.text || '';
-}
 
 async function callGemini(prompt: string, apiKey: string): Promise<string> {
   const res = await fetch(
@@ -140,12 +129,11 @@ export default async function handler(req: Request): Promise<Response> {
     if (isDuplicate(text, existingTasks)) return j({ action: 'skip', reason: 'Duplicate detected locally', item });
 
     const raw = await callAI(ENRICH_PROMPT(item, existingTasks, members), anthropicKey, geminiKey, householdId);
-    const clean = raw.replace(/```json?\\s*/gi, '').replace(/```/g, '').trim();
     // JSON mode input gating: validate the LLM's parsed JSON output against a
-    // schema before trusting its shape. The regex strip (above) removes
+    // schema before trusting its shape. extractJson drops
     // markdown fences; this zod pass catches malformed or oversized payloads
     // and prevents injection of unexpected keys into the saved item.
-    const parsedResult = parseBody(SecretaryParseSchema, JSON.parse(clean));
+    const parsedResult = parseBody(SecretaryParseSchema, JSON.parse(extractJson(raw, '{') ?? raw));
     if (!parsedResult.ok) return j({ action: 'save', item, secretaryError: parsedResult.error });
     const result = parsedResult.data;
 

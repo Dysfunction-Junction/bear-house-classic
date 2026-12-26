@@ -307,3 +307,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Recognition measured on two public photos with Claude Sonnet 5.5 (one run each): 7 -> 13 and 10 -> 17 things found. On three photos, 46 of the 49 things got an outline from the model's own positions; most follow the object, some cover only a part (a pot lid, a dish rack). The other 3 (a counter, loose cables, a clear glass) show only the number, because their line would only have followed the box.
 - A full scan with storage tracking used about 1,200 output tokens and under 10 s with Claude. The limit is 8,192 tokens, and the route answers with a clear error after 23 s, because an edge route must begin its answer within 25 s.
 - A correction sends single changes (`add`, `remove`, `confirm`, `empty`), never the whole list, so a form that was open for a while does not undo the other parent's change.
+
+## 2026-12-26 — Claude Opus 5.6 (Claude Code) — Claude answers no longer read as blank in four routes
+**Metrics:** tokens `not metered` · 4 routes, 1 new helper
+- `briefing`, `gmail-suggestions`, `secretary` and `walmart` read only `content[0].text`. Claude Haiku 5.5 thinks by default, so the first block can be a thinking block, and the thinking also used up the small `max_tokens` (512 to 1,024).
+- New `api/_haiku.ts` (`callHaiku`): joins all text blocks, allows 4,096 tokens at low effort, and throws on a blank or cut-off answer. The existing Gemini fallback now also runs in that case. Use it for any new single question to Haiku.
+- `walmart` now returns an error when Claude fails. Before, it answered "no suggestions".
+- `secretary`: a double backslash in the cleanup regex kept the word `json` in fenced answers, so they never parsed. It now uses `extractJson`.

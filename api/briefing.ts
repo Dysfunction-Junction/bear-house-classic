@@ -11,7 +11,7 @@ export const config = { runtime: 'edge' };
 
 import { tryCheapModel } from './_cheapModel.js';
 import { tryBridge } from './_subscriptionBridge.js';
-import { anthropicTarget } from './_anthropicEndpoint.js';
+import { callHaiku } from './_haiku.js';
 import { dbGet, resolveHouseholdIdByWebhookToken } from './_db.js';
 import { filterVisibleFamilyItems } from './_hermesPrivacy.js';
 import { resolveAiKeys } from './_aiKeys.js';
@@ -46,18 +46,6 @@ function isTomorrow(ts: number | null | undefined): boolean {
   const d = new Date(ts);
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   return d.getFullYear() === tomorrow.getFullYear() && d.getMonth() === tomorrow.getMonth() && d.getDate() === tomorrow.getDate();
-}
-
-async function callHaiku(prompt: string, apiKey: string): Promise<string> {
-  const t = anthropicTarget(apiKey, 'claude-haiku-5-5');
-  const res = await fetch(t.url, {
-    method: 'POST',
-    headers: t.headers,
-    body: JSON.stringify({ model: t.model, max_tokens: 600, messages: [{ role: 'user', content: prompt }] }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || `Claude API ${res.status}`);
-  return data?.content?.[0]?.text || '';
 }
 
 async function callGemini(prompt: string, apiKey: string): Promise<string> {
