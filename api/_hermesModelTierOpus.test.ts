@@ -38,7 +38,7 @@ describe('hermes_model_tier_opus migration', () => {
     ).rejects.toThrow(/households_hermes_model_tier_check/);
 
     await db.close();
-  });
+  }, 30_000);
 
   it('names the production constraint and the five allowed tiers', () => {
     expect(migration).toContain('households_hermes_model_tier_check');

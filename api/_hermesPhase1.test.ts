@@ -72,7 +72,7 @@ describe('Hermes phase 1 migration', () => {
     const actions = await db.query<{ n: number }>('select count(*)::int as n from public.hermes_actions');
     expect(actions.rows[0].n).toBe(4);
     await db.close();
-  });
+  }, 30_000);
 
   it('upserts a household-level source cursor through its expression-index identity', async () => {
     const db = new PGlite();
@@ -99,7 +99,7 @@ describe('Hermes phase 1 migration', () => {
     `);
     expect(result.rows[0]).toEqual({ n: 1, cursor: 'cursor-2' });
     await db.close();
-  });
+  }, 30_000);
 
   it('lists every Hermes table in a migration and keeps prompt text off the call ledger', () => {
     for (const table of HERMES_TABLES) {

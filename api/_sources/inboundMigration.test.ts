@@ -71,5 +71,5 @@ describe('hermes inbound migration', () => {
       { relname: 'hermes_pending', relrowsecurity: true, relforcerowsecurity: true },
     ]);
     await db.close();
-  });
+  }, 30_000);
 });

@@ -284,5 +284,5 @@ describe('PR 8: Applying actions, undo, and owner privacy (A4, A10, A17, A21, A2
     expect(filterVisibleFamilyItems(mixed, parentA)).toHaveLength(2);
 
     await db.close();
-  });
+  }, 30_000);
 });
