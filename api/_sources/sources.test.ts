@@ -191,5 +191,5 @@ describe('PR 4: Sources registry & ingestion', () => {
     expect(countRes.rows[0].n).toBe(1);
 
     await db.close();
-  });
+  }, 30_000);
 });

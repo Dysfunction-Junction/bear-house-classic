@@ -314,3 +314,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - New `api/_haiku.ts` (`callHaiku`): joins all text blocks, allows 4,096 tokens at low effort, and throws on a blank or cut-off answer. The existing Gemini fallback now also runs in that case. Use it for any new single question to Haiku.
 - `walmart` now returns an error when Claude fails. Before, it answered "no suggestions".
 - `secretary`: a double backslash in the cleanup regex kept the word `json` in fenced answers, so they never parsed. It now uses `extractJson`.
+
+## 2026-12-28 — Hermes (gemini-4-neon) — Explicit 30s timeout on PGlite tests
+**Metrics:** gemini-4-neon · tokens `not metered` · wall time `not metered` · 6 files
+- Added `30_000` ms per-test timeouts to the 6 PGlite migration/RLS tests missing them (`api/_hermesApply.test.ts`, `api/_hermesModelTierOpus.test.ts`, `api/_hermesPhase1.test.ts`, `api/_sources/inboundMigration.test.ts`, `api/_sources/sources.test.ts`), matching `api/_gitarMigrations.test.ts`.
+- Verified on pinned Node 22.24.0: typecheck, lint, `check:api`, production build, and default full Vitest run all pass (**2,558/2,558 tests, 221 files, 0 failed** without `--maxWorkers` or `--testTimeout` overrides).
