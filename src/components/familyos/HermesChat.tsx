@@ -3,6 +3,7 @@ import { hermesModelIdForTier, type HermesModelTier } from '@/lib/hermesModels';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
 import HermesPrivateCard from './HermesPrivateCard';
+import { deviceActionNeedsConfirmation } from '@/lib/hermesDeviceSafety';
 import { hasPrivateRequest } from '@/lib/hermesPrivate';
 import { applyServerUpdatedLists } from '@/lib/sync';
 import { collectKnownLabels } from '@/lib/hermesKnownLabels';
@@ -356,7 +357,7 @@ const HermesChat: React.FC = () => {
     applyServerUpdatedLists(response.updatedLists);
     const executed: ExecutedAction[] = [...(response.serverExecutedActions || [])];
     const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';
-    const canControlDevices = currentUser?.canControlDevices ?? isAdult;
+    const canControlDevices = isAdult || currentUser?.canControlDevices === true;
     try {
     for (const action of response.actions || []) {
       if (!isAdult && (action.type === 'manageMember' || action.type === 'notifyPerson' || action.type === 'addBill' || action.type === 'updateBill' || action.type === 'markBillPaid' || action.type === 'clearWeekMeals' || (action.type === 'queryHousehold' && action.params?.domain === 'bills'))) {
@@ -369,7 +370,7 @@ const HermesChat: React.FC = () => {
       }
       if (action.type === 'controlDevice') {
         const svc = String(action.params?.service || '');
-        if (svc === 'unlock' || svc === 'open_cover') {
+        if (deviceActionNeedsConfirmation(action.params)) {
           const confirmed = typeof window !== 'undefined' && typeof window.confirm === 'function'
             ? window.confirm(`Hermes wants to ${svc.replace('_', ' ')} ${action.params?.entityId}. Confirm?`)
             : true;

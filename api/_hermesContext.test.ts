@@ -114,6 +114,20 @@ describe('buildHermesContext', () => {
     expect(context.tools.map((tool) => tool.name)).not.toContain('notifyPerson');
   });
 
+  it.each([
+    ['admin', false, undefined, true],
+    ['superadmin', false, undefined, true],
+    ['pet', true, undefined, true],
+    ['pet', false, undefined, false],
+    ['child', true, undefined, false],
+    ['admin', true, 'child', false],
+  ] as const)('smart-home tools: role %s, device permission %s, requested role %s, offered %s', async (callerRole, canControlDevices, requestedRole, offered) => {
+    const context = await buildHermesContext({ ...base, callerRole, canControlDevices, requestedRole });
+    const names = context.tools.map((tool) => tool.name);
+    expect(names.includes('controlDevice')).toBe(offered);
+    expect(names.includes('discoverSmartHome')).toBe(offered);
+  });
+
   it('keeps neutral co-parent mode BIFF-only with no wit or preamble', async () => {
     const context = await buildHermesContext({ ...base, neutralMode: true, clientSnapshot: 'LIVE DATA' });
     expect(context.system).toContain('[Hermes Neutral Co-Parent Mode Active]');

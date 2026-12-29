@@ -139,7 +139,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const tools = input.enableTools
     ? HERMES_TOOLS.filter((tool) => {
       if (OBJECT_TOOLS.has(tool.name) && input.objectMemory !== true) return false;
-      if (tool.name === 'controlDevice' || tool.name === 'discoverSmartHome') return input.canControlDevices && !isChild;
+      if (tool.name === 'controlDevice' || tool.name === 'discoverSmartHome') return (isAdmin || input.canControlDevices) && !isChild;
       return isAdmin || NON_ADMIN_ALLOWED_TOOLS.has(tool.name);
     })
     : [];

@@ -373,7 +373,7 @@ export default async function handler(req: Request): Promise<Response> {
   }
   const callerRole = caller?.role ?? 'child'; // least privilege on lookup failure
   const isAdmin = callerRole === 'admin' || callerRole === 'superadmin';
-  const canControlDevices = caller?.canControlDevices ?? isAdmin;
+  const canControlDevices = isAdmin || caller?.canControlDevices === true;
 
   const rl = await checkRateLimit(householdId, 'chat', 30);
   if (!rl.allowed) return j({ error: `Rate limit exceeded, try again in ${rl.retryAfterSeconds}s` }, 429);

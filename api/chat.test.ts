@@ -974,6 +974,17 @@ describe('POST /api/chat', () => {
     expect(sentBody.contents[2].parts[0].text).toBe('Final turn');
   });
 
+  it('offers smart-home tools to an admin who has no separate device permission', async () => {
+    authed();
+    vi.mocked(resolveCallerMember).mockResolvedValue({ householdId: 'household-1', memberId: 'm-admin', role: 'admin', canControlDevices: false });
+    vi.mocked(fetch).mockResolvedValueOnce(claudeOk('Sure.'));
+    await handler(req({ prompt: 'turn off the kitchen light', enableTools: true }));
+    const sentBody = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    const toolNames = sentBody.tools.map((t: any) => t.name);
+    expect(toolNames).toContain('controlDevice');
+    expect(toolNames).toContain('discoverSmartHome');
+  });
+
   it('enforces child safety persona and restricts tools when role is explicitly child in body even if caller token is admin', async () => {
     authed(); // caller is admin with canControlDevices: true
     vi.mocked(fetch).mockResolvedValueOnce(claudeOk('Hello there, little explorer!'));
