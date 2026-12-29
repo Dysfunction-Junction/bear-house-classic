@@ -165,6 +165,8 @@ type QueuedWrite = {
   householdId: string | null;
   /** Array this device had last agreed to, captured when the edit was first queued. */
   base?: unknown;
+  /** Server version that `base` came from. knownVersions does not survive a reload. */
+  baseVersion?: string;
 };
 const OFFLINE_DB_NAME = 'familyos-sync';
 const OFFLINE_STORE = 'writes';
@@ -222,7 +224,10 @@ function normalizeQueuedWrite(value: any): QueuedWrite | null {
     value: value.value,
     householdId,
   };
-  if (value.base !== undefined && MERGEABLE_ARRAY_KEYS.has(value.key)) queued.base = value.base;
+  if (value.base !== undefined && MERGEABLE_ARRAY_KEYS.has(value.key)) {
+    queued.base = value.base;
+    if (typeof value.baseVersion === 'string') queued.baseVersion = value.baseVersion;
+  }
   return queued;
 }
 
@@ -407,9 +412,13 @@ async function enqueueOfflineWrite(key: string, value: unknown, householdId: str
     : (householdId && MERGEABLE_ARRAY_KEYS.has(key)
       ? arrayBases.get(baseMapKey(householdId, key))
       : undefined);
+  const baseVersion = previous?.base !== undefined
+    ? previous.baseVersion
+    : knownVersions.get(`${householdId}:${key}`);
   const queued: QueuedWrite = {
     id, key, value, householdId,
     ...(base !== undefined ? { base } : {}),
+    ...(base !== undefined && baseVersion !== undefined ? { baseVersion } : {}),
   };
   if (idx >= 0) offlineQueue[idx] = queued;
   else offlineQueue.push(queued);
@@ -434,19 +443,26 @@ async function flushOfflineQueue() {
   if (syncingQueue || !syncEnabled || !currentHouseholdId) return;
   syncingQueue = true;
   notifyListeners('*');
+  // Edits the server refused for this login. They stay queued: the queue belongs
+  // to the household, so on a shared tablet a child can be signed in while an
+  // adult's edit is waiting. It is sent when an adult next signs in.
+  const refused = new Set<string>();
   try {
     await queueReady;
     while (syncEnabled && currentHouseholdId) {
       const householdId = currentHouseholdId;
-      const index = offlineQueue.findIndex(item => item.householdId === householdId);
+      const index = offlineQueue.findIndex(item => item.householdId === householdId && !refused.has(item.id));
       // Legacy entries have no trustworthy owner. Keep them quarantined instead
       // of replaying them into whichever household signs in next.
       if (index < 0) break;
       const item = offlineQueue[index];
       await pushToCloudInHousehold(item.key, item.value, householdId);
-      // enqueueOfflineWrite replaces a re-queued entry with a new object, so
-      // an identity check here would never see it and would spin forever.
-      if (isQueued(item.key, householdId)) break;
+      if (!isQueued(item.key, householdId)) continue;
+      // Still queued. A failure worth retrying was queued again as a new object:
+      // stop until the next flush. The same object means the server refused it:
+      // skip it so it cannot hold up the edits behind it.
+      if (!offlineQueue.includes(item)) break;
+      refused.add(item.id);
     }
   } finally {
     syncingQueue = false;
@@ -612,7 +628,9 @@ async function doPush(
         // an old, not-yet-redeployed server still requires it in the body. Safe
         // to remove once every server instance is confirmed running 65be63d+.
         key, value, householdId,
-        expectedUpdatedAt: expectedOverride ?? knownVersions.get(`${householdId}:${key}`),
+        expectedUpdatedAt: expectedOverride
+          ?? knownVersions.get(`${householdId}:${key}`)
+          ?? offlineQueue.find((item) => item.id === queueId(key, householdId))?.baseVersion,
       }),
     });
     if (res.status === 409) {

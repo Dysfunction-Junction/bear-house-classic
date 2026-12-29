@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
-vi.mock('./_db.js', () => ({ resolveHouseholdId: vi.fn() }));
+vi.mock('./_db.js', () => ({ resolveCallerMember: vi.fn() }));
 
 import handler from './data-write';
 import { checkRateLimit } from './_rateLimit.js';
-import { resolveHouseholdId } from './_db.js';
+import { resolveCallerMember } from './_db.js';
+
+function signInAs(role: string) {
+  vi.mocked(resolveCallerMember).mockResolvedValue({
+    householdId: 'household-1', memberId: 'member-1', role, canControlDevices: false,
+  });
+}
 
 function req(body: unknown, opts: { secret?: string | null; auth?: string } = {}) {
   const { secret = 'test-write-secret', auth = 'Bearer valid-token' } = opts;
@@ -26,7 +32,7 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_KEY = 'test-service-key';
   process.env.DATA_WRITE_SECRET = 'test-write-secret';
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
-  vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+  signInAs('admin');
 });
 
 describe('POST /api/data-write', () => {
@@ -47,14 +53,14 @@ describe('POST /api/data-write', () => {
   });
 
   it('rejects with 401 when there is no bearer token, even with a valid write secret', async () => {
-    vi.mocked(resolveHouseholdId).mockResolvedValue(null);
+    vi.mocked(resolveCallerMember).mockResolvedValue(null);
     const res = await handler(req({ key: 'chores', value: {} }, { auth: '' }));
     expect(res.status).toBe(401);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
   it('rejects with 401 when the token does not resolve to a household', async () => {
-    vi.mocked(resolveHouseholdId).mockResolvedValue(null);
+    vi.mocked(resolveCallerMember).mockResolvedValue(null);
     const res = await handler(req({ key: 'chores', value: {} }));
     expect(res.status).toBe(401);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
@@ -64,7 +70,6 @@ describe('POST /api/data-write', () => {
     // Regression guard for the cross-household read/write hole: a client
     // naming a different household's id in the body must not affect which
     // household's row gets written.
-    vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, text: async () => '' } as Response);
 
     await handler(req({ key: 'chores', value: { done: true }, householdId: 'attacker-controlled-household' } as any));
@@ -160,5 +165,56 @@ describe('POST /api/data-write', () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: false, status: 500, statusText: 'error', text: async () => 'db down' } as Response);
     const res = await handler(req({ key: 'chores', value: {} }));
     expect(res.status).toBe(502);
+  });
+});
+
+describe('POST /api/data-write by role', () => {
+  const written = () => new Response(null, { status: 201 });
+
+  it.each([
+    'household_tasks', 'household_points', 'quality_activities', 'familyos_homework',
+    'familyos_kid_rooms', 'familyos_monster_den_profiles', 'familyos_family_pets',
+    'familyos_pet_feedings', 'familyos_routine_runs', 'familyos_member_streaks',
+  ])('lets a child save %s, which the child screens use', async (key) => {
+    signInAs('child');
+    vi.mocked(fetch).mockResolvedValueOnce(written());
+    const res = await handler(req({ key, value: [] }));
+    expect(res.status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'familyos_bills', 'familyos_expenses', 'familyos_budget', 'familyos_medications',
+    'familyos_custody_schedule', 'familyos_coppa_consents', 'familyos_settings',
+    'familyos_feature_flags', 'familyos_allowance', 'familyos_routines', 'a_key_nobody_listed',
+  ])('refuses %s from a child before counting or reading anything', async (key) => {
+    signInAs('child');
+    const res = await handler(req({ key, value: [] }));
+    expect(res.status).toBe(403);
+    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not answer a refused save with the saved value', async () => {
+    signInAs('child');
+    const res = await handler(req({
+      key: 'familyos_bills', value: [], expectedUpdatedAt: '2025-01-01T00:00:00.000Z',
+    }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'Only an adult can save this' });
+  });
+
+  it.each(['pet', 'some_future_role', ''])('treats role "%s" as not an adult', async (role) => {
+    signInAs(role);
+    const res = await handler(req({ key: 'familyos_bills', value: [] }));
+    expect(res.status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['admin', 'superadmin'])('lets %s save adult lists', async (role) => {
+    signInAs(role);
+    vi.mocked(fetch).mockResolvedValueOnce(written());
+    const res = await handler(req({ key: 'familyos_bills', value: [] }));
+    expect(res.status).toBe(200);
   });
 });

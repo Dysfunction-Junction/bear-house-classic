@@ -473,6 +473,77 @@ describe('offline queue', () => {
     expect(isWriteQueued('single-flight-key')).toBe(false);
   });
 
+  it('keeps an edit the server refuses for this login and still sends the edits behind it', async () => {
+    // A shared tablet: an adult's bill edit waits offline, then a child signs in.
+    const ok = () => new Response(JSON.stringify({ ok: true, updatedAt: 'T20' }), { status: 200 });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('familyos_bills', ['adult edit']);
+    await pushToCloud('familyos_homework', ['child edit']);
+
+    const asChild = vi.fn().mockImplementation(async (_url, options) =>
+      JSON.parse(options.body).key === 'familyos_bills'
+        ? new Response(JSON.stringify({ error: 'Only an adult can save this' }), { status: 403 })
+        : ok());
+    vi.stubGlobal('fetch', asChild);
+    await retryOfflineWrites();
+    expect(asChild.mock.calls.map((call: any[]) => JSON.parse(call[1].body).key))
+      .toEqual(['familyos_bills', 'familyos_homework']);
+    expect(isWriteQueued('familyos_bills')).toBe(true);
+    expect(isWriteQueued('familyos_homework')).toBe(false);
+
+    const asAdult = vi.fn().mockImplementation(async () => ok());
+    vi.stubGlobal('fetch', asAdult);
+    await retryOfflineWrites();
+    expect(asAdult).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(asAdult.mock.calls[0][1].body)).toMatchObject({ key: 'familyos_bills', value: ['adult edit'] });
+    expect(isWriteQueued('familyos_bills')).toBe(false);
+  });
+
+  it('merges an edit that waited through a reload with what was saved in the meantime', async () => {
+    const rent = { id: 'b1', name: 'TEST Rent', updatedAt: 1 };
+    const edited = { ...rent, name: 'TEST Rent edited', updatedAt: 2 };
+    const water = { id: 'b2', name: 'TEST Water', updatedAt: 3 };
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true, updatedAt: '2026-01-01T00:00:00.000Z' }), { status: 200 })));
+    expect(await pushToCloud('familyos_bills', [rent])).toBe(true);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('familyos_bills', [edited]);
+    await pushToCloud('familyos_bills', [edited]);
+
+    // Reload the page: only storage survives. Meanwhile another device added a bill.
+    let saved: unknown = [rent, water];
+    const server = vi.fn().mockImplementation(async (_url, options) => {
+      const body = JSON.parse(options.body);
+      if (body.expectedUpdatedAt && body.expectedUpdatedAt !== '2026-01-02T00:00:00.000Z') {
+        return new Response(JSON.stringify({
+          error: 'Version conflict', current: saved, currentUpdatedAt: '2026-01-02T00:00:00.000Z',
+        }), { status: 409 });
+      }
+      saved = body.value;
+      return new Response(JSON.stringify({ ok: true, updatedAt: '2026-01-03T00:00:00.000Z' }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', server);
+    vi.resetModules();
+    const reloaded = await import('./sync');
+    await reloaded.pullFromCloud('household-1');
+    await vi.waitFor(() => expect(reloaded.isWriteQueued('familyos_bills')).toBe(false));
+
+    expect(JSON.parse(server.mock.calls[0][1].body).expectedUpdatedAt).toBe('2026-01-01T00:00:00.000Z');
+    expect(saved).toEqual([edited, water]);
+  });
+
+  it('stops the replay at a failure worth retrying instead of trying every edit', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('first-edit', 1);
+    await pushToCloud('second-edit', 2);
+    const down = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', down);
+    await retryOfflineWrites();
+    expect(down).toHaveBeenCalledTimes(1);
+    expect(isWriteQueued('first-edit')).toBe(true);
+    expect(isWriteQueued('second-edit')).toBe(true);
+  });
+
   it('A15: replays an offline task edit without dropping a server-added TEST Dentist', async () => {
     const base = [{ id: 't1', title: 'TEST Soccer practice', updatedAt: 1 }];
     const local = [{ id: 't1', title: 'TEST Soccer practice moved', updatedAt: 2 }];

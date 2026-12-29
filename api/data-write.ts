@@ -8,10 +8,10 @@ export const config = { runtime: 'edge' };
  * no longer write. All cloud writes funnel through here so a single trusted
  * server holds the powerful key.
  *
- * GUARD: the caller must present a valid Supabase access token; householdId
- * is resolved server-side from that token via resolveHouseholdId, exactly
- * like every other authenticated route (see api/_db.ts) — the client-supplied
- * householdId in the body is never trusted for scoping. A shared secret
+ * GUARD: the caller must present a valid Supabase access token; household and
+ * role are resolved server-side from that token via resolveCallerMember (see
+ * api/_db.ts) — the client-supplied householdId in the body is never trusted
+ * for scoping. Members who are not adults can save only CHILD_WRITABLE_KEYS. A shared secret
  * (DATA_WRITE_SECRET / x-write-secret) is layered on top as a secondary
  * bot-abuse throttle only; it is public (ships in the client bundle as
  * VITE_DATA_WRITE_SECRET) and must never be the sole gate.
@@ -20,7 +20,7 @@ export const config = { runtime: 'edge' };
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, DataWriteBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
-import { resolveHouseholdId } from './_db.js';
+import { resolveCallerMember } from './_db.js';
 
 import { handleCorsPreflight } from './_cors.js';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zjialvdolbkccduuwsck.supabase.co';
@@ -46,6 +46,22 @@ const SERVER_MANAGED_KEY_PREFIXES = [
 // familyos_house_layout: api/house-layout.ts, which lets only parents change it.
 const SERVER_MANAGED_KEYS = new Set(['system_health', 'health_alert_state', 'familyos_house_layout']);
 
+// Everything the child screens save. AppLayout always gives a child's login
+// KidsWorldShell, so when a screen there starts saving a new key, add the key
+// here too; anything not listed is refused.
+const CHILD_WRITABLE_KEYS = new Set([
+  'household_tasks',
+  'household_points',
+  'quality_activities',
+  'familyos_homework',
+  'familyos_kid_rooms',
+  'familyos_monster_den_profiles',
+  'familyos_family_pets',
+  'familyos_pet_feedings',
+  'familyos_routine_runs',
+  'familyos_member_streaks',
+]);
+
 function sameInstant(a: string, b: string): boolean {
   if (a === b) return true;
   const ta = Date.parse(a);
@@ -69,12 +85,13 @@ export default async function handler(req: Request): Promise<Response> {
     return j({ error: 'Unauthorized' }, 401);
   }
 
-  // Guard 2: real auth. householdId is resolved from the caller's own session,
-  // never trusted from the request body — see api/_db.ts's resolveHouseholdId.
+  // Guard 2: real auth. Household and role are resolved from the caller's own
+  // session, never trusted from the request body.
   const authHeader = req.headers.get('authorization') || '';
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-  const householdId = accessToken ? await resolveHouseholdId(accessToken) : null;
-  if (!householdId) return j({ error: 'Unauthorized' }, 401);
+  const caller = accessToken ? await resolveCallerMember(accessToken) : null;
+  if (!caller) return j({ error: 'Unauthorized' }, 401);
+  const { householdId } = caller;
 
   const rawBody = await req.json().catch(() => ({}));
   const parsed = parseBody(DataWriteBodySchema, rawBody);
@@ -83,6 +100,12 @@ export default async function handler(req: Request): Promise<Response> {
 
   if (SERVER_MANAGED_KEYS.has(key) || SERVER_MANAGED_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)) || key.includes(':owner:')) {
     return j({ error: 'This key is server-managed and cannot be written directly' }, 403);
+  }
+
+  // Before the version check below, which answers with the saved value.
+  const isAdult = caller.role === 'admin' || caller.role === 'superadmin';
+  if (!isAdult && !CHILD_WRITABLE_KEYS.has(key)) {
+    return j({ error: 'Only an adult can save this' }, 403);
   }
 
   const rl = await checkRateLimit(householdId, 'data-write', 60);
