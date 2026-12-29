@@ -325,6 +325,12 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Added `docs/HERMES_PROACTIVE_PLAN_2026-12-14.md`, which existed only on the owner's PC. Documentation only, no code change.
 - The plan was not checked against the code that shipped after 2026-12-14. Read the newer entries here first.
 
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Only adults can send a notification to a family member
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 3 files
+- `POST /api/notify-person` checked only that the caller was in the household. The adults-only rule existed in the app, so a child's login could call the route directly.
+- The route now uses `resolveCallerMember` and answers 403 unless the role is `admin` or `superadmin`. Refused calls do not count against the household rate limit.
+- New `api/notify-person.test.ts`: 6 of its 10 tests fail without the change.
+
 ## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Children's logins save only what their screens use
 **Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 5 files
 - `api/data-write.ts` resolves the caller's role. Admin and superadmin save as before. Every other role can save only `CHILD_WRITABLE_KEYS`, the lists the Kids World screens write.
