@@ -3,6 +3,7 @@ import { hermesModelIdForTier, type HermesModelTier } from '@/lib/hermesModels';
 import { buildSystemPrompt, extractClientSnapshot } from '@/lib/hermesPrompt';
 import { executeAction, type Action, type ActionType } from '@/lib/hermesActionExecutor';
 import HermesPrivateCard from './HermesPrivateCard';
+import { deviceActionNeedsConfirmation } from '@/lib/hermesDeviceSafety';
 import { hasPrivateRequest } from '@/lib/hermesPrivate';
 import { applyServerUpdatedLists } from '@/lib/sync';
 import { collectKnownLabels } from '@/lib/hermesKnownLabels';
@@ -369,7 +370,7 @@ const HermesChat: React.FC = () => {
       }
       if (action.type === 'controlDevice') {
         const svc = String(action.params?.service || '');
-        if (svc === 'unlock' || svc === 'open_cover') {
+        if (deviceActionNeedsConfirmation(action.params)) {
           const confirmed = typeof window !== 'undefined' && typeof window.confirm === 'function'
             ? window.confirm(`Hermes wants to ${svc.replace('_', ' ')} ${action.params?.entityId}. Confirm?`)
             : true;

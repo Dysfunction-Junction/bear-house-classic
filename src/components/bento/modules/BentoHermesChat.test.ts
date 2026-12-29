@@ -258,6 +258,25 @@ describe('BentoHermesChatExpanded', () => {
     expect(h.host.textContent?.includes('smart home access required')).toBe(!allowed);
   });
 
+  it.each([
+    ['lock', 'unlock', true], ['cover', 'open_cover', true], ['cover', 'toggle', true],
+    ['cover', 'close_cover', false], ['lock', 'lock', false], ['light', 'toggle', false],
+  ] as const)('declined confirmation: %s %s asks first: %s', async (domain, service, asks) => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    deps.canControl = false;
+    deps.pipeline.mockResolvedValue({ ok: true, data: { text: 'Working on it.', actions: [{ type: 'controlDevice', params: { domain, service, entityId: `${domain}.garage` } }] }, rawText: '' });
+    await renderEl(h, createElement(BentoHermesChatExpanded));
+    await typeInto(h.host.querySelector('input') as HTMLInputElement, 'do it');
+    const form = h.host.querySelector('form') as HTMLFormElement;
+    const { act } = await import('react');
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(confirm).toHaveBeenCalledTimes(asks ? 1 : 0);
+    expect(deps.executeAction).toHaveBeenCalledTimes(asks ? 0 : 1);
+  });
+
   it('clears the chat after confirmation and resets with the cleared message', async () => {
     deps.hydrate = [{ role: 'user', text: 'old chat', ts: 1 }];
     await renderEl(h, createElement(BentoHermesChatExpanded));

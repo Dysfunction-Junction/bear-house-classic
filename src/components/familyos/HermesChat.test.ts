@@ -210,6 +210,21 @@ describe('HermesChat', () => {
     expect(h.host.textContent?.includes('smart home access required')).toBe(!allowed);
   });
 
+  it.each([
+    ['lock', 'unlock', true], ['cover', 'open_cover', true], ['cover', 'toggle', true],
+    ['cover', 'close_cover', false], ['lock', 'lock', false], ['light', 'toggle', false],
+  ] as const)('declined confirmation: %s %s asks first: %s', async (domain, service, asks) => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    deps.canControl = false;
+    deps.request.mockResolvedValue(Response.json({ text: 'Working on it.', actions: [{ type: 'controlDevice', params: { domain, service, entityId: `${domain}.garage` } }] }));
+    deps.executeAction.mockResolvedValue({ result: 'ok', ok: true });
+    await openChat();
+    await sendMessage('do it');
+    expect(confirm).toHaveBeenCalledTimes(asks ? 1 : 0);
+    expect(deps.executeAction).toHaveBeenCalledTimes(asks ? 0 : 1);
+  });
+
   it('sends the selected Gemini model', async () => {
     deps.tier = 'gemini-flash';
     await openChat();

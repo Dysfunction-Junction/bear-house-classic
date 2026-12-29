@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Bot, Send, Trash2, Zap, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { useAppContext } from '@/contexts/AppContext';
 import HermesPrivateCard from '@/components/familyos/HermesPrivateCard';
+import { deviceActionNeedsConfirmation } from '@/lib/hermesDeviceSafety';
 import { hasPrivateRequest } from '@/lib/hermesPrivate';
 import { applyServerUpdatedLists } from '@/lib/sync';
 import { getAccessToken } from '@/lib/householdAuth';
@@ -194,7 +195,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
           outcomes.push({ ok: false, result: `Permission denied (smart home access required): ${action.type}`, type: action.type });
           continue;
         }
-        if (action.type === 'controlDevice' && ['unlock', 'open_cover'].includes(String(action.params?.service || ''))) {
+        if (action.type === 'controlDevice' && deviceActionNeedsConfirmation(action.params)) {
           if (!window.confirm(`Hermes wants to ${String(action.params.service).replace('_', ' ')} ${action.params.entityId}. Confirm?`)) {
             outcomes.push({ ok: false, result: 'Cancelled by user (security confirmation declined)', type: action.type });
             continue;
