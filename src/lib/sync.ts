@@ -434,19 +434,26 @@ async function flushOfflineQueue() {
   if (syncingQueue || !syncEnabled || !currentHouseholdId) return;
   syncingQueue = true;
   notifyListeners('*');
+  // Edits the server refused for this login. They stay queued: the queue belongs
+  // to the household, so on a shared tablet a child can be signed in while an
+  // adult's edit is waiting. It is sent when an adult next signs in.
+  const refused = new Set<string>();
   try {
     await queueReady;
     while (syncEnabled && currentHouseholdId) {
       const householdId = currentHouseholdId;
-      const index = offlineQueue.findIndex(item => item.householdId === householdId);
+      const index = offlineQueue.findIndex(item => item.householdId === householdId && !refused.has(item.id));
       // Legacy entries have no trustworthy owner. Keep them quarantined instead
       // of replaying them into whichever household signs in next.
       if (index < 0) break;
       const item = offlineQueue[index];
       await pushToCloudInHousehold(item.key, item.value, householdId);
-      // enqueueOfflineWrite replaces a re-queued entry with a new object, so
-      // an identity check here would never see it and would spin forever.
-      if (isQueued(item.key, householdId)) break;
+      if (!isQueued(item.key, householdId)) continue;
+      // Still queued. A failure worth retrying was queued again as a new object:
+      // stop until the next flush. The same object means the server refused it:
+      // skip it so it cannot hold up the edits behind it.
+      if (!offlineQueue.includes(item)) break;
+      refused.add(item.id);
     }
   } finally {
     syncingQueue = false;

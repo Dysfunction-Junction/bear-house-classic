@@ -324,3 +324,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 2 files
 - Added `docs/HERMES_PROACTIVE_PLAN_2026-12-14.md`, which existed only on the owner's PC. Documentation only, no code change.
 - The plan was not checked against the code that shipped after 2026-12-14. Read the newer entries here first.
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Children's logins save only what their screens use
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 5 files
+- `api/data-write.ts` resolves the caller's role. Admin and superadmin save as before. Every other role can save only `CHILD_WRITABLE_KEYS`, the lists the Kids World screens write.
+- When a Kids World screen starts saving a new key, add the key to that list, or the server answers 403.
+- `src/lib/sync.ts`: an offline edit that the server refuses stays queued and no longer holds up the edits behind it. On a shared tablet, an adult's waiting edit is sent when an adult next signs in.
