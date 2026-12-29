@@ -337,3 +337,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - When a Kids World screen starts saving a new key, add the key to that list, or the server answers 403.
 - `src/lib/sync.ts`: an offline edit that the server refuses stays queued and no longer holds up the edits behind it. On a shared tablet, an adult's waiting edit is sent when an adult next signs in.
 - A waiting edit to a mergeable list now keeps the server version it started from. After a page reload it merges with what was saved in the meantime. Before, it replaced the whole list.
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Listing smart-home devices uses the same permission as controlling them
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 3 files
+- `GET /api/ha-discover` now uses `resolveCallerMember` and `canControlDevices`, like `api/ha-control.ts`. Admin, superadmin and members with the device permission can list devices. Everyone else gets 403, before the rate limit.
+- `api/ha-discover.test.ts`: 4 of its 12 tests fail without the change. Full suite on Node 22: 2,605 of 2,605.
