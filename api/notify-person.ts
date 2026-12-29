@@ -8,7 +8,7 @@
  */
 export const config = { runtime: 'edge' };
 
-import { resolveHouseholdId, dbGetDeviceTokensByPersonId, dbGetHouseholdMemberById } from './_db.js';
+import { resolveCallerMember, dbGetDeviceTokensByPersonId, dbGetHouseholdMemberById } from './_db.js';
 import { sendPushToTokens } from './_notify.js';
 import { handleCorsPreflight } from './_cors.js';
 import { checkRateLimit } from './_rateLimit.js';
@@ -23,8 +23,13 @@ export default async function handler(req: Request): Promise<Response> {
 
   const authHeader = req.headers.get('authorization') || '';
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-  const householdId = accessToken ? await resolveHouseholdId(accessToken) : null;
-  if (!householdId) return j({ error: 'Unauthorized' }, 401);
+  const caller = accessToken ? await resolveCallerMember(accessToken) : null;
+  if (!caller) return j({ error: 'Unauthorized' }, 401);
+  // The app hides this from children, but a child's login can call the route directly.
+  if (caller.role !== 'admin' && caller.role !== 'superadmin') {
+    return j({ error: 'Only an adult can send a notification to a family member' }, 403);
+  }
+  const { householdId } = caller;
 
   const rl = await checkRateLimit(householdId, 'notify-person', 30);
   if (!rl.allowed) return j({ error: `Rate limit exceeded, try again in ${rl.retryAfterSeconds}s` }, 429);
