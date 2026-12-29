@@ -16,13 +16,14 @@ const deps = vi.hoisted(() => ({
   executeAction: vi.fn(),
   getToken: vi.fn(),
   userName: 'Michael',
+  canControl: true,
 }));
 
 const SCOPE = { householdId: 'house-1', memberId: 'u1', memberName: 'Michael', role: 'admin', subscriptionStatus: 'active', bypassBilling: false, timestamp: 0 };
 
 vi.mock('@/contexts/AppContext', () => ({
   useAppContext: () => ({
-    currentUser: { id: 'u1', name: deps.userName, canControlDevices: true },
+    currentUser: { id: 'u1', name: deps.userName, canControlDevices: deps.canControl },
     currentRole: deps.role,
     householdMembers: [{ id: 'u1', name: 'Michael', role: 'admin' }, { id: 'k1', name: 'Abriana', role: 'child' }],
     hermesModelTier: deps.tier,
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   deps.role = 'admin';
+  deps.canControl = true;
   deps.tier = 'haiku';
   deps.hydrate = [];
   deps.userName = 'Michael';
@@ -236,6 +238,24 @@ describe('BentoHermesChatExpanded', () => {
     });
     expect(deps.executeAction).not.toHaveBeenCalled();
     expect(h.host.textContent).toContain('Permission denied (admin required): manageMember');
+  });
+
+  it.each([
+    ['admin', false, true], ['superadmin', false, true], ['child', true, true], ['child', false, false],
+  ] as const)('smart-home actions: role %s with device permission %s, allowed %s', async (role, canControl, allowed) => {
+    deps.role = role;
+    deps.canControl = canControl;
+    deps.pipeline.mockResolvedValue({ ok: true, data: { text: 'Working on it.', actions: [{ type: 'discoverSmartHome', params: {} }] }, rawText: '' });
+    deps.executeAction.mockResolvedValue({ result: 'Found 2 device(s)', ok: true });
+    await renderEl(h, createElement(BentoHermesChatExpanded));
+    await typeInto(h.host.querySelector('input') as HTMLInputElement, 'what devices do we have');
+    const form = h.host.querySelector('form') as HTMLFormElement;
+    const { act } = await import('react');
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(deps.executeAction).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(h.host.textContent?.includes('smart home access required')).toBe(!allowed);
   });
 
   it('clears the chat after confirmation and resets with the cleared message', async () => {

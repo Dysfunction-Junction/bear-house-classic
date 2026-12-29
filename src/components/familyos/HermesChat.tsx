@@ -356,7 +356,7 @@ const HermesChat: React.FC = () => {
     applyServerUpdatedLists(response.updatedLists);
     const executed: ExecutedAction[] = [...(response.serverExecutedActions || [])];
     const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';
-    const canControlDevices = currentUser?.canControlDevices ?? isAdult;
+    const canControlDevices = isAdult || currentUser?.canControlDevices === true;
     try {
     for (const action of response.actions || []) {
       if (!isAdult && (action.type === 'manageMember' || action.type === 'notifyPerson' || action.type === 'addBill' || action.type === 'updateBill' || action.type === 'markBillPaid' || action.type === 'clearWeekMeals' || (action.type === 'queryHousehold' && action.params?.domain === 'bills'))) {

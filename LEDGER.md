@@ -342,3 +342,9 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 3 files
 - `GET /api/ha-discover` now uses `resolveCallerMember` and `canControlDevices`, like `api/ha-control.ts`. Admin, superadmin and members with the device permission can list devices. Everyone else gets 403, before the rate limit.
 - `api/ha-discover.test.ts`: 4 of its 12 tests fail without the change. Full suite on Node 22: 2,605 of 2,605.
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Hermes chat lets adults use smart-home devices
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 9 files
+- Hermes chat refused smart-home actions from an admin unless a separate device permission was also set. That permission is stored as true or false and starts as false, so the "adults by default" fallback never ran.
+- `api/chat.ts`, `api/_hermesContext.ts`, `HermesChat.tsx` and `BentoHermesChat.tsx` now follow `canControlDevices` in `api/_db.ts`: admin, superadmin, or the member's device permission. Child contexts still get no smart-home tools.
+- 7 new tests fail without the change. Full suite on Node 22: 2,620 of 2,620. Not tried with a running Home Assistant.

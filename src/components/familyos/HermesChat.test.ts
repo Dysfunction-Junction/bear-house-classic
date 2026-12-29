@@ -8,6 +8,7 @@ import {
 
 const deps = vi.hoisted(() => ({
   role: 'admin' as string | null,
+  canControl: true,
   voiceUnlocked: false,
   tier: 'haiku' as string,
   neutralFlag: false,
@@ -28,7 +29,7 @@ const deps = vi.hoisted(() => ({
 
 vi.mock('@/contexts/AppContext', () => ({
   useAppContext: () => ({
-    currentUser: { id: 'u1', name: 'Michael', canControlDevices: true },
+    currentUser: { id: 'u1', name: 'Michael', canControlDevices: deps.canControl },
     currentRole: deps.role,
     householdMembers: [{ id: 'u1', name: 'Michael', role: 'admin' }, { id: 'k1', name: 'Abriana', role: 'child' }],
     voiceUnlocked: deps.voiceUnlocked,
@@ -69,6 +70,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   deps.role = 'admin';
+  deps.canControl = true;
   deps.voiceUnlocked = false;
   deps.tier = 'haiku';
   deps.neutralFlag = false;
@@ -193,6 +195,19 @@ describe('HermesChat', () => {
     await sendMessage('add a bill');
     expect(deps.executeAction).not.toHaveBeenCalled();
     expect(h.host.textContent).toContain('Permission denied (admin required)');
+  });
+
+  it.each([
+    ['admin', false, true], ['superadmin', false, true], ['child', true, true], ['child', false, false],
+  ] as const)('smart-home actions: role %s with device permission %s, allowed %s', async (role, canControl, allowed) => {
+    deps.role = role;
+    deps.canControl = canControl;
+    deps.request.mockResolvedValue(Response.json({ text: 'Working on it.', actions: [{ type: 'discoverSmartHome', params: {} }] }));
+    deps.executeAction.mockResolvedValue({ result: 'Found 2 device(s)', ok: true });
+    await openChat();
+    await sendMessage('what devices do we have');
+    expect(deps.executeAction).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(h.host.textContent?.includes('smart home access required')).toBe(!allowed);
   });
 
   it('sends the selected Gemini model', async () => {

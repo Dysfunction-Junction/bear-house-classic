@@ -179,7 +179,7 @@ export const BentoHermesChatExpanded: React.FC = () => {
       applyServerUpdatedLists(result.data?.updatedLists);
       const outcomes: ActionOutcome[] = [...(result.data?.serverExecutedActions || [])];
       const isAdult = currentRole === 'admin' || currentRole === 'superadmin';
-      const canControlDevices = currentUser?.canControlDevices ?? isAdult;
+      const canControlDevices = isAdult || currentUser?.canControlDevices === true;
       const defaultPerson = currentUser?.name || householdMembers[0]?.name || 'General';
       for (const action of result.data?.actions || []) {
         if (!isAdult && ['manageMember', 'notifyPerson', 'addBill', 'updateBill', 'markBillPaid', 'clearWeekMeals'].includes(action.type)) {
