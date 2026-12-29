@@ -499,6 +499,39 @@ describe('offline queue', () => {
     expect(isWriteQueued('familyos_bills')).toBe(false);
   });
 
+  it('merges an edit that waited through a reload with what was saved in the meantime', async () => {
+    const rent = { id: 'b1', name: 'TEST Rent', updatedAt: 1 };
+    const edited = { ...rent, name: 'TEST Rent edited', updatedAt: 2 };
+    const water = { id: 'b2', name: 'TEST Water', updatedAt: 3 };
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true, updatedAt: '2026-01-01T00:00:00.000Z' }), { status: 200 })));
+    expect(await pushToCloud('familyos_bills', [rent])).toBe(true);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('familyos_bills', [edited]);
+    await pushToCloud('familyos_bills', [edited]);
+
+    // Reload the page: only storage survives. Meanwhile another device added a bill.
+    let saved: unknown = [rent, water];
+    const server = vi.fn().mockImplementation(async (_url, options) => {
+      const body = JSON.parse(options.body);
+      if (body.expectedUpdatedAt && body.expectedUpdatedAt !== '2026-01-02T00:00:00.000Z') {
+        return new Response(JSON.stringify({
+          error: 'Version conflict', current: saved, currentUpdatedAt: '2026-01-02T00:00:00.000Z',
+        }), { status: 409 });
+      }
+      saved = body.value;
+      return new Response(JSON.stringify({ ok: true, updatedAt: '2026-01-03T00:00:00.000Z' }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', server);
+    vi.resetModules();
+    const reloaded = await import('./sync');
+    await reloaded.pullFromCloud('household-1');
+    await vi.waitFor(() => expect(reloaded.isWriteQueued('familyos_bills')).toBe(false));
+
+    expect(JSON.parse(server.mock.calls[0][1].body).expectedUpdatedAt).toBe('2026-01-01T00:00:00.000Z');
+    expect(saved).toEqual([edited, water]);
+  });
+
   it('stops the replay at a failure worth retrying instead of trying every edit', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     await pushToCloud('first-edit', 1);

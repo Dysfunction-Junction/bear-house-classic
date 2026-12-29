@@ -165,6 +165,8 @@ type QueuedWrite = {
   householdId: string | null;
   /** Array this device had last agreed to, captured when the edit was first queued. */
   base?: unknown;
+  /** Server version that `base` came from. knownVersions does not survive a reload. */
+  baseVersion?: string;
 };
 const OFFLINE_DB_NAME = 'familyos-sync';
 const OFFLINE_STORE = 'writes';
@@ -222,7 +224,10 @@ function normalizeQueuedWrite(value: any): QueuedWrite | null {
     value: value.value,
     householdId,
   };
-  if (value.base !== undefined && MERGEABLE_ARRAY_KEYS.has(value.key)) queued.base = value.base;
+  if (value.base !== undefined && MERGEABLE_ARRAY_KEYS.has(value.key)) {
+    queued.base = value.base;
+    if (typeof value.baseVersion === 'string') queued.baseVersion = value.baseVersion;
+  }
   return queued;
 }
 
@@ -407,9 +412,13 @@ async function enqueueOfflineWrite(key: string, value: unknown, householdId: str
     : (householdId && MERGEABLE_ARRAY_KEYS.has(key)
       ? arrayBases.get(baseMapKey(householdId, key))
       : undefined);
+  const baseVersion = previous?.base !== undefined
+    ? previous.baseVersion
+    : knownVersions.get(`${householdId}:${key}`);
   const queued: QueuedWrite = {
     id, key, value, householdId,
     ...(base !== undefined ? { base } : {}),
+    ...(base !== undefined && baseVersion !== undefined ? { baseVersion } : {}),
   };
   if (idx >= 0) offlineQueue[idx] = queued;
   else offlineQueue.push(queued);
@@ -619,7 +628,9 @@ async function doPush(
         // an old, not-yet-redeployed server still requires it in the body. Safe
         // to remove once every server instance is confirmed running 65be63d+.
         key, value, householdId,
-        expectedUpdatedAt: expectedOverride ?? knownVersions.get(`${householdId}:${key}`),
+        expectedUpdatedAt: expectedOverride
+          ?? knownVersions.get(`${householdId}:${key}`)
+          ?? offlineQueue.find((item) => item.id === queueId(key, householdId))?.baseVersion,
       }),
     });
     if (res.status === 409) {
