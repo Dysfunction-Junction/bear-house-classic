@@ -319,3 +319,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** gemini-4-neon · tokens `not metered` · wall time `not metered` · 6 files
 - Added `30_000` ms per-test timeouts to the 6 PGlite migration/RLS tests missing them (`api/_hermesApply.test.ts`, `api/_hermesModelTierOpus.test.ts`, `api/_hermesPhase1.test.ts`, `api/_sources/inboundMigration.test.ts`, `api/_sources/sources.test.ts`), matching `api/_gitarMigrations.test.ts`.
 - Verified on pinned Node 22.24.0: typecheck, lint, `check:api`, production build, and default full Vitest run all pass (**2,558/2,558 tests, 221 files, 0 failed** without `--maxWorkers` or `--testTimeout` overrides).
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Proactive Hermes plan added to docs
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 2 files
+- Added `docs/HERMES_PROACTIVE_PLAN_2026-12-14.md`, which existed only on the owner's PC. Documentation only, no code change.
+- The plan was not checked against the code that shipped after 2026-12-14. Read the newer entries here first.
