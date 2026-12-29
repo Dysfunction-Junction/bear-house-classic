@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('./_db.js', () => ({ resolveHouseholdId: vi.fn() }));
+vi.mock('./_db.js', async (importOriginal) => ({
+  canControlDevices: (await importOriginal<typeof import('./_db.js')>()).canControlDevices,
+  resolveHouseholdId: vi.fn(),
+  resolveCallerMember: vi.fn(),
+}));
 vi.mock('./_haConfig.js', () => ({ resolveHaConfig: vi.fn() }));
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
 
 import handler from './ha-discover';
-import { resolveHouseholdId } from './_db.js';
+import { resolveHouseholdId, resolveCallerMember } from './_db.js';
 import { resolveHaConfig } from './_haConfig.js';
 import { checkRateLimit } from './_rateLimit.js';
 
@@ -16,15 +20,40 @@ function req(method = 'GET', auth = 'Bearer valid-token') {
   });
 }
 
+function callerIs(role: string, canControlDevices = false) {
+  vi.mocked(resolveCallerMember).mockResolvedValue({ householdId: 'household-1', memberId: 'm1', role, canControlDevices });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(resolveHouseholdId).mockResolvedValue('household-1');
+  callerIs('admin');
   vi.stubGlobal('fetch', vi.fn());
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
 });
 
 describe('GET /api/ha-discover', () => {
+  it.each(['child', 'pet', 'unknown-role', ''])('refuses the role "%s" without the device permission', async (role) => {
+    callerIs(role);
+    const res = await handler(req());
+    expect(res.status).toBe(403);
+    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(resolveHaConfig).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([['admin', false], ['superadmin', false], ['child', true]])('lets %s (device permission %s) list devices of their own household', async (role, allowed) => {
+    callerIs(role as string, allowed as boolean);
+    vi.mocked(resolveHaConfig).mockResolvedValue({ haUrl: 'http://ha.local:8123', haToken: 'token-123' });
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => [] } as any);
+    const res = await handler(req());
+    expect(res.status).toBe(200);
+    expect(resolveHaConfig).toHaveBeenCalledWith('household-1');
+  });
+
   it('rejects with 401 when no auth token provided', async () => {
     vi.mocked(resolveHouseholdId).mockResolvedValue(null);
+    vi.mocked(resolveCallerMember).mockResolvedValue(null);
     const res = await handler(req('GET', ''));
     expect(res.status).toBe(401);
   });

@@ -11,7 +11,7 @@
  */
 export const config = { runtime: 'edge' };
 
-import { resolveHouseholdId } from './_db.js';
+import { resolveCallerMember, canControlDevices } from './_db.js';
 import { resolveHaConfig } from './_haConfig.js';
 import { fetchHomeAssistant } from './_urlAllowlist.js';
 import { handleCorsPreflight } from './_cors.js';
@@ -36,8 +36,13 @@ export default async function handler(req: Request): Promise<Response> {
 
   const authHeader = req.headers.get('authorization') || '';
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-  const householdId = accessToken ? await resolveHouseholdId(accessToken) : null;
-  if (!householdId) return j({ error: 'Unauthorized' }, 401);
+  const caller = accessToken ? await resolveCallerMember(accessToken) : null;
+  if (!caller) return j({ error: 'Unauthorized' }, 401);
+  // Same rule as ha-control: who may not control devices may not list them either.
+  if (!canControlDevices(caller)) {
+    return j({ error: 'This account is not permitted to control devices' }, 403);
+  }
+  const { householdId } = caller;
 
   const rl = await checkRateLimit(householdId, 'ha-discover', 20);
   if (!rl.allowed) {
