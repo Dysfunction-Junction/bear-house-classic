@@ -9,7 +9,7 @@ vi.mock('./_db.js', () => ({
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
 
 import handler from './activity';
-import { resolveCallerMember, dbGetHouseholdMemberById, dbAddHouseholdActivity } from './_db.js';
+import { resolveCallerMember, dbGetHouseholdMemberById, dbGetHouseholdActivity, dbAddHouseholdActivity } from './_db.js';
 import { checkRateLimit } from './_rateLimit.js';
 
 beforeEach(() => {
@@ -21,6 +21,24 @@ beforeEach(() => {
     id: 'member-1', name: 'Avery', email: null, role: 'child', color: 'blue', household_id: 'h1',
   });
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true });
+});
+
+describe('GET /api/activity', () => {
+  const get = () => handler(new Request('https://example.test/api/activity', { headers: { authorization: 'Bearer valid-token' } }));
+
+  it.each(['child', 'pet'])('refuses a %s without reading the feed', async (role) => {
+    vi.mocked(resolveCallerMember).mockResolvedValue({ householdId: 'h1', memberId: 'member-1', role, canControlDevices: false });
+    expect((await get()).status).toBe(403);
+    expect(dbGetHouseholdActivity).not.toHaveBeenCalled();
+  });
+
+  it.each(['admin', 'superadmin'])('returns the feed to an %s', async (role) => {
+    vi.mocked(resolveCallerMember).mockResolvedValue({ householdId: 'h1', memberId: 'member-1', role, canControlDevices: false });
+    vi.mocked(dbGetHouseholdActivity).mockResolvedValue([]);
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ entries: [] });
+  });
 });
 
 describe('POST /api/activity', () => {

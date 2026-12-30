@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { apiUrl } from './api';
+import { CHILD_READABLE_KEYS, CHILD_WRITABLE_KEYS, isAdultRole } from './childKeys';
 import { isIdBearingArray, mergeIdArrays, MERGEABLE_ARRAY_KEYS, type SyncMergeConflict } from './syncMerge';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
@@ -12,9 +13,40 @@ let currentHouseholdId: string | null = null;
 let currentMemberId: string | null = null;
 let householdGeneration = 0;
 
-export function setSyncMemberId(id: string | null) {
+// True while a login that is not an adult is signed in.
+let childSession = false;
+
+export function setSyncMemberId(id: string | null, role?: string) {
   currentMemberId = id;
+  childSession = !!id && !!role && !isAdultRole(role);
   if (id) dropOtherMembersPrivateCache(id);
+  if (childSession) dropAdultCache();
+}
+
+/** Whether the signed-in member may hold this household value on the device. */
+function mayCache(key: string): boolean {
+  if (!childSession) return true;
+  return CHILD_READABLE_KEYS.has(key) || key.endsWith(`:owner:${currentMemberId}`);
+}
+
+// A pull only adds rows, so what an adult's session (or an older version of the
+// app) left on this device stays until it is removed here. The offline queue is
+// kept: it can hold an adult's edit that has not been sent yet.
+function dropAdultCache(): void {
+  try {
+    const ls = globalThis.localStorage;
+    if (!ls || typeof ls.length !== 'number' || typeof ls.key !== 'function') return;
+    const doomed: string[] = [];
+    for (let i = 0; i < ls.length; i++) {
+      const key = ls.key(i);
+      if (key && !isDeviceKey(key) && !DEVICE_ONLY_KEYS.test(key) && !mayCache(key)) doomed.push(key);
+    }
+    doomed.forEach((key) => ls.removeItem(key));
+    for (const mapKey of [...arrayBases.keys()]) {
+      if (!mayCache(mapKey.slice(mapKey.indexOf(':') + 1))) arrayBases.delete(mapKey);
+    }
+    persistArrayBases();
+  } catch { /* storage unavailable */ }
 }
 
 // An expired session leaves localStorage behind. On a shared tablet the next
@@ -37,6 +69,10 @@ const knownVersions = new Map<string, string>();
 // queued so a later 409 can see what this device last agreed to.
 const ARRAY_BASES_KEY = 'sync_array_bases';
 const SYNC_CONFLICTS_KEY = 'sync_conflicts';
+// Values that are never uploaded, so this device holds the only copy. They stay
+// when a child signs in: unsent memory notes, saved places, game scores, and the
+// edits kept for review in sync_conflicts. (dropAdultCache filters the bases.)
+const DEVICE_ONLY_KEYS = /^(hermes_|arcade_|triad_fusion_|sync_|home_lat$|home_lon$|familyos_brain_battery$|gemini_daily_count$|coppa_pending_invite$|scanner_cloud_outlines$)/;
 const arrayBases = new Map<string, unknown[]>();
 
 function baseMapKey(householdId: string, key: string): string {
@@ -52,7 +88,7 @@ function persistArrayBases(): void {
 }
 
 function rememberArrayBase(householdId: string | null, key: string, value: unknown): void {
-  if (!householdId || !MERGEABLE_ARRAY_KEYS.has(key) || !isIdBearingArray(value)) return;
+  if (!householdId || !mayCache(key) || !MERGEABLE_ARRAY_KEYS.has(key) || !isIdBearingArray(value)) return;
   arrayBases.set(baseMapKey(householdId, key), value);
   persistArrayBases();
 }
@@ -492,6 +528,18 @@ function stripForeignOwnerItems(value: unknown, viewerMemberId: string | null): 
   });
 }
 
+/** Puts back this household's unsent edits that are no longer on the device. A
+ * purge or a child's session removed them, and a pull skips queued keys, so the
+ * adult would otherwise see an empty list and could save it. */
+function restoreQueuedEdits(householdId: string): void {
+  try {
+    for (const item of offlineQueue) {
+      if (item.householdId !== householdId || !mayCache(item.key)) continue;
+      if (localStorage.getItem(item.key) === null) localStorage.setItem(item.key, JSON.stringify(item.value));
+    }
+  } catch { /* storage unavailable */ }
+}
+
 export async function pullFromCloud(householdId: string): Promise<void> {
   const generation = ++householdGeneration;
   try {
@@ -512,21 +560,22 @@ export async function pullFromCloud(householdId: string): Promise<void> {
       .from('family_data')
       .select('key, value, updated_at')
       .eq('household_id', householdId);
-    if (error) { console.warn('Sync pull failed:', error.message); return; }
     if (generation !== householdGeneration) return;
+    if (error) {
+      console.warn('Sync pull failed:', error.message);
+      restoreQueuedEdits(householdId);
+      return;
+    }
     if (cacheOwner === null || foreignCache) {
       if (cacheOwner === null) purgeLocalHouseholdData();
-      // Re-apply this household's own unflushed offline edits the purge removed.
-      for (const item of offlineQueue) {
-        if (item.householdId === householdId) localStorage.setItem(item.key, JSON.stringify(item.value));
-      }
     }
+    restoreQueuedEdits(householdId);
     localStorage.setItem(DATA_OWNER_KEY, householdId);
     for (const row of data ?? []) {
       // Never clobber a write still sitting in the offline queue — the
       // local value is newer than what the server has. It'll be replayed
       // after the queue flushes.
-      if (isQueued(row.key, householdId)) continue;
+      if (isQueued(row.key, householdId) || !mayCache(row.key)) continue;
       const safeValue = stripForeignOwnerItems(row.value, currentMemberId);
       localStorage.setItem(row.key, JSON.stringify(safeValue));
       if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
@@ -537,6 +586,7 @@ export async function pullFromCloud(householdId: string): Promise<void> {
     void flushOfflineQueue();
     notifyListeners('*');
   } catch (e) {
+    if (generation === householdGeneration) restoreQueuedEdits(householdId);
     console.warn('Sync unavailable, running offline');
   }
 }
@@ -607,6 +657,9 @@ async function doPush(
   expectedOverride?: string,
   startBase?: unknown[],
 ): Promise<PushResult> {
+  // The server refuses these. Do not queue one: a child's device does not hold
+  // the real value, so a queued save could replace it when an adult signs in.
+  if (childSession && !CHILD_WRITABLE_KEYS.has(key)) return { ok: false, retryable: false };
   if (!syncEnabled || !householdId || currentHouseholdId !== householdId) return { ok: false, retryable: true };
 
   try {
@@ -648,7 +701,7 @@ async function doPush(
         const { merged, conflicts } = mergeIdArrays(startBase ?? baseForPush(householdId, key), value, serverValue);
         recordSyncConflicts(householdId, key, conflicts);
         if (arraysEqual(merged, serverValue)) {
-          if (currentHouseholdId === householdId) {
+          if (currentHouseholdId === householdId && mayCache(key)) {
             localStorage.setItem(key, JSON.stringify(serverValue));
             notifyListeners(key);
           }
@@ -656,13 +709,13 @@ async function doPush(
           rememberArrayBase(householdId, key, serverValue);
           return { ok: true };
         }
-        if (currentHouseholdId === householdId) {
+        if (currentHouseholdId === householdId && mayCache(key)) {
           localStorage.setItem(key, JSON.stringify(merged));
           notifyListeners(key);
         }
         return doPush(key, merged, householdId, attempt + 1, serverUpdatedAt, startBase);
       }
-      if (serverValue !== undefined && currentHouseholdId === householdId) {
+      if (serverValue !== undefined && currentHouseholdId === householdId && mayCache(key)) {
         localStorage.setItem(key, JSON.stringify(serverValue));
         if (serverUpdatedAt) knownVersions.set(`${householdId}:${key}`, serverUpdatedAt);
         notifyListeners(key);
@@ -701,7 +754,7 @@ export function subscribeToRealtime(householdId: string): () => void {
           const row = payload.new as { key: string; value: unknown; updated_at?: string };
           // Don't apply a remote change to a key we have a queued local
           // write for — the queued edit is newer and reconciles after flush.
-          if (isQueued(row.key, householdId)) return;
+          if (isQueued(row.key, householdId) || !mayCache(row.key)) return;
           const safeValue = stripForeignOwnerItems(row.value, currentMemberId);
           localStorage.setItem(row.key, JSON.stringify(safeValue));
           if (row.updated_at) knownVersions.set(`${householdId}:${row.key}`, row.updated_at);
@@ -733,7 +786,7 @@ export function applyServerUpdatedLists(lists: Record<string, unknown[]> | undef
       } catch { /* storage unavailable */ }
       continue;
     }
-    if (isQueued(key, currentHouseholdId)) continue;
+    if (isQueued(key, currentHouseholdId) || !mayCache(key)) continue;
     const safeValue = stripForeignOwnerItems(rows, currentMemberId);
     let nextValue: unknown = safeValue;
     if (MERGEABLE_ARRAY_KEYS.has(key) && isIdBearingArray(safeValue)) {
