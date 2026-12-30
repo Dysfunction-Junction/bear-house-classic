@@ -363,3 +363,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 5 files
 - `api/voice-triggers.ts` (all four actions) and `api/hermes-model.ts` now answer 403 to a login that is not an adult, with `isAdultRole`. The device permission does not count, because these are household settings. Same rule as `api/webhook-token.ts`.
 - 6 of the 9 new tests fail without the check. Full suite on Node 22: 2,676 of 2,676.
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Hermes chat gives a child only the lists the child screens use
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 17 files
+- For a login that is not an adult, `api/_hermesContext.ts` builds the live data on the server from lists in `CHILD_READABLE_KEYS` and ignores the snapshot the browser sent. `queryHousehold` (`api/_hermesQuery.ts`) refuses every other list.
+- `NON_ADMIN_ALLOWED_TOOLS` keeps only chores, lookups, shared objects and `genericAction`. `api/_hermesChatTurn.ts` returns an updated list only to a caller who may read it.
+- Reminders from `api/daily-brain.ts` (`isAdultReminder` in `src/lib/childKeys.ts`) and Hermes items for parents are left out of a child's chat and of the Kids World chore screen. `genericAction` accepts only domains a child's login may save.
+- Full suite on Node 22: 2,707 of 2,707.

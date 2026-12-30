@@ -7,6 +7,7 @@ import { HERMES_SNAPSHOT_KEYS } from './_familyKeys.js';
 import type { HermesCallerContext } from './_hermesExec.js';
 import { PRIVATE_CONTEXT_LISTS, filterVisibleFamilyItems, ownerPrivateKey } from './_hermesPrivacy.js';
 import { PRIVATE_ITEM_ROLES } from './_hermesPrivateCore.js';
+import { CHILD_READABLE_KEYS, isAdultReminder, isAdultRole } from '../src/lib/childKeys.js';
 
 export interface ServerQueryResult {
   ok: boolean;
@@ -33,6 +34,9 @@ const DOMAIN_KEY_MAP: Record<string, string> = {
   cars: 'familyos_cars',
   homemaintenance: 'familyos_home_maintenance',
 };
+
+/** The queryHousehold domains a login that is not an adult may read. */
+export const CHILD_QUERY_DOMAINS = Object.keys(DOMAIN_KEY_MAP).filter((domain) => CHILD_READABLE_KEYS.has(DOMAIN_KEY_MAP[domain]));
 
 const MAX_SHARED_ITEMS = 40;
 const MAX_PRIVATE_ITEMS = 30;
@@ -75,7 +79,7 @@ export async function executeServerQueryHousehold(
 ): Promise<ServerQueryResult> {
   const getKey = deps.getKey ?? dbGet;
   const domain = String(params.domain ?? '').trim().toLowerCase();
-  const isAdmin = caller.role === 'admin' || caller.role === 'superadmin';
+  const isAdmin = isAdultRole(caller.role);
 
   if (domain === 'bills' && !isAdmin) {
     return {
@@ -131,10 +135,20 @@ export async function executeServerQueryHousehold(
     };
   }
 
+  if (!isAdmin && !CHILD_READABLE_KEYS.has(storageKey)) {
+    return {
+      ok: false,
+      result: 'That list is not available to this account. Ask an adult.',
+      modelSummary: `queryHousehold(${domain}): denied (adult role required).`,
+      kind: 'read',
+    };
+  }
+
   const raw = await getKey(storageKey, caller.householdId);
   const visible = filterVisibleFamilyItems(raw, caller.memberId);
   const rows = Array.isArray(visible) ? visible : [];
-  const active = rows.filter((r) => !(r && typeof r === 'object' && (r as { deletedAt?: unknown }).deletedAt));
+  const active = rows.filter((r) => !(r && typeof r === 'object' && (r as { deletedAt?: unknown }).deletedAt)
+    && (isAdmin || !isAdultReminder(r)));
   const capped = active.slice(0, MAX_SHARED_ITEMS);
   const lines = capped.map(formatItemLine);
   const body = capSummary(lines, `(no ${domain} items)`);

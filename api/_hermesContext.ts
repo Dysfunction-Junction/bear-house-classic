@@ -5,6 +5,8 @@ import { OBJECT_TOOLS } from './_hermesObjects.js';
 import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, type ToolDefinition } from './_hermesTools.js';
 import { APP_MAP_DIGEST, MOUNTED_SURFACES } from './_appMap.js';
 import { HERMES_SNAPSHOT_KEYS } from './_familyKeys.js';
+import { CHILD_QUERY_DOMAINS } from './_hermesQuery.js';
+import { isAdultReminder } from '../src/lib/childKeys.js';
 import { formatLiveHouseholdData } from '../src/lib/hermesLiveData.js';
 import { formatChicagoToday } from '../src/lib/householdDates.js';
 
@@ -70,7 +72,24 @@ export function formatHermesSnapshot(data: {
   }, now.getTime());
 }
 
-async function loadServerSnapshot(householdId: string, includeMoney: boolean, viewerMemberId: string | null): Promise<string> {
+/** Reads only lists in CHILD_READABLE_KEYS. */
+async function loadChildSnapshot(householdId: string, viewerMemberId: string | null): Promise<string> {
+  const read = (key: string) => dbGet(key, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId));
+  const [tasks, routines, activities, homework] = await Promise.all([
+    read(HERMES_SNAPSHOT_KEYS.tasks),
+    read(HERMES_SNAPSHOT_KEYS.routines),
+    read(HERMES_SNAPSHOT_KEYS.activities),
+    read('familyos_homework'),
+  ]);
+  return formatLiveHouseholdData({
+    tasks: Array.isArray(tasks) ? tasks.filter((task) => !isAdultReminder(task)) : tasks,
+    routines, activities, homework,
+    includeMoney: false,
+    childView: true,
+  });
+}
+
+async function loadServerSnapshot(householdId: string, viewerMemberId: string | null): Promise<string> {
   const keys = HERMES_SNAPSHOT_KEYS;
   const [tasks, shopping, appointments, promises, meals, routines, bills, pantry, kidsActivities, activities] = await Promise.all([
     dbGet(keys.tasks, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
@@ -79,16 +98,15 @@ async function loadServerSnapshot(householdId: string, includeMoney: boolean, vi
     dbGet(keys.promises, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.meals, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.routines, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
-    includeMoney ? dbGet(keys.bills, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)) : Promise.resolve(undefined),
+    dbGet(keys.bills, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.pantry, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.kidsActivities, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.activities, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
   ]);
   return formatLiveHouseholdData({
     tasks, shopping, appointments, promises, meals, routines,
-    bills: includeMoney ? bills : undefined,
-    pantry, kidsActivities, activities,
-    includeMoney,
+    bills, pantry, kidsActivities, activities,
+    includeMoney: true,
   });
 }
 
@@ -127,6 +145,16 @@ async function loadPrivateContextBlock(householdId: string, viewerMemberId: stri
   ].join('\n');
 }
 
+const CHILD_QUERY_TOOL: ToolDefinition = {
+  name: 'queryHousehold',
+  description: 'Read one household list in full when the live-data summary is not enough.',
+  input_schema: {
+    type: 'object',
+    properties: { domain: { type: 'string', enum: CHILD_QUERY_DOMAINS } },
+    required: ['domain'],
+  },
+};
+
 export async function buildHermesContext(input: HermesContextInput): Promise<HermesContext> {
   // The route validates this sealed surface and its memberId before calling us.
   // It intentionally performs no household reads and returns no tools.
@@ -141,13 +169,18 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
       if (OBJECT_TOOLS.has(tool.name) && input.objectMemory !== true) return false;
       if (tool.name === 'controlDevice' || tool.name === 'discoverSmartHome') return (isAdmin || input.canControlDevices) && !isChild;
       return isAdmin || NON_ADMIN_ALLOWED_TOOLS.has(tool.name);
-    })
+    }).map((tool) => (isAdmin || tool.name !== 'queryHousehold' ? tool : CHILD_QUERY_TOOL))
     : [];
 
   const [members, memories, serverSnapshot, privateBlock] = await Promise.all([
     dbGetHouseholdMembersByHouseholdId(input.householdId).catch(() => []),
     isAdmin ? dbGetHouseholdMemory(input.householdId).catch(() => []) : Promise.resolve([]),
-    input.clientSnapshot ? Promise.resolve('') : loadServerSnapshot(input.householdId, isAdmin, input.viewerMemberId ?? null).catch(() => ''),
+    // A client snapshot can come from an adult's device in a child mode, so only an adult's is used.
+    !isAdmin
+      ? loadChildSnapshot(input.householdId, input.viewerMemberId ?? null).catch(() => '')
+      : input.clientSnapshot
+        ? Promise.resolve('')
+        : loadServerSnapshot(input.householdId, input.viewerMemberId ?? null).catch(() => ''),
     // Private items exist only for adults (api/hermes-private.ts).
     isAdmin && input.viewerMemberId
       ? loadPrivateContextBlock(input.householdId, input.viewerMemberId).catch(() => '')
@@ -156,9 +189,7 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const memberBlock = members.length
     ? `HOUSEHOLD MEMBERS (name and role): ${members.map((member) => `${member.name} (${member.role})`).join(', ')}`
     : 'HOUSEHOLD MEMBERS: none listed';
-  const safeSnapshot = isChild
-    ? (input.clientSnapshot || serverSnapshot).replace(/^.*(?:BILLS UNPAID|FINANCE):.*$/gim, 'FINANCE: not available to this account')
-    : input.clientSnapshot || serverSnapshot;
+  const safeSnapshot = isAdmin ? input.clientSnapshot || serverSnapshot : serverSnapshot;
   const memoryBlock = memories.length
     ? `═══ MY MEMORY (this household only) ═══\n${memories.map((memory) => memory.text).join('\n')}`
     : '═══ MY MEMORY ═══\nNo learned household memories are stored yet.';
@@ -182,14 +213,16 @@ export async function buildHermesContext(input: HermesContextInput): Promise<Her
   const truthRules = [
     '═══ TRUTH RULES ═══',
     'Only mention tasks, shopping items, meals, routines, bills, appointments, and activities that appear in the live data. If it is not listed, say you do not see it. Never invent chores or items.',
-    'When the user asks to search or check household records for a topic not shown in the live summary (such as car maintenance, registration, home maintenance, history, or private items), call queryHousehold with the matching domain (cars, homeMaintenance, tasks, appointments, activities, homework, private, etc.) before saying it is not listed.',
+    !isAdmin
+      ? `This account can see only these lists: ${CHILD_QUERY_DOMAINS.join(', ')}. If the user asks about any other household list, say this account cannot see it and that an adult can help. Never guess what is on it.`
+      : 'When the user asks to search or check household records for a topic not shown in the live summary (such as car maintenance, registration, home maintenance, history, or private items), call queryHousehold with the matching domain (cars, homeMaintenance, tasks, appointments, activities, homework, private, etc.) before saying it is not listed.',
     'When you call a tool, also write the answer to the user\'s question in your text. Do not answer with a tool call alone.',
     'Do not say a record was saved, added, updated, or completed. The app checks each write and appends a verified summary of what saved and what failed.',
-    'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing. Their existing private items, when listed in context or asked about, may be discussed with them only: use queryHousehold with domain "private" to read them. To rename an existing private task, shopping item, or appointment, call updateTask, updateShopping, or updateAppointment with private true.',
-    'A list of several items goes in one saveHouseholdBatch call so none are dropped, unless the user asked to keep them private. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
-    'When asked to plan dinners or meals without specific dishes named, choose practical family-friendly meals for open days and call planMeals immediately with ingredients and shop:true instead of asking them to list recipes first.',
+    isAdmin && 'When the user asks to keep something private, call addTask, addShopping, addAppointment, addPromise, or logEmotion once per item with private true, plus shareWith if they name one person who may also see it. Never put private content in saveHouseholdBatch, genericAction, or updateMemory. If those five tools cannot hold it, say so and save nothing. Their existing private items, when listed in context or asked about, may be discussed with them only: use queryHousehold with domain "private" to read them. To rename an existing private task, shopping item, or appointment, call updateTask, updateShopping, or updateAppointment with private true.',
+    isAdmin && 'A list of several items goes in one saveHouseholdBatch call so none are dropped, unless the user asked to keep them private. To fill recipes and shop them, call planMeals with ingredients and shop:true.',
+    isAdmin && 'When asked to plan dinners or meals without specific dishes named, choose practical family-friendly meals for open days and call planMeals immediately with ingredients and shop:true instead of asking them to list recipes first.',
     'Copy every date the user states into a dueDate or date field as YYYY-MM-DD, using Today in America/Chicago for "tomorrow" and weekdays.',
-    'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
+    isAdmin && 'To change a bill or appointment after it is saved, call updateBill or updateAppointment. Do not add a second copy.',
     'If a task, shopping item, or activity is already listed, the app updates or skips it instead of duplicating it.',
     'When someone asks for help replying calmly to a tense message (from a teacher, landlord, coworker, family member, or ex), offer a calm rewrite and mention they can open the Calm Reply tool.',
     objectRule,

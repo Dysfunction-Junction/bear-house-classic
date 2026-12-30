@@ -854,9 +854,10 @@ describe('POST /api/chat', () => {
     expect(toolNames).not.toContain('addBill');
     expect(toolNames).not.toContain('markBillPaid');
     expect(toolNames).not.toContain('manageMember');
-    // Child can still use basic task & shopping tools
+    // Only lists that a child's own login may save
     expect(toolNames).toContain('addTask');
-    expect(toolNames).toContain('addShopping');
+    expect(toolNames).not.toContain('addShopping');
+    expect(toolNames).not.toContain('addAppointment');
   });
 
 

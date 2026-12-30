@@ -683,6 +683,9 @@ export const REQUIRED_TOOL_FIELDS = new Map<string, string[]>(
 /**
  * Single canonical allowlist of tools a non-admin (or child) caller may use.
  * Imported by chat.ts and _hermesContext.ts — do not duplicate this list.
+ * A tool that writes a list outside CHILD_WRITABLE_KEYS (src/lib/childKeys.ts)
+ * does not belong here: api/data-write.ts refuses that save, and the server's
+ * answer would tell the child what is on the list.
  */
 export const NON_ADMIN_ALLOWED_TOOLS = new Set([
   'addTask',
@@ -690,20 +693,7 @@ export const NON_ADMIN_ALLOWED_TOOLS = new Set([
   'uncompleteTask',
   'deleteTask',
   'updateTask',
-  'addShopping',
-  'completeShoppingItem',
-  'updateShopping',
-  'addAppointment',
-  'updateAppointment',
-  'addPromise',
-  'completePromise',
-  'logEmotion',
   'genericAction',
-  'setMealPlan',
-  'markMealCooked',
-  'planMeals',
-  'addMealsToShopping',
-  'saveHouseholdBatch',
   'queryHousehold',
   'rememberObject',
   'findObject',
@@ -761,18 +751,10 @@ export const ALLOWED_GENERIC_DOMAINS = new Set([
   'emotions',
 ]);
 
+/** genericAction domains whose list is in CHILD_WRITABLE_KEYS (src/lib/childKeys.ts). */
 export const CHILD_ALLOWED_DOMAINS = new Set([
-  'shopping',
-  'bucketList',
-  'watchlist',
-  'games',
-  'moments',
   'homework',
-  'kidsActivities',
   'qualityActivities',
-  'petLog',
-  'promises',
-  'emotions',
 ]);
 
 export interface DomainFieldDef {
@@ -1091,13 +1073,7 @@ function isValidCallInner(
     if (!isAdmin) {
       // Non-admins cannot clear collections
       if (i.op === 'clear') return false;
-      // Non-admins can only write to child-safe domains, or submit new askParents
-      if (domain === 'askParents') {
-        if (i.op !== 'add') return false;
-        if (i.params && typeof i.params === 'object' && own(i.params as object, 'status')) return false;
-      } else if (!CHILD_ALLOWED_DOMAINS.has(domain)) {
-        return false;
-      }
+      if (!CHILD_ALLOWED_DOMAINS.has(domain)) return false;
     }
     if ((i.op === 'update' || i.op === 'delete') && !has('match') && !has('id')) {
       return false;

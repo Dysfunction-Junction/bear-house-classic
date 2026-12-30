@@ -140,6 +140,22 @@ describe('executeHermesChatTurn', () => {
     });
   });
 
+  it.each([[childCaller, false], [adminCaller, true]])('sends a list back only to a caller who may read it (%#)', async (caller, sent) => {
+    const res = await executeHermesChatTurn(
+      { caller, userText: 'add milk', actions: [{ type: 'addShopping', params: { name: 'Milk' } }] },
+      {
+        createRun: vi.fn().mockResolvedValue(makeRun()),
+        transitionRun: vi.fn().mockResolvedValue(makeRun()),
+        executeTool: vi.fn().mockResolvedValue({
+          decision: 'executed', ok: true, verified: true, actionId: 'a', stepId: 's',
+          targetKey: 'familyos_shopping', targetItemId: 'i1', result: { changed: true },
+        }),
+        getKey: vi.fn().mockResolvedValue([{ id: 'i1', name: 'Milk' }, { id: 'i2', name: 'Birthday present' }]),
+      },
+    );
+    expect('familyos_shopping' in res.updatedLists).toBe(sent);
+  });
+
   it('denies private writes for child callers', async () => {
     const savePrivate = vi.fn().mockResolvedValue({
       ok: false,
