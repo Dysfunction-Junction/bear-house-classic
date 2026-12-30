@@ -377,3 +377,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - Screens for adults use `loadTasks` and `saveTasks` (`src/lib/familyos.ts`), which join the two lists and save each chore to its own.
 - `api/daily-brain.ts` and Hermes write to the new list. `api/data-write.ts` moves a reminder that an older version of the app sends with the shared chores.
 - Migration `20261230120000_adult_tasks.sql` moves the saved chores. Deploy first, then apply it.
+
+## 2026-12-30 — Claude Opus 5.6 (Claude Code) — A Hermes action changes only the item it names
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 3 files
+- `findNamed` in `src/lib/hermesActionExecutor.ts` finds the row with the given id, or else rows that contain the text. Delete, complete and reopen a chore, complete a shopping item or promise, and mark a bill paid all use it.
+- Deleting a chore that is not found now reports a failure.

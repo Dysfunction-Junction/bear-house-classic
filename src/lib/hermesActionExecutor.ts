@@ -25,6 +25,17 @@ function taskDue(text: string, explicit: unknown): { ts: number | null; label: s
   return { ts: parsed?.noonTs ?? null, label: parsed?.date ?? '' };
 }
 
+/**
+ * The rows an action names: the one with that id, or else those that contain
+ * the text. Without either it names nothing (every text contains '').
+ */
+function findNamed(rows: any[], params: ActionParams, field: 'text' | 'name'): any[] {
+  const byId = params.id ? rows.filter((row) => row.id === params.id) : [];
+  if (byId.length) return byId;
+  const text = String(params.match || '').trim().toLowerCase();
+  return text ? rows.filter((row) => String(row[field] ?? '').toLowerCase().includes(text)) : [];
+}
+
 function confirmIds(key: string, ids: string[]): boolean {
   const rows = key === KEYS.tasks ? loadTasks<{ id?: string }>() : loadJSON<{ id?: string }[]>(key, []);
   return ids.every((id) => rows.some((row) => row.id === id));
@@ -184,8 +195,7 @@ export async function executeAction(
 
     if (action.type === 'completeTask') {
       const tasks = loadTasks();
-      const match = (p.match || '').toLowerCase();
-      const idx = tasks.findIndex(t => !t.completed && (t.id === p.id || t.text?.toLowerCase().includes(match)));
+      const idx = tasks.indexOf(findNamed(tasks.filter(t => !t.completed), p, 'text')[0]);
       if (idx === -1) return { result: `No open task matching "${p.match}"`, ok: false };
       tasks[idx] = { ...tasks[idx], completed: true, completedAt: Date.now(), completedBy: p.person || 'Hermes' };
       saveTasks(tasks);
@@ -194,8 +204,7 @@ export async function executeAction(
 
     if (action.type === 'uncompleteTask') {
       const tasks = loadTasks();
-      const match = (p.match || '').toLowerCase();
-      const idx = tasks.findIndex(t => t.completed && (t.id === p.id || t.text?.toLowerCase().includes(match)));
+      const idx = tasks.indexOf(findNamed(tasks.filter(t => t.completed), p, 'text')[0]);
       if (idx === -1) return { result: `No completed task matching "${p.match}"`, ok: false };
       tasks[idx] = { ...tasks[idx], completed: false, completedAt: null };
       saveTasks(tasks);
@@ -204,11 +213,10 @@ export async function executeAction(
 
     if (action.type === 'deleteTask') {
       const tasks = loadTasks();
-      const match = (p.match || '').toLowerCase();
-      const before = tasks.length;
-      const after = tasks.filter(t => t.id !== p.id && !t.text?.toLowerCase().includes(match));
-      saveTasks(after);
-      return { result: `Removed ${before - after.length} task(s)`, ok: true };
+      const doomed = new Set(findNamed(tasks, p, 'text'));
+      if (!doomed.size) return { result: `No task matching "${p.match || p.id}"`, ok: false };
+      saveTasks(tasks.filter(t => !doomed.has(t)));
+      return { result: `Removed ${doomed.size} task(s)`, ok: true };
     }
 
     // ── Shopping ───────────────────────────────────────────────────────────
@@ -261,8 +269,7 @@ export async function executeAction(
 
     if (action.type === 'completeShoppingItem') {
       const items = loadJSON<any[]>('familyos_shopping', []);
-      const match = (p.match || '').toLowerCase();
-      const idx = items.findIndex(i => !i.completed && (i.id === p.id || i.name?.toLowerCase().includes(match)));
+      const idx = items.indexOf(findNamed(items.filter(i => !i.completed), p, 'name')[0]);
       if (idx === -1) return { result: `Item not found: "${p.match}"`, ok: false };
       items[idx] = { ...items[idx], completed: true, completedAt: Date.now() };
       saveJSON('familyos_shopping', items);
@@ -327,8 +334,7 @@ export async function executeAction(
 
     if (action.type === 'markBillPaid') {
       const bills = loadJSON<any[]>('familyos_bills', []);
-      const match = (p.match || '').toLowerCase();
-      const idx = bills.findIndex(b => !b.paid && (b.id === p.id || b.name?.toLowerCase().includes(match)));
+      const idx = bills.indexOf(findNamed(bills.filter(b => !b.paid), p, 'name')[0]);
       if (idx === -1) return { result: `Unpaid bill not found: "${p.match}"`, ok: false };
       bills[idx] = { ...bills[idx], paid: true, paidAt: Date.now() };
       saveJSON('familyos_bills', bills);
@@ -420,8 +426,7 @@ export async function executeAction(
 
     if (action.type === 'completePromise') {
       const promises = loadJSON<any[]>(KEYS.promises, []);
-      const match = (p.match || '').toLowerCase();
-      const idx = promises.findIndex(pr => !pr.completed && (pr.id === p.id || pr.text?.toLowerCase().includes(match)));
+      const idx = promises.indexOf(findNamed(promises.filter(pr => !pr.completed), p, 'text')[0]);
       if (idx === -1) return { result: `Promise not found: "${p.match}"`, ok: false };
       promises[idx] = { ...promises[idx], completed: true, completedAt: Date.now() };
       saveJSON(KEYS.promises, promises);
