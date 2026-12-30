@@ -50,7 +50,7 @@ describe('buildHermesContext', () => {
     expect(context.system).toContain('Apples ×2');
     expect(context.system).toContain('Upcoming visit');
     expect(context.system).not.toContain('Old visit');
-    expect(dbGet).toHaveBeenCalledTimes(10);
+    expect(dbGet).toHaveBeenCalledTimes(11);
   });
 
   it('reports hidden low-priority tasks honestly in a server snapshot', () => {
@@ -194,7 +194,7 @@ describe('buildHermesContext', () => {
     expect(context.system).toContain('Lucy prefers her blue leash.');
     expect(context.memoryCount).toBe(1);
     // No client snapshot → the server snapshot was loaded from the DB.
-    expect(dbGet).toHaveBeenCalledTimes(10);
+    expect(dbGet).toHaveBeenCalledTimes(11);
   });
 
   it('keeps the money-free server snapshot and finance/988 guidance for child callers without a client snapshot', async () => {
@@ -216,6 +216,7 @@ describe('buildHermesContext', () => {
           { id: 't3', text: 'SECRET-EMAIL subject', person: 'Dad', source: 'daily-brain-gmail' },
           { id: 't4', text: 'SECRET-PARENTS item', person: 'Dad', source: 'hermes', visibility: 'parents' },
         ],
+        household_adult_tasks: [{ id: 't5', text: 'SECRET-ADULT-LIST', person: 'General', source: 'daily-brain' }],
         familyos_homework: [{ kid: 'Sam', subject: 'Maths', task: 'Page 12' }],
         familyos_routines: [{ title: 'Morning', steps: [{ title: 'Brush teeth' }] }],
         quality_activities: [{ person: 'Sam', name: 'Bike ride' }],
@@ -244,6 +245,8 @@ describe('buildHermesContext', () => {
     it('an adult still sees every list and the automatic reminders', async () => {
       const context = await buildHermesContext({ ...base, clientSnapshot: undefined });
       expect(context.system).toContain('Pay SECRET-BILL');
+      expect(context.system).toContain('SECRET-ADULT-LIST');
+      expect(context.system).toContain('Feed the dog');
       expect(context.system).toContain('WEEK MEALS');
       expect(context.system).toContain('BILLS UNPAID: (1 total');
       expect(context.tools.map((tool) => tool.name)).toContain('addShopping');

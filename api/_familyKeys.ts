@@ -1,6 +1,9 @@
+import { ADULT_TASKS_KEY } from '../src/lib/childKeys.js';
+
 /** Shared-storage keys read by the server-side Hermes snapshot fallback. */
 export const HERMES_SNAPSHOT_KEYS = {
   tasks: 'household_tasks',
+  adultTasks: ADULT_TASKS_KEY,
   shopping: 'familyos_shopping',
   appointments: 'familyos_appointments',
   promises: 'family_promises',

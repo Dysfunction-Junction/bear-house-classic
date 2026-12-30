@@ -17,7 +17,7 @@ import {
   Radar,
 } from 'recharts';
 import { TrendingUp, BarChart3, Activity, Grid3x3 } from 'lucide-react';
-import { KEYS, EMOTION_CATEGORIES, loadJSON, isOverdue } from '@/lib/familyos';
+import { KEYS, EMOTION_CATEGORIES, loadJSON, loadTasks, isOverdue } from '@/lib/familyos';
 import { useAppContext } from '@/contexts/AppContext';
 
 // Maps a household_members.color token (Tailwind name) to a hex value for recharts,
@@ -41,7 +41,7 @@ const Trends: React.FC = () => {
   householdMembers.forEach((m, i) => {
     PERSON_COLORS[m.name] = COLOR_HEX[m.color] || FALLBACK_HEX[i % FALLBACK_HEX.length];
   });
-  const tasks = loadJSON<any[]>(KEYS.tasks, []);
+  const tasks = loadTasks();
   const promises = loadJSON<any[]>(KEYS.promises, []);
   const emotions = loadJSON<any[]>(KEYS.emotions, []);
   const presence = loadJSON<any[]>(KEYS.presenceLog, []);

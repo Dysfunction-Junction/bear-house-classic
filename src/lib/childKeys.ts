@@ -29,8 +29,16 @@ export const CHILD_READABLE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Reminders for adults in the chore list: those api/daily-brain.ts writes, and
- * Hermes items with the visibility "parents".
+ * Chores that only adults see. The key is in neither set above, so the database
+ * policy, api/data-write.ts and src/lib/sync.ts keep it from a child's login.
+ * Screens for adults join it with household_tasks through loadTasks and
+ * saveTasks in src/lib/familyos.ts.
+ */
+export const ADULT_TASKS_KEY = 'household_adult_tasks';
+
+/**
+ * Decides which chores belong in ADULT_TASKS_KEY: those api/daily-brain.ts
+ * writes, and Hermes items with the visibility "parents".
  */
 export function isAdultReminder(task: unknown): boolean {
   if (!task || typeof task !== 'object') return false;

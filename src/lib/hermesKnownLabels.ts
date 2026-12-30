@@ -1,4 +1,5 @@
 import { DAYS, MEALS, MEALS_STORAGE_KEY, defaultPlan, type Day, type MealType } from '@/components/familyos/sections/mealPlannerShared';
+import { ADULT_TASKS_KEY } from './childKeys';
 import { KEYS, loadJSON } from './familyos';
 import { loadRoutines } from './routines';
 
@@ -16,6 +17,7 @@ export function collectKnownLabels(): string[] {
     }
   };
   take(KEYS.tasks, (row) => row.text);
+  take(ADULT_TASKS_KEY, (row) => row.text);
   take('familyos_shopping', (row) => row.name);
   take('familyos_bills', (row) => row.name);
   take('familyos_appointments', (row) => row.title || row.type);

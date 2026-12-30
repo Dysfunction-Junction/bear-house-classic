@@ -1,4 +1,4 @@
-import { KEYS, loadJSON, saveJSON, uid, loadPantry, decrementPantry, savePantry } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, saveJSON, saveTasks, uid, loadPantry, decrementPantry, savePantry } from '@/lib/familyos';
 import { normalizeShoppingCategory } from '@/lib/shoppingCategories';
 import { defaultPlan, MEALS_STORAGE_KEY, applyMealCooked, type Day, type MealType, type WeekPlan } from '@/components/familyos/sections/mealPlannerShared';
 import { CARS_STORAGE_KEY } from '@/components/familyos/sections/carMaintenanceKeys';
@@ -26,7 +26,7 @@ function taskDue(text: string, explicit: unknown): { ts: number | null; label: s
 }
 
 function confirmIds(key: string, ids: string[]): boolean {
-  const rows = loadJSON<{ id?: string }[]>(key, []);
+  const rows = key === KEYS.tasks ? loadTasks<{ id?: string }>() : loadJSON<{ id?: string }[]>(key, []);
   return ids.every((id) => rows.some((row) => row.id === id));
 }
 
@@ -128,7 +128,7 @@ export async function executeAction(
 
     // ── Tasks ──────────────────────────────────────────────────────────────
     if (action.type === 'addTask') {
-      const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const tasks = loadTasks();
       const text = String(p.text || 'Untitled task');
       const due = taskDue(text, p.dueDate);
       const open = tasks.filter((task) => !task.completed && !task.deletedAt);
@@ -144,7 +144,7 @@ export async function executeAction(
           return { result: `Already on the list: "${existing.text}"`, ok: true, kind: 'report' };
         }
         const next = tasks.map((task) => task.id === existing.id ? { ...task, ...patch } : task);
-        saveJSON(KEYS.tasks, next);
+        saveTasks(next);
         if (!confirmIds(KEYS.tasks, [existing.id])) return { result: `Could not update task "${existing.text}"`, ok: false };
         return { result: `Updated existing task "${existing.text}"${patch.dueDate && due.label ? ` due ${due.label}` : ''}`, ok: true, kind: 'report' };
       }
@@ -157,13 +157,13 @@ export async function executeAction(
         dueEstimate: p.dueEstimate || (due.ts ? 'This Week' : 'No Deadline'),
         dueDate: due.ts,
       };
-      saveJSON(KEYS.tasks, [task, ...tasks]);
+      saveTasks([task, ...tasks]);
       if (!confirmIds(KEYS.tasks, [task.id])) return { result: `Task "${task.text}" did not save`, ok: false };
       return { result: `Added task: "${task.text}" for ${task.person}${due.label ? ` due ${due.label}` : ''}`, ok: true };
     }
 
     if (action.type === 'updateTask') {
-      const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const tasks = loadTasks();
       const match = String(p.match || '');
       const idx = tasks.findIndex((task) => task.id === p.id || (match && findNearMatch([task], match, (row) => String(row.text || ''))));
       if (idx < 0) return { result: `No task matching "${p.match || p.id}"`, ok: false };
@@ -177,37 +177,37 @@ export async function executeAction(
       });
       if (!Object.keys(patch).length) return { result: `Task "${tasks[idx].text}" already matches that`, ok: true, kind: 'report' };
       tasks[idx] = { ...tasks[idx], ...patch };
-      saveJSON(KEYS.tasks, tasks);
+      saveTasks(tasks);
       if (!confirmIds(KEYS.tasks, [tasks[idx].id])) return { result: `Could not update task "${tasks[idx].text}"`, ok: false };
       return { result: `Updated task "${tasks[idx].text}"${due?.label ? ` due ${due.label}` : ''}`, ok: true };
     }
 
     if (action.type === 'completeTask') {
-      const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const tasks = loadTasks();
       const match = (p.match || '').toLowerCase();
       const idx = tasks.findIndex(t => !t.completed && (t.id === p.id || t.text?.toLowerCase().includes(match)));
       if (idx === -1) return { result: `No open task matching "${p.match}"`, ok: false };
       tasks[idx] = { ...tasks[idx], completed: true, completedAt: Date.now(), completedBy: p.person || 'Hermes' };
-      saveJSON(KEYS.tasks, tasks);
+      saveTasks(tasks);
       return { result: `Completed: "${tasks[idx].text}"`, ok: true };
     }
 
     if (action.type === 'uncompleteTask') {
-      const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const tasks = loadTasks();
       const match = (p.match || '').toLowerCase();
       const idx = tasks.findIndex(t => t.completed && (t.id === p.id || t.text?.toLowerCase().includes(match)));
       if (idx === -1) return { result: `No completed task matching "${p.match}"`, ok: false };
       tasks[idx] = { ...tasks[idx], completed: false, completedAt: null };
-      saveJSON(KEYS.tasks, tasks);
+      saveTasks(tasks);
       return { result: `Reopened: "${tasks[idx].text}"`, ok: true };
     }
 
     if (action.type === 'deleteTask') {
-      const tasks = loadJSON<any[]>(KEYS.tasks, []);
+      const tasks = loadTasks();
       const match = (p.match || '').toLowerCase();
       const before = tasks.length;
       const after = tasks.filter(t => t.id !== p.id && !t.text?.toLowerCase().includes(match));
-      saveJSON(KEYS.tasks, after);
+      saveTasks(after);
       return { result: `Removed ${before - after.length} task(s)`, ok: true };
     }
 
@@ -561,7 +561,7 @@ export async function executeAction(
       }
       const money = allowMoney;
       const text = formatLiveHouseholdData({
-        tasks: domain === 'tasks' ? loadJSON(KEYS.tasks, []) : undefined,
+        tasks: domain === 'tasks' ? loadTasks() : undefined,
         shopping: domain === 'shopping' ? loadJSON('familyos_shopping', []) : undefined,
         appointments: domain === 'appointments' ? loadJSON('familyos_appointments', []) : undefined,
         promises: domain === 'promises' ? loadJSON(KEYS.promises, []) : undefined,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, Loader2, Bot, Home, MapPin } from 'lucide-react';
-import { KEYS, loadJSON } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks } from '@/lib/familyos';
 import { markBriefed } from '@/lib/presenceTracker';
 import { getAccessToken } from '@/lib/householdAuth';
 import { apiUrl } from '@/lib/api';
@@ -14,7 +14,7 @@ interface Props {
 }
 
 function buildReturnContext(days: number): string {
-  const tasks = loadJSON<any[]>(KEYS.tasks, []);
+  const tasks = loadTasks();
   const open = tasks.filter(t => !t.completed);
   const high = open.filter(t => t.priority === 'High');
   const overdue = open.filter(t => t.dueDate && t.dueDate < Date.now());

@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('./_rateLimit.js', () => ({ checkRateLimit: vi.fn() }));
-vi.mock('./_db.js', () => ({ resolveCallerMember: vi.fn() }));
+vi.mock('./_db.js', () => ({ resolveCallerMember: vi.fn(), dbGetRow: vi.fn() }));
+vi.mock('./_hermesDb.js', () => ({ dbFamilyDataUpsertItem: vi.fn() }));
 
 import handler from './data-write';
 import { checkRateLimit } from './_rateLimit.js';
-import { resolveCallerMember } from './_db.js';
+import { dbGetRow, resolveCallerMember } from './_db.js';
+import { dbFamilyDataUpsertItem } from './_hermesDb.js';
 
 function signInAs(role: string) {
   vi.mocked(resolveCallerMember).mockResolvedValue({
@@ -216,5 +218,80 @@ describe('POST /api/data-write by role', () => {
     vi.mocked(fetch).mockResolvedValueOnce(written());
     const res = await handler(req({ key: 'familyos_bills', value: [] }));
     expect(res.status).toBe(200);
+  });
+});
+
+describe('POST /api/data-write keeps adult reminders out of the shared chores', () => {
+  const VERSION = '2026-01-01T00:00:00.000Z';
+  const chore = { id: 'c1', text: 'Feed the dog' };
+  const bill = { id: 'b1', text: 'Pay Electric', source: 'daily-brain', completed: false };
+
+  function stored(shared: unknown[], adult: unknown[] | null) {
+    vi.mocked(dbGetRow).mockImplementation(async (key: string) => {
+      const value = key === 'household_tasks' ? shared : adult;
+      return value ? { value, updatedAt: VERSION } : null;
+    });
+    vi.mocked(fetch).mockImplementation(async (_url, init) => (init?.method === 'POST'
+      ? new Response(null, { status: 201 })
+      : new Response(JSON.stringify([{ value: shared, updated_at: VERSION }]))));
+  }
+  const savedShared = () => {
+    const call = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST');
+    return call ? JSON.parse(String(call[1]!.body)).value : undefined;
+  };
+  const save = (value: unknown[], expectedUpdatedAt?: string) =>
+    handler(req({ key: 'household_tasks', value, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) }));
+
+  it('saves ordinary chores without reading either list', async () => {
+    stored([chore], null);
+    expect((await save([{ ...chore, completed: true }])).status).toBe(200);
+    expect(dbGetRow).not.toHaveBeenCalled();
+    expect(savedShared()).toEqual([{ ...chore, completed: true }]);
+  });
+
+  it('moves a reminder that is still in the shared list, with the change the adult made', async () => {
+    stored([bill, chore], null);
+    expect((await save([{ ...bill, completed: true }, chore], VERSION)).status).toBe(200);
+    expect(vi.mocked(dbFamilyDataUpsertItem).mock.calls).toEqual([
+      ['household-1', 'household_adult_tasks', { ...bill, completed: true }],
+    ]);
+    expect(savedShared()).toEqual([chore]);
+  });
+
+  it('moves the saved copy when a child sends it, not what the child wrote', async () => {
+    signInAs('child');
+    stored([bill, chore], null);
+    const invented = { id: 'x', text: 'Pay the child', source: 'daily-brain' };
+    expect((await save([{ ...bill, text: 'changed' }, invented, chore], VERSION)).status).toBe(200);
+    expect(vi.mocked(dbFamilyDataUpsertItem).mock.calls).toEqual([['household-1', 'household_adult_tasks', bill]]);
+    expect(savedShared()).toEqual([chore]);
+  });
+
+  it('drops an old copy: already moved, or gone from both lists', async () => {
+    stored([chore], [bill]);
+    expect((await save([bill, { ...bill, id: 'gone' }, chore])).status).toBe(200);
+    expect(dbFamilyDataUpsertItem).not.toHaveBeenCalled();
+    expect(savedShared()).toEqual([chore]);
+  });
+
+  it('keeps a new repeat of a reminder that an adult just made', async () => {
+    stored([bill, chore], null);
+    const next = { ...bill, id: 'b2' };
+    expect((await save([next, bill, chore], VERSION)).status).toBe(200);
+    expect(vi.mocked(dbFamilyDataUpsertItem).mock.calls.map((call) => call[2].id)).toEqual(['b2', 'b1']);
+  });
+
+  it('saves nothing when the reminder could not be moved, so the edit is sent again', async () => {
+    stored([bill, chore], null);
+    vi.mocked(dbFamilyDataUpsertItem).mockRejectedValue(new Error('down'));
+    expect((await save([bill, chore], VERSION)).status).toBe(502);
+    expect(savedShared()).toBeUndefined();
+  });
+
+  it('refuses the adults list to a child without showing it', async () => {
+    signInAs('child');
+    const res = await handler(req({ key: 'household_adult_tasks', value: [], expectedUpdatedAt: '2020-01-01T00:00:00.000Z' }));
+    expect(res.status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

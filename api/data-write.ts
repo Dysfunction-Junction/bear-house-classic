@@ -20,9 +20,11 @@ export const config = { runtime: 'edge' };
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, DataWriteBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
-import { resolveCallerMember } from './_db.js';
-import { CHILD_WRITABLE_KEYS, isAdultRole } from '../src/lib/childKeys.js';
+import { dbGetRow, resolveCallerMember } from './_db.js';
+import { dbFamilyDataUpsertItem } from './_hermesDb.js';
+import { ADULT_TASKS_KEY, CHILD_WRITABLE_KEYS, isAdultReminder, isAdultRole } from '../src/lib/childKeys.js';
 
+import { logError } from './_log.js';
 import { handleCorsPreflight } from './_cors.js';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zjialvdolbkccduuwsck.supabase.co';
 
@@ -54,6 +56,31 @@ function sameInstant(a: string, b: string): boolean {
   return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
 }
 
+/**
+ * Keeps the adults' chores out of the shared list. An older version of the app,
+ * or an edit that waited offline, can still send them. One that is still in the
+ * saved shared list, or that an adult just made (`mayAdd`), moves to
+ * ADULT_TASKS_KEY. Any other is an old copy.
+ */
+async function withoutAdultReminders(
+  value: unknown[], householdId: string, isAdult: boolean, mayAdd: boolean,
+): Promise<unknown[]> {
+  const sent = value.filter(isAdultReminder) as Record<string, unknown>[];
+  if (!sent.length) return value;
+  const list = async (key: string): Promise<Record<string, unknown>[]> => {
+    const rows = (await dbGetRow(key, householdId))?.value;
+    return Array.isArray(rows) ? rows : [];
+  };
+  const [shared, adult] = await Promise.all([list('household_tasks'), list(ADULT_TASKS_KEY)]);
+  for (const task of sent) {
+    const saved = shared.find((row) => row?.id === task.id && isAdultReminder(row));
+    if ((!saved && !mayAdd) || adult.some((row) => row?.id === task.id)) continue;
+    // A child's login does not decide what an adult's chore says.
+    await dbFamilyDataUpsertItem(householdId, ADULT_TASKS_KEY, isAdult ? task : saved!);
+  }
+  return value.filter((task) => !isAdultReminder(task));
+}
+
 export default async function handler(req: Request): Promise<Response> {
   const preflight = handleCorsPreflight(req);
   if (preflight) return preflight;
@@ -81,7 +108,8 @@ export default async function handler(req: Request): Promise<Response> {
   const rawBody = await req.json().catch(() => ({}));
   const parsed = parseBody(DataWriteBodySchema, rawBody);
   if (!parsed.ok) return j({ error: parsed.error }, 400);
-  const { key, value, expectedUpdatedAt } = parsed.data;
+  const { key, expectedUpdatedAt } = parsed.data;
+  let { value } = parsed.data;
 
   if (SERVER_MANAGED_KEYS.has(key) || SERVER_MANAGED_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)) || key.includes(':owner:')) {
     return j({ error: 'This key is server-managed and cannot be written directly' }, 403);
@@ -115,6 +143,18 @@ export default async function handler(req: Request): Promise<Response> {
       if (current && !sameInstant(current.updated_at, expectedUpdatedAt)) {
         return j({ error: 'Version conflict', current: current.value, currentUpdatedAt: current.updated_at }, 409);
       }
+    }
+  }
+
+  if (key === 'household_tasks' && Array.isArray(value)) {
+    try {
+      const isAdult = isAdultRole(caller.role);
+      // The version check passed, so an unknown chore from an adult is new, not old.
+      value = await withoutAdultReminders(value, householdId, isAdult, isAdult && !!expectedUpdatedAt);
+    } catch (error) {
+      // Nothing was saved, so the browser keeps the edit and tries again.
+      logError('data-write', error, { householdId, op: 'adultReminders' });
+      return j({ error: 'Could not save the chores. Try again.' }, 502);
     }
   }
 

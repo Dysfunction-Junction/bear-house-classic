@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { X, History, RotateCcw, CheckCircle2, Handshake, ListChecks } from 'lucide-react';
-import { KEYS, loadJSON, saveJSON, formatDate, householdPersons } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, saveJSON, saveTasks, formatDate, householdPersons } from '@/lib/familyos';
 import { useAppContext } from '@/contexts/AppContext';
 
 interface Props {
@@ -37,7 +37,7 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
 
   const items = useMemo<HistoryItem[]>(() => {
     if (!open || reload < 0) return [];
-    const tasks = loadJSON<any[]>(KEYS.tasks, []);
+    const tasks = loadTasks();
     const promises = loadJSON<any[]>(KEYS.promises, []);
     const taskItems: HistoryItem[] = tasks
       .filter((t) => t.completed)
@@ -87,9 +87,8 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
 
   const restore = (item: HistoryItem) => {
     if (item.type === 'task') {
-      const tasks = loadJSON<any[]>(KEYS.tasks, []);
-      saveJSON(
-        KEYS.tasks,
+      const tasks = loadTasks();
+      saveTasks(
         tasks.map((t) => (t.id === item.id ? { ...t, completed: false, completedAt: undefined } : t))
       );
     } else {

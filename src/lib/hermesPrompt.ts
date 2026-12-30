@@ -1,4 +1,4 @@
-import { KEYS, loadJSON, loadMemberPreferences, buildHobbyPromptFragment } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, loadMemberPreferences, buildHobbyPromptFragment } from '@/lib/familyos';
 import { memoryFactBlock } from '@/lib/householdMemory';
 import { defaultPlan, MEALS_STORAGE_KEY } from '@/components/familyos/sections/mealPlannerShared';
 import { loadPantry } from '@/lib/familyos';
@@ -11,7 +11,7 @@ import { formatChicagoToday } from '@/lib/householdDates';
 export function buildSystemPrompt(householdMembers: { id: string; name: string; role: string }[], currentUserName: string | undefined, currentRole?: string | null): string {
   // Bills and expenses are adults' money — child/pet accounts never get them in Hermes' context.
   const canSeeMoney = currentRole === 'admin' || currentRole === 'superadmin';
-  const tasks = loadJSON<any[]>(KEYS.tasks, []);
+  const tasks = loadTasks();
   const shopping = loadJSON<any[]>('familyos_shopping', []);
   const bills = canSeeMoney ? loadJSON<any[]>('familyos_bills', []) : [];
   const expenses = canSeeMoney ? loadJSON<any[]>('familyos_expenses', []) : [];

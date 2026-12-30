@@ -370,3 +370,10 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - `NON_ADMIN_ALLOWED_TOOLS` keeps only chores, lookups, shared objects and `genericAction`. `api/_hermesChatTurn.ts` returns an updated list only to a caller who may read it.
 - Reminders from `api/daily-brain.ts` (`isAdultReminder` in `src/lib/childKeys.ts`) and Hermes items for parents are left out of a child's chat and of the Kids World chore screen. `genericAction` accepts only domains a child's login may save.
 - Full suite on Node 22: 2,707 of 2,707.
+
+## 2026-12-30 — Claude Opus 5.6 (Claude Code) — A separate chore list for adults
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 37 files
+- New `family_data` key `household_adult_tasks` (`ADULT_TASKS_KEY` in `src/lib/childKeys.ts`). `isAdultReminder` decides which chores go there. It is not in the child key sets, so the existing policy covers it.
+- Screens for adults use `loadTasks` and `saveTasks` (`src/lib/familyos.ts`), which join the two lists and save each chore to its own.
+- `api/daily-brain.ts` and Hermes write to the new list. `api/data-write.ts` moves a reminder that an older version of the app sends with the shared chores.
+- Migration `20261230120000_adult_tasks.sql` moves the saved chores. Deploy first, then apply it.

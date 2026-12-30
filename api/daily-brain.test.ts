@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { runDailyBrainChecks } from './daily-brain.js';
 import * as db from './_db.js';
+import { dbFamilyDataUpsertItem } from './_hermesDb.js';
 import * as gmailScan from './gmail-server-scan.js';
 
 vi.mock('./_db.js', () => ({
@@ -10,6 +11,8 @@ vi.mock('./_db.js', () => ({
   dbGetHouseholdMembersByHouseholdId: vi.fn(),
   dbGetHouseholdGmailStatus: vi.fn(),
 }));
+
+vi.mock('./_hermesDb.js', () => ({ dbFamilyDataUpsertItem: vi.fn() }));
 
 vi.mock('./gmail-server-scan.js', () => ({
   scanMemberGmail: vi.fn(),
@@ -107,17 +110,16 @@ describe('api/daily-brain.ts: runDailyBrainChecks', () => {
     if ('error' in result) throw new Error(result.error);
 
     expect(result.tasksAdded).toEqual(['Electric Bill']);
-    expect(db.dbSet).toHaveBeenCalledWith(
-      'household_tasks',
+    expect(dbFamilyDataUpsertItem).toHaveBeenCalledWith(
       householdId,
-      expect.arrayContaining([
-        expect.objectContaining({
-          text: 'Pay Electric Bill',
-          priority: 'High',
-          source: 'daily-brain',
-        }),
-      ])
+      'household_adult_tasks',
+      expect.objectContaining({
+        text: 'Pay Electric Bill',
+        priority: 'High',
+        source: 'daily-brain',
+      }),
     );
+    expect(db.dbSet).not.toHaveBeenCalled();
   });
 
   it('creates maintenance task for car due within 7 days', async () => {
@@ -147,18 +149,17 @@ describe('api/daily-brain.ts: runDailyBrainChecks', () => {
     if ('error' in result) throw new Error(result.error);
 
     expect(result.carMaintenanceAdded).toEqual(['Subaru Outback']);
-    expect(db.dbSet).toHaveBeenCalledWith(
-      'household_tasks',
+    expect(dbFamilyDataUpsertItem).toHaveBeenCalledWith(
       householdId,
-      expect.arrayContaining([
-        expect.objectContaining({
-          text: 'Oil Change due for Subaru Outback',
-          category: 'Maintenance',
-          priority: 'Medium',
-          source: 'daily-brain',
-        }),
-      ])
+      'household_adult_tasks',
+      expect.objectContaining({
+        text: 'Oil Change due for Subaru Outback',
+        category: 'Maintenance',
+        priority: 'Medium',
+        source: 'daily-brain',
+      }),
     );
+    expect(db.dbSet).not.toHaveBeenCalled();
   });
 
   it('flags emotion patterns when a member logs 3+ negative emotions in 7 days', async () => {
@@ -205,41 +206,35 @@ describe('api/daily-brain.ts: runDailyBrainChecks', () => {
     if ('error' in result) throw new Error(result.error);
 
     expect(result.gmailTasksAdded).toEqual(['Alice: Dental Appointment Confirmation']);
-    expect(db.dbSet).toHaveBeenCalledWith(
-      'household_tasks',
+    expect(dbFamilyDataUpsertItem).toHaveBeenCalledWith(
       householdId,
-      expect.arrayContaining([
-        expect.objectContaining({
-          text: 'Dental Appointment Confirmation',
-          person: 'Alice',
-          source: 'daily-brain-gmail',
-        }),
-      ])
+      'household_adult_tasks',
+      expect.objectContaining({
+        text: 'Dental Appointment Confirmation',
+        person: 'Alice',
+        source: 'daily-brain-gmail',
+      }),
     );
+    expect(db.dbSet).not.toHaveBeenCalled();
   });
 
-  it('does not lose one check\'s task when another check also writes household_tasks in the same run', async () => {
-    // Regression guard: checkBillsDueSoon, checkCarMaintenanceDue, and
-    // checkConnectedGmail each read-modify-write household_tasks. Before
-    // this fix, running them via Promise.all meant they could all read the
-    // same starting snapshot and the last write would silently discard the
-    // others' additions. Simulate a stateful store (real read-your-own-
-    // write semantics) and confirm both this run's tasks survive.
+  it('does not lose one check\'s task when another check also adds one in the same run, and adds nothing on the next run', async () => {
     const now = Date.now();
     const dueInTwoDays = now + 2 * 86400000;
     const dueInFiveDays = new Date(now + 5 * 86400000).toISOString();
 
-    let householdTasks: any[] = [];
+    const adultTasks: any[] = [];
     vi.mocked(db.dbGet).mockImplementation(async (key: string) => {
       if (key === 'familyos_bills') return [{ name: 'Electric Bill', dueDate: dueInTwoDays, paid: false }];
       if (key === 'familyos_cars') {
         return [{ name: 'Subaru Outback', deletedAt: null, entries: [{ type: 'Oil Change', nextDueDate: dueInFiveDays }] }];
       }
-      if (key === 'household_tasks') return householdTasks;
+      if (key === 'household_adult_tasks') return adultTasks;
       return [];
     });
-    vi.mocked(db.dbSet).mockImplementation(async (key: string, _hh: string, value: any) => {
-      if (key === 'household_tasks') householdTasks = value;
+    vi.mocked(dbFamilyDataUpsertItem).mockImplementation(async (_hh, _key, item) => {
+      adultTasks.push(item);
+      return adultTasks;
     });
     vi.mocked(db.dbGetHouseholdGmailStatus).mockResolvedValue([]);
 
@@ -248,7 +243,21 @@ describe('api/daily-brain.ts: runDailyBrainChecks', () => {
 
     expect(result.tasksAdded).toEqual(['Electric Bill']);
     expect(result.carMaintenanceAdded).toEqual(['Subaru Outback']);
-    expect(householdTasks.some((t: any) => t.text === 'Pay Electric Bill')).toBe(true);
-    expect(householdTasks.some((t: any) => t.text === 'Oil Change due for Subaru Outback')).toBe(true);
+    const both = ['Pay Electric Bill', 'Oil Change due for Subaru Outback'];
+    expect(adultTasks.map((t) => t.text)).toEqual(both);
+
+    await runDailyBrainChecks(householdId);
+    expect(adultTasks.map((t) => t.text)).toEqual(both);
+  });
+
+  it('does not add a reminder that is already open in the shared list', async () => {
+    vi.mocked(db.dbGet).mockImplementation(async (key: string) => {
+      if (key === 'familyos_bills') return [{ name: 'Electric', dueDate: Date.now() + 86400000, paid: false }];
+      if (key === 'household_tasks') return [{ id: 't1', text: 'pay electric', completed: false }];
+      return [];
+    });
+    vi.mocked(db.dbGetHouseholdGmailStatus).mockResolvedValue([]);
+    await runDailyBrainChecks(householdId);
+    expect(dbFamilyDataUpsertItem).not.toHaveBeenCalled();
   });
 });

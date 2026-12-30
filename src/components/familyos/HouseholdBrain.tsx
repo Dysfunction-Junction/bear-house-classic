@@ -6,6 +6,9 @@ import { HOUSE_LAYOUT_KEY, loadLayoutRooms } from '@/lib/houseLayout';
 import RoomMapView from '@/components/familyos/RoomMapView';
 import {
   KEYS,
+  loadTasks,
+  saveTasks,
+  isTaskUpdate,
   householdPersons,
   PRIORITIES,
   TASK_CATEGORIES,
@@ -87,7 +90,7 @@ const HouseholdBrain: React.FC = () => {
   const [showStorage, setShowStorage] = useState(false);
   const PERSONS = householdPersons(householdMembers);
   const TABS = ['Today', ...PERSONS.filter((p) => p !== 'Family' && p !== 'General'), 'Recurring', 'All'];
-  const [tasks, setTasks] = useState<Task[]>(() => loadJSON(KEYS.tasks, []));
+  const [tasks, setTasks] = useState<Task[]>(() => loadTasks());
   const [text, setText] = useState('');
   const [tab, setTab] = useState('Today');
   const [listening, setListening] = useState(false);
@@ -198,7 +201,7 @@ const HouseholdBrain: React.FC = () => {
     const json = JSON.stringify(tasks);
     if (json === lastAppliedJSON.current) return;
     lastAppliedJSON.current = json;
-    saveJSON(KEYS.tasks, tasks);
+    saveTasks(tasks);
   }, [tasks]);
 
   // Cross-device sync: another device's edit lands in localStorage (via
@@ -207,8 +210,8 @@ const HouseholdBrain: React.FC = () => {
   useEffect(() => {
     return onSyncUpdate((key) => {
       if (key === HOUSE_LAYOUT_KEY || key === '*') setHasLayout(loadLayoutRooms().length > 0);
-      if (key !== KEYS.tasks && key !== '*') return;
-      const next = loadJSON<Task[]>(KEYS.tasks, []);
+      if (!isTaskUpdate(key)) return;
+      const next = loadTasks<Task>();
       lastAppliedJSON.current = JSON.stringify(next);
       setTasks(next);
     });

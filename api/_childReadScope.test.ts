@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
-import { CHILD_READABLE_KEYS, CHILD_WRITABLE_KEYS } from '../src/lib/childKeys';
+import { ADULT_TASKS_KEY, CHILD_READABLE_KEYS, CHILD_WRITABLE_KEYS } from '../src/lib/childKeys';
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, '../supabase/migrations', file), 'utf8');
 const MIGRATION = '20261230000000_child_read_scope.sql';
@@ -20,7 +20,7 @@ const BOTH_IN_B = '99999999-9999-4999-8999-999999999999';
 
 const CHILD_PRIVATE = `household_tasks:owner:${CHILD}`;
 const ADMIN_PRIVATE = `household_tasks:owner:${ADMIN}`;
-const ADULT_KEYS = ['familyos_bills', 'familyos_budget', 'emotion_logs', 'familyos_custody_schedule', 'familyos_messages'];
+const ADULT_KEYS = [ADULT_TASKS_KEY, 'familyos_bills', 'familyos_budget', 'emotion_logs', 'familyos_custody_schedule', 'familyos_messages'];
 
 const prelude = `
   create role anon nologin;

@@ -187,6 +187,31 @@ describe('approveChatProposal & rejectChatProposal (Increment 5)', () => {
     );
   });
 
+  it('deletes a chore on the adults list, and undo puts it back there', async () => {
+    const lists: Record<string, Record<string, unknown>[]> = {
+      household_tasks: [{ id: 't-1', text: 'Buy milk' }],
+      household_adult_tasks: [{ id: 'r-1', text: 'Pay Electric', source: 'daily-brain' }],
+    };
+    lists.household_tasks[0].text = 'Buy electric tape';
+    let action = makeProposal({ action_type: 'deleteTask', payload: { id: 'r-1', match: 'electric' } });
+    const deps: ChatProposalDeps = {
+      dbGetKey: async (key) => lists[key],
+      upsertItem: async (_hh, key, item) => (lists[key] = [...lists[key], item]),
+      removeItem: async (_hh, key, id) => (lists[key] = lists[key].filter((t) => t.id !== id)),
+      updateAction: async (_id, patch) => (action = { ...action, ...patch }),
+      getStepByActionId: async () => null,
+      addActivity: vi.fn(async () => {}),
+    };
+    expect((await approveChatProposal({ caller: adminCaller, actorName: 'Alex', action }, deps)).status).toBe(200);
+    expect(lists.household_adult_tasks).toEqual([]);
+    expect(lists.household_tasks).toHaveLength(1);
+
+    const { upsertItem, removeItem, updateAction, addActivity } = deps;
+    await undoHermesAction(action, 'Alex', { upsertItem, removeItem, updateAction, addActivity });
+    expect(lists.household_adult_tasks.map((t) => t.id)).toEqual(['r-1']);
+    expect(lists.household_tasks).toHaveLength(1);
+  });
+
   it('denies approval with 403 when caller role is downgraded (child)', async () => {
     const upsertSpy = vi.fn();
     const res = await approveChatProposal(

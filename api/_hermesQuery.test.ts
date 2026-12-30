@@ -34,8 +34,26 @@ describe('executeServerQueryHousehold', () => {
     expect(forChild.result).toBe('Checked tasks (1 item).');
     expect(forChild.modelSummary).toContain('Feed the dog');
     expect(forChild.modelSummary).not.toMatch(/Electric|Email/);
-    const forAdult = await executeServerQueryHousehold(adminCaller, { domain: 'tasks' }, { getKey });
-    expect(forAdult.modelSummary).toContain('Pay Electric');
+    expect(getKey.mock.calls.map((call) => call[0])).toEqual(['household_tasks']);
+  });
+
+  it('answers an adult from both chore lists', async () => {
+    const getKey = vi.fn().mockImplementation(async (key: string) => ({
+      household_tasks: [{ id: 't1', text: 'Feed the dog' }],
+      household_adult_tasks: [{ id: 't2', text: 'Pay Electric', source: 'daily-brain' }],
+    } as Record<string, unknown>)[key]);
+    const res = await executeServerQueryHousehold(adminCaller, { domain: 'tasks' }, { getKey });
+    expect(res.result).toBe('Checked tasks (2 items).');
+    expect(res.modelSummary).toMatch(/Pay Electric[\s\S]*Feed the dog/);
+  });
+
+  it('lists open chores before finished ones, so the limit does not hide them', async () => {
+    const done = Array.from({ length: 60 }, (_, i) => ({ id: `d${i}`, text: `Old bill ${i}`, completed: true }));
+    const getKey = vi.fn().mockImplementation(async (key: string) => (key === 'household_adult_tasks'
+      ? [...done, { id: 'n1', text: 'Pay Electric' }]
+      : [{ id: 't1', text: 'Feed the dog' }]));
+    const res = await executeServerQueryHousehold(adminCaller, { domain: 'tasks' }, { getKey });
+    expect(res.modelSummary).toMatch(/items\]:\n- Pay Electric\n- Feed the dog\n- Old bill 0/);
   });
 
   it('allows bills for admin callers and filters foreign owner items', async () => {

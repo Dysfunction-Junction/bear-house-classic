@@ -145,11 +145,16 @@ export async function executeServerQueryHousehold(
   }
 
   const raw = await getKey(storageKey, caller.householdId);
-  const visible = filterVisibleFamilyItems(raw, caller.memberId);
+  const adultTasks = isAdmin && domain === 'tasks' ? await getKey(HERMES_SNAPSHOT_KEYS.adultTasks, caller.householdId) : null;
+  const all = Array.isArray(adultTasks) ? [...adultTasks, ...(Array.isArray(raw) ? raw : [])] : raw;
+  const visible = filterVisibleFamilyItems(all, caller.memberId);
   const rows = Array.isArray(visible) ? visible : [];
   const active = rows.filter((r) => !(r && typeof r === 'object' && (r as { deletedAt?: unknown }).deletedAt)
     && (isAdmin || !isAdultReminder(r)));
-  const capped = active.slice(0, MAX_SHARED_ITEMS);
+  // Finished chores last, so the limit cuts those first.
+  const isDone = (r: unknown) => Number((r as { completed?: unknown } | null)?.completed === true);
+  const ordered = domain === 'tasks' ? [...active].sort((a, b) => isDone(a) - isDone(b)) : active;
+  const capped = ordered.slice(0, MAX_SHARED_ITEMS);
   const lines = capped.map(formatItemLine);
   const body = capSummary(lines, `(no ${domain} items)`);
 

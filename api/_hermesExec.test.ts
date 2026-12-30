@@ -376,7 +376,40 @@ describe('executeChatTool replay', () => {
   });
 });
 
+describe('executeChatTool and the adults chore list', () => {
+  const bill = { id: 'r-1', text: 'Pay Electric', person: 'General', priority: 'High', completed: false, source: 'daily-brain' };
+
+  it('updates a reminder that is already on the adults list instead of adding a second chore', async () => {
+    deps.storage.set('house-a:household_adult_tasks', [bill]);
+    expect(await run('addTask', { text: 'Pay Electric', priority: 'Low' })).toMatchObject({
+      ok: true, targetKey: 'household_adult_tasks', targetItemId: 'r-1', result: { duplicate: true },
+    });
+    expect(deps.storage.get('house-a:household_adult_tasks')).toEqual([expect.objectContaining({ id: 'r-1', priority: 'Low' })]);
+    expect(deps.storage.get('house-a:household_tasks') ?? []).toEqual([]);
+    expect(deps.insertStep).toHaveBeenCalledWith(expect.objectContaining({
+      result: expect.objectContaining({ targetKey: 'household_adult_tasks' }),
+    }));
+  });
+
+  it('never reads the adults list for a child', async () => {
+    deps.storage.set('house-a:household_adult_tasks', [bill]);
+    const child = { ...admin, role: 'child' as const };
+    expect(await run('addTask', { text: 'Pay Electric' }, child)).toMatchObject({ ok: true, targetKey: 'household_tasks' });
+    expect(deps.getKey.mock.calls.map((call: unknown[]) => call[0])).not.toContain('household_adult_tasks');
+  });
+});
+
 describe('executeChatTool stale step recovery', () => {
+  it('finishes a step that was updating the adults list', async () => {
+    const plannedItem = { id: 'r-1', text: 'Pay Electric', priority: 'Low' };
+    deps.storage.set('house-a:household_adult_tasks', [plannedItem]);
+    deps.getStepByIdempotency.mockResolvedValue(step({
+      status: 'executing', started_at: new Date(Date.parse(NOW) - 6 * 60_000).toISOString(),
+      result: { pendingItemId: 'r-1', duplicate: true, changed: true, previousItem: null, plannedItem, targetKey: 'household_adult_tasks' },
+    }));
+    expect(await run('addTask', { text: 'Take out trash' })).toMatchObject({ ok: true, targetKey: 'household_adult_tasks' });
+  });
+
   const staleStartedAt = new Date(Date.parse(NOW) - 6 * 60_000).toISOString();
   const pending = { pendingItemId: 'item-1', duplicate: false, changed: true, previousItem: null };
 
