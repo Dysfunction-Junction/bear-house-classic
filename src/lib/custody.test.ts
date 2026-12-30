@@ -677,6 +677,12 @@ describe('custody library', () => {
       expect(loadCustodySchedule().primaryParentName).toBe('Dad');
     });
 
+    it('returns the default without saving it, so it cannot replace the real schedule', () => {
+      mockLocalStorage.removeItem(KEYS.custodySchedule);
+      expect(loadCustodySchedule()).toEqual(DEFAULT_CUSTODY_SCHEDULE);
+      expect(mockLocalStorage.getItem(KEYS.custodySchedule)).toBeNull();
+    });
+
     it('keeps an existing first-choice policy instead of backfilling', () => {
       const stored: CustodySchedule = {
         ...DEFAULT_CUSTODY_SCHEDULE,

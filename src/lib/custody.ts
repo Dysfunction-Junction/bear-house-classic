@@ -678,7 +678,9 @@ export function loadCustodySchedule(): CustodySchedule {
     }
     return stored;
   }
-  saveJSON(KEYS.custodySchedule, DEFAULT_CUSTODY_SCHEDULE);
+  // Do not save the default here. "Nothing on this device" can also mean that
+  // this login may not read the schedule or has not loaded it yet, and a saved
+  // default would replace the real one.
   return DEFAULT_CUSTODY_SCHEDULE;
 }
 

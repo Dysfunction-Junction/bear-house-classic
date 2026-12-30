@@ -349,3 +349,12 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - `api/chat.ts`, `api/_hermesContext.ts`, `HermesChat.tsx` and `BentoHermesChat.tsx` now follow `canControlDevices` in `api/_db.ts`: admin, superadmin, or the member's device permission. Child contexts still get no smart-home tools.
 - Both chat screens now ask before any lock or cover command that could open it, `toggle` included (`src/lib/hermesDeviceSafety.ts`). Before, only `unlock` and `open_cover` asked. The browser question is the only confirmation for device actions in chat, because the server hands them to the browser.
 - 9 new tests fail without the change. Full suite on Node 22: 2,632 of 2,632. Not tried with a running Home Assistant.
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — A child's login reads only the lists the child screens use
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 13 files
+- `supabase/migrations/20261230000000_child_read_scope.sql` adds three restrictive read policies. A login that is not an adult reads its own private rows and the 13 lists in `CHILD_READABLE_KEYS` (`src/lib/childKeys.ts`). The activity feed and the household memory are for adults. Existing policies are unchanged.
+- `GET /api/activity` answers 403 to a login that is not an adult.
+- `src/lib/sync.ts`: when a child signs in, shared values outside that list are removed from the device, and a child's session no longer queues a save the server would refuse.
+- `loadCustodySchedule` returns the default schedule without saving it, so an empty device cannot replace the real one.
+- `src/components/familyos/kids-world/childKeys.test.ts` opens every Kids World screen and fails when one reads a list the database would refuse. `api/_childReadScope.test.ts` runs the migration and fails when its list and the app's list differ.
+- Full suite on Node 22: 2,667 of 2,667.

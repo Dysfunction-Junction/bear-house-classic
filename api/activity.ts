@@ -5,6 +5,7 @@ import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, ActivityBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
 import { handleCorsPreflight } from './_cors.js';
+import { isAdultRole } from '../src/lib/childKeys.js';
 
 // Household activity feed — "who did what" so members don't have to ask
 // each other what changed. Logged client-side at each mutation site (see
@@ -24,6 +25,8 @@ export default async function handler(req: Request): Promise<Response> {
   if (!rl.allowed) return j({ error: `Rate limit exceeded, try again in ${rl.retryAfterSeconds}s` }, 429);
 
   if (req.method === 'GET') {
+    // The feed names bills and purchases. Kids World does not show it.
+    if (!isAdultRole(caller.role)) return j({ error: 'Only an adult can read this' }, 403);
     try {
       const entries = await dbGetHouseholdActivity(householdId);
       return j({ entries });

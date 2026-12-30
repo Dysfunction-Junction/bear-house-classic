@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { pullFromCloud, pushToCloud, isWriteQueued, getOfflineSyncStatus, getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites, clearLocalHouseholdCache, setSyncMemberId, subscribeToRealtime, getSyncConflicts, applyServerUpdatedLists } from './sync';
 
 const realtime = vi.hoisted(() => ({
   on: vi.fn(),
   removeChannel: vi.fn(),
 }));
+const cloud = vi.hoisted(() => ({ rows: [] as { key: string; value: unknown; updated_at: string }[], error: null as { message: string } | null }));
 
 // pullFromCloud goes through the Supabase JS client, not fetch — stub the
 // client's query chain so pushToCloud has a currentHouseholdId to work with
@@ -13,7 +14,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: () => ({
       select: () => ({
-        eq: () => Promise.resolve({ data: [], error: null }),
+        eq: () => Promise.resolve({ data: cloud.error ? null : cloud.rows, error: cloud.error }),
       }),
     }),
     channel: () => ({ on: realtime.on }),
@@ -636,6 +637,145 @@ describe('household data cache isolation', () => {
     expect(store.has('familyos_messages')).toBe(false);
     expect(store.has('sync_data_owner')).toBe(false);
     expect(store.get('theme')).toBe('dark');
+  });
+});
+
+describe("a child's login on a shared device", () => {
+  const at = '2026-12-29T00:00:00.000Z';
+  const bills = [{ id: 'b1', name: 'Rent' }];
+
+  beforeEach(() => { store.clear(); cloud.rows = []; setSyncMemberId(null); });
+  afterEach(() => { cloud.rows = []; setSyncMemberId(null); clearLocalHouseholdCache(); });
+
+  it('removes what an adult left behind and keeps what the child uses', async () => {
+    cloud.rows = [
+      { key: 'familyos_bills', value: bills, updated_at: at },
+      { key: 'household_tasks', value: [{ id: 't1' }], updated_at: at },
+    ];
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-shared');
+    expect(store.get('sync_array_bases')).toContain('Rent');
+    store.set('arcade_cosmic_hs_kid', '12');
+    store.set('familyos_kid_journal_kid', '[]');
+    store.set('household_tasks:owner:kid', '[]');
+    store.set('sb-abc-auth-token', 'session');
+    // Never uploaded: deleting one of these would lose it.
+    const onlyCopies = ['hermes_memory_outbox', 'hermes_memory', 'hermes_device_places_v1', 'home_lat', 'home_lon', 'familyos_brain_battery', 'sync_conflicts'];
+    onlyCopies.forEach((key) => store.set(key, '[]'));
+
+    setSyncMemberId('kid', 'child');
+
+    expect(store.has('familyos_bills')).toBe(false);
+    expect(store.get('sync_array_bases')).not.toContain('Rent');
+    for (const key of [...onlyCopies, 'household_tasks', 'arcade_cosmic_hs_kid', 'familyos_kid_journal_kid', 'household_tasks:owner:kid', 'sb-abc-auth-token', 'sync_data_owner']) {
+      expect(store.has(key), key).toBe(true);
+    }
+  });
+
+  it('does not store other rows during a child session, whatever the server sends', async () => {
+    cloud.rows = [
+      { key: 'familyos_bills', value: bills, updated_at: at },
+      { key: 'familyos_routines', value: [{ id: 'r1' }], updated_at: at },
+    ];
+    realtime.on.mockReturnValue({ subscribe: () => ({}) });
+    realtime.removeChannel.mockResolvedValue('ok');
+    setSyncMemberId('kid', 'child');
+    await pullFromCloud('house-shared');
+    const dispose = subscribeToRealtime('house-shared');
+    realtime.on.mock.lastCall![2]({ new: { key: 'familyos_bills', value: bills, updated_at: at } });
+    applyServerUpdatedLists({ familyos_bills: bills });
+    dispose();
+    expect(store.has('familyos_bills')).toBe(false);
+    expect(store.has('familyos_routines')).toBe(true);
+  });
+
+  it("puts an adult's unsent edit back when the adult signs in again", async () => {
+    const edited = [...bills, { id: 'b2', name: 'Water' }];
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-shared');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    store.set('familyos_bills', JSON.stringify(edited));
+    await pushToCloud('familyos_bills', edited);
+    expect(isWriteQueued('familyos_bills')).toBe(true);
+
+    setSyncMemberId('kid', 'child');
+    await pullFromCloud('house-shared');
+    expect(store.has('familyos_bills')).toBe(false);
+    expect(isWriteQueued('familyos_bills')).toBe(true);
+    await vi.waitFor(() => expect(getOfflineSyncStatus().syncing).toBe(false));
+
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, updatedAt: at })));
+    cloud.rows = [{ key: 'familyos_bills', value: bills, updated_at: at }];
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-shared');
+    expect(JSON.parse(store.get('familyos_bills')!)).toEqual(edited);
+    await vi.waitFor(() => expect(isWriteQueued('familyos_bills')).toBe(false));
+  });
+});
+
+describe("saves a child's login may not make", () => {
+  afterEach(() => { setSyncMemberId(null); clearLocalHouseholdCache(); });
+
+  it('are never queued, even when the server is unreachable', async () => {
+    store.clear();
+    setSyncMemberId('kid', 'child');
+    await pullFromCloud('house-child-save');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('familyos_shopping', []);
+    expect(isWriteQueued('familyos_shopping')).toBe(false);
+    await pushToCloud('household_points', { kid: 5 });
+    expect(isWriteQueued('household_points')).toBe(true);
+  });
+
+  it("leave an adult's queued edit in place when the child's session sends the queue", async () => {
+    store.clear();
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-child-flush');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('familyos_shopping', [{ id: 's1' }]);
+    const send = vi.fn(async () => Response.json({ ok: true, updatedAt: '2026-12-29T00:00:00.000Z' }));
+    vi.stubGlobal('fetch', send);
+    setSyncMemberId('kid', 'child');
+    await retryOfflineWrites();
+    expect(send).not.toHaveBeenCalled();
+    expect(isWriteQueued('familyos_shopping')).toBe(true);
+    setSyncMemberId('parent', 'admin');
+    await retryOfflineWrites();
+    expect(isWriteQueued('familyos_shopping')).toBe(false);
+  });
+});
+
+describe('signing in again while the server is unreachable', () => {
+  afterEach(() => { cloud.error = null; setSyncMemberId(null); clearLocalHouseholdCache(); });
+
+  it("still puts an adult's unsent edit back", async () => {
+    store.clear();
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-offline');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await pushToCloud('familyos_budget', { rent: 1 });
+    setSyncMemberId('kid', 'child');
+    expect(store.has('familyos_budget')).toBe(false);
+
+    cloud.error = { message: 'offline' };
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-offline');
+    expect(JSON.parse(store.get('familyos_budget')!)).toEqual({ rent: 1 });
+  });
+
+  it("does not store the server's copy when a child signs in before an adult's save is answered", async () => {
+    store.clear();
+    setSyncMemberId('parent', 'admin');
+    await pullFromCloud('house-late');
+    const reply = deferred<Response>();
+    const send = vi.fn(() => reply.promise);
+    vi.stubGlobal('fetch', send);
+    const push = pushToCloud('familyos_bills', [{ id: 'b1' }]);
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    setSyncMemberId('kid', 'child');
+    reply.resolve(Response.json({ current: { not: 'mergeable' }, currentUpdatedAt: '2026-12-29T00:00:00.000Z' }, { status: 409 }));
+    await push;
+    expect(store.has('familyos_bills')).toBe(false);
   });
 });
 

@@ -21,6 +21,7 @@ import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, DataWriteBodySchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
 import { resolveCallerMember } from './_db.js';
+import { CHILD_WRITABLE_KEYS, isAdultRole } from '../src/lib/childKeys.js';
 
 import { handleCorsPreflight } from './_cors.js';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zjialvdolbkccduuwsck.supabase.co';
@@ -45,22 +46,6 @@ const SERVER_MANAGED_KEY_PREFIXES = [
 // Exact keys with one writer. system_health and health_alert_state: api/health-check.ts.
 // familyos_house_layout: api/house-layout.ts, which lets only parents change it.
 const SERVER_MANAGED_KEYS = new Set(['system_health', 'health_alert_state', 'familyos_house_layout']);
-
-// Everything the child screens save. AppLayout always gives a child's login
-// KidsWorldShell, so when a screen there starts saving a new key, add the key
-// here too; anything not listed is refused.
-const CHILD_WRITABLE_KEYS = new Set([
-  'household_tasks',
-  'household_points',
-  'quality_activities',
-  'familyos_homework',
-  'familyos_kid_rooms',
-  'familyos_monster_den_profiles',
-  'familyos_family_pets',
-  'familyos_pet_feedings',
-  'familyos_routine_runs',
-  'familyos_member_streaks',
-]);
 
 function sameInstant(a: string, b: string): boolean {
   if (a === b) return true;
@@ -103,8 +88,7 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   // Before the version check below, which answers with the saved value.
-  const isAdult = caller.role === 'admin' || caller.role === 'superadmin';
-  if (!isAdult && !CHILD_WRITABLE_KEYS.has(key)) {
+  if (!isAdultRole(caller.role) && !CHILD_WRITABLE_KEYS.has(key)) {
     return j({ error: 'Only an adult can save this' }, 403);
   }
 
