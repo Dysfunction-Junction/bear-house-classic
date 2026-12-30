@@ -91,8 +91,9 @@ async function loadChildSnapshot(householdId: string, viewerMemberId: string | n
 
 async function loadServerSnapshot(householdId: string, viewerMemberId: string | null): Promise<string> {
   const keys = HERMES_SNAPSHOT_KEYS;
-  const [tasks, shopping, appointments, promises, meals, routines, bills, pantry, kidsActivities, activities] = await Promise.all([
+  const [tasks, adultTasks, shopping, appointments, promises, meals, routines, bills, pantry, kidsActivities, activities] = await Promise.all([
     dbGet(keys.tasks, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
+    dbGet(keys.adultTasks, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.shopping, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.appointments, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
     dbGet(keys.promises, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
@@ -104,7 +105,8 @@ async function loadServerSnapshot(householdId: string, viewerMemberId: string | 
     dbGet(keys.activities, householdId).then((v) => filterVisibleFamilyItems(v, viewerMemberId)),
   ]);
   return formatLiveHouseholdData({
-    tasks, shopping, appointments, promises, meals, routines,
+    tasks: [...(Array.isArray(adultTasks) ? adultTasks : []), ...(Array.isArray(tasks) ? tasks : [])],
+    shopping, appointments, promises, meals, routines,
     bills, pantry, kidsActivities, activities,
     includeMoney: true,
   });

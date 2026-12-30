@@ -1,4 +1,4 @@
-import { KEYS, loadJSON, saveJSON, uid } from './familyos';
+import { KEYS, loadJSON, loadTasks, saveJSON, saveTasks, uid } from './familyos';
 import { normalizeShoppingCategory } from './shoppingCategories';
 import { changedFields, findNearMatch } from './hermesDedupe';
 import { inferDateFromText, parseHouseholdDate } from './householdDates';
@@ -15,7 +15,7 @@ interface TaskRow { id: string; text?: string; completed?: boolean; deletedAt?: 
 interface NamedRow { id: string; name?: string; completed?: boolean; deletedAt?: number; paid?: boolean; [key: string]: unknown }
 
 function readBack(key: string, ids: string[]): boolean {
-  const rows = loadJSON<{ id?: string }[]>(key, []);
+  const rows = key === KEYS.tasks ? loadTasks<{ id?: string }>() : loadJSON<{ id?: string }[]>(key, []);
   return ids.every((id) => rows.some((row) => row.id === id));
 }
 
@@ -42,7 +42,7 @@ export function runHouseholdBatch(
 
   const tasksIn = Array.isArray(params.tasks) ? params.tasks : [];
   if (tasksIn.length) {
-    const tasks = loadJSON<TaskRow[]>(KEYS.tasks, []);
+    const tasks = loadTasks<TaskRow>();
     for (const raw of tasksIn) {
       if (!raw || typeof raw !== 'object') { failed.push('task missing details'); continue; }
       const row = raw as Record<string, unknown>;
@@ -83,7 +83,7 @@ export function runHouseholdBatch(
       saved.push(`task "${text}"${due.label ? ` due ${due.label}` : ''}`);
       remember(KEYS.tasks, task.id);
     }
-    if (writtenIds.get(KEYS.tasks)?.length) saveJSON(KEYS.tasks, tasks);
+    if (writtenIds.get(KEYS.tasks)?.length) saveTasks(tasks);
   }
 
   const shoppingIn = Array.isArray(params.shopping) ? params.shopping : [];

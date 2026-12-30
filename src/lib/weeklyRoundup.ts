@@ -3,6 +3,7 @@
 import {
   loadJSON,
   KEYS,
+  loadTasks,
   loadPointsBalance,
   type HouseholdMember,
 } from './familyos';
@@ -127,7 +128,7 @@ export function generateWeeklyRoundup(
   }
 
   // 2. Chores, Tasks & Streaks in past 7 days
-  const tasks = loadJSON<any[]>(KEYS.tasks, []);
+  const tasks = loadTasks();
   const sevenDaysAgo = Date.now() - 7 * 86400000;
   const recentCompletedTasks = tasks.filter(
     (t) => t.completed && (t.completedAt || t.createdAt) >= sevenDaysAgo

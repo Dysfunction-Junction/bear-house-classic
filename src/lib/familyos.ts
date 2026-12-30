@@ -39,6 +39,7 @@ export function setSession(userId: string, role: UserRole) {
 export function clearSession() { sessionStorage.removeItem('familyos_session'); }
 
 export const KEYS = {
+  /** Shared chores. Screens for adults use loadTasks and saveTasks instead. */
   tasks: 'household_tasks',
   presenceZones: 'presence_zones',
   presenceLog: 'presence_log',
@@ -522,6 +523,7 @@ export function calculateShortfall(
 
 // Storage helpers — localStorage + cloud sync
 import { pushToCloud } from './sync';
+import { ADULT_TASKS_KEY, isAdultReminder } from './childKeys';
 import { getAccessToken } from './householdAuth';
 
 export function loadJSON<T>(key: string, fallback: T): T {
@@ -532,6 +534,39 @@ export function loadJSON<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+type TaskLike = { id?: unknown };
+
+/** Shared chores, plus the adults' own list when this device holds it. */
+export function loadTasks<T extends TaskLike = any>(): T[] {
+  const shared = loadJSON<T[]>(KEYS.tasks, []);
+  const adult = loadJSON<T[]>(ADULT_TASKS_KEY, []);
+  if (!Array.isArray(adult) || !adult.length) return shared;
+  const ids = new Set(adult.map((task) => task.id));
+  return [...adult, ...shared.filter((task) => !ids.has(task.id))];
+}
+
+/** Saves a list from loadTasks: each chore goes back to its own list. */
+export function saveTasks(tasks: TaskLike[]): void {
+  // Without the adults' list (a child's login, or a household that has none)
+  // nothing is split off here. api/data-write.ts moves what does not belong.
+  if (localStorage.getItem(ADULT_TASKS_KEY) === null) {
+    saveJSON(KEYS.tasks, tasks);
+    return;
+  }
+  const saveChanged = (key: string, rows: TaskLike[]) => {
+    if (JSON.stringify(rows) !== localStorage.getItem(key)) saveJSON(key, rows);
+  };
+  // The adults' list first: if the second save is lost, a chore is in both
+  // lists and loadTasks shows it once.
+  saveChanged(ADULT_TASKS_KEY, tasks.filter(isAdultReminder));
+  saveChanged(KEYS.tasks, tasks.filter((task) => !isAdultReminder(task)));
+}
+
+/** Whether a sync update for this key changes what loadTasks returns. */
+export function isTaskUpdate(key: string): boolean {
+  return key === KEYS.tasks || key === ADULT_TASKS_KEY || key === '*';
 }
 
 export function loadMemberPreferences(memberId: string): MemberPreferences {

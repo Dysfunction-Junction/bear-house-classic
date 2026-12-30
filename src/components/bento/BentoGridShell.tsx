@@ -7,7 +7,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 
 
-import { KEYS, loadJSON, saveJSON, isOverdue, daysUntilDue, relativeDate } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, saveJSON, isOverdue, daysUntilDue, relativeDate } from '@/lib/familyos';
 import { unpurchasedShoppingItems } from '@/lib/shoppingCategories';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import { useAppContext } from '@/contexts/AppContext';
@@ -73,7 +73,7 @@ export const BentoGridShell: React.FC = () => {
   }, [expandedModule, custodyEnabled, collapseModule]);
 
   // Live state tracking for glanceable card previews
-  const [tasks, setTasks] = useState<any[]>(() => loadJSON(KEYS.tasks, []));
+  const [tasks, setTasks] = useState<any[]>(() => loadTasks());
   const [promises, setPromises] = useState<any[]>(() => loadJSON(KEYS.promises, []));
   const [shoppingItems, setShoppingItems] = useState<any[]>(() => loadJSON('familyos_shopping', []));
   const [bills, setBills] = useState<any[]>(() => loadJSON('familyos_bills', []));
@@ -82,7 +82,7 @@ export const BentoGridShell: React.FC = () => {
 
   useEffect(() => {
     const handleStorage = () => {
-      setTasks(loadJSON(KEYS.tasks, []));
+      setTasks(loadTasks());
       setPromises(loadJSON(KEYS.promises, []));
       setShoppingItems(loadJSON('familyos_shopping', []));
       setBills(loadJSON('familyos_bills', []));

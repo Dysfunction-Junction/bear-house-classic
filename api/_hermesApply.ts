@@ -1,5 +1,6 @@
 import { findNearMatch } from '../src/lib/hermesDedupe.js';
 import { normalizeShoppingCategory } from '../src/lib/shoppingCategories.js';
+import { ADULT_TASKS_KEY, isAdultReminder } from '../src/lib/childKeys.js';
 import { dbAddHouseholdActivity, dbGet } from './_db.js';
 import {
   dbFamilyDataRemoveItem,
@@ -87,10 +88,11 @@ export async function applyHermesAction(
     ? 'household'
     : candidate.visibility;
 
+  const sharedKey = effectiveVisibility === 'parents' && baseKey === 'household_tasks' ? ADULT_TASKS_KEY : baseKey;
   const targetKey =
     effectiveVisibility === 'owner'
       ? ownerPrivateKey(baseKey, candidate.ownerMemberId)
-      : baseKey;
+      : sharedKey;
   const rowOwnerId = effectiveVisibility === 'owner' ? candidate.ownerMemberId : null;
 
   const isProposalOnly = PROPOSAL_ONLY_TYPES.has(candidate.actionType);
@@ -334,9 +336,13 @@ export async function undoHermesAction(
 
   if (undo?.targetKey && undo?.itemId) {
     if (undo.mode === 'restore' && undo.previousItem) {
+      // An action from before the adults' list existed still names the shared one.
+      const restoreKey = undo.targetKey === 'household_tasks' && isAdultReminder(undo.previousItem)
+        ? ADULT_TASKS_KEY
+        : undo.targetKey;
       await upsertItem(
         action.household_id,
-        undo.targetKey,
+        restoreKey,
         undo.previousItem,
         isOwnerPrivateKey(undo.targetKey) ? action.owner_member_id : null,
       );

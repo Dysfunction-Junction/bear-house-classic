@@ -7,6 +7,7 @@
 
 export const MERGEABLE_ARRAY_KEYS = new Set([
   'household_tasks',
+  'household_adult_tasks',
   'familyos_shopping',
   'familyos_bills',
   'familyos_appointments',

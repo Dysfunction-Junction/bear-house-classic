@@ -19,6 +19,7 @@ import { safeActivityText } from './_hermesPrivacy.js';
 import { logError, swallow } from './_log.js';
 import { transitionHermesChatRun } from './_hermesRuns.js';
 import type { HermesActionRow, HermesChatRunRow, HermesRunStepRow } from './_hermesTypes.js';
+import { ADULT_TASKS_KEY } from '../src/lib/childKeys.js';
 import { changedFields, findNearMatch } from '../src/lib/hermesDedupe.js';
 import { inferDateFromText, parseHouseholdDate } from '../src/lib/householdDates.js';
 
@@ -224,16 +225,20 @@ export async function approveChatProposal(
         ? { targetKey, itemId: targetItemId, mode: 'restore', previousItem }
         : { targetKey, itemId: targetItemId, mode: 'remove', previousItem: null };
     } else if (action.action_type === 'deleteTask') {
-      targetKey = 'household_tasks';
-      const rawTasks = await dbGetKey(targetKey, caller.householdId);
-      const tasks = Array.isArray(rawTasks) ? (rawTasks as Record<string, unknown>[]) : [];
       const matchText = typeof payload.match === 'string' ? payload.match.toLowerCase() : '';
       const targetId = typeof payload.id === 'string' ? payload.id : '';
-      const matched = tasks.find((t) => {
-        if (!t || typeof t !== 'object' || t.deletedAt) return false;
-        if (targetId && t.id === targetId) return true;
-        return Boolean(matchText && typeof t.text === 'string' && t.text.toLowerCase().includes(matchText));
-      });
+      const open: { key: string; task: Record<string, unknown> }[] = [];
+      for (const key of ['household_tasks', ADULT_TASKS_KEY]) {
+        const rows = await dbGetKey(key, caller.householdId);
+        for (const task of Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []) {
+          if (task && typeof task === 'object' && !task.deletedAt) open.push({ key, task });
+        }
+      }
+      // The exact chore in either list comes before one that only has similar text.
+      const found = open.find(({ task }) => Boolean(targetId) && task.id === targetId)
+        ?? open.find(({ task }) => Boolean(matchText) && typeof task.text === 'string' && task.text.toLowerCase().includes(matchText));
+      const matched = found?.task;
+      targetKey = found?.key ?? 'household_tasks';
       if (!matched || typeof matched.id !== 'string') {
         await revertToWaiting();
         return { status: 409, error: 'Matching task was not found' };

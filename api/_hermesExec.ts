@@ -47,6 +47,7 @@ import {
 } from './_hermesTypes.js';
 import { inferDateFromText, parseHouseholdDate } from '../src/lib/householdDates.js';
 import { normalizeShoppingCategory } from '../src/lib/shoppingCategories.js';
+import { ADULT_TASKS_KEY } from '../src/lib/childKeys.js';
 import { changedFields, findNearMatch } from '../src/lib/hermesDedupe.js';
 
 /**
@@ -215,6 +216,8 @@ interface PendingStepResult {
    * stored row against it so a duplicate merge whose patch never landed is
    * not adopted as verified. Absent on steps claimed before this was stored. */
   plannedItem?: Record<string, unknown> | null;
+  /** The list the item goes to. Absent on steps claimed before this was stored. */
+  targetKey?: string | null;
 }
 
 function isStaleExecuting(step: HermesRunStepRow, nowMs: number): boolean {
@@ -466,11 +469,12 @@ export async function executeChatTool(
   const recoverStaleStep = async (step: HermesRunStepRow): Promise<HermesToolExecutionResult> => {
     const pending = (step.result ?? {}) as unknown as PendingStepResult;
     const pendingItemId = pending.pendingItemId ?? null;
-    if (auth.requiresApproval || !targetKeyForTool || !pendingItemId) {
+    const pendingKey = pending.targetKey ?? targetKeyForTool;
+    if (auth.requiresApproval || !pendingKey || !pendingItemId) {
       return markStepFailed(step.id, 'stale_execution', 'Step abandoned while executing; retry with a new idempotency key');
     }
     try {
-      const current = await getKey(targetKeyForTool, caller.householdId);
+      const current = await getKey(pendingKey, caller.householdId);
       const stored = Array.isArray(current)
         ? current.find((row) => row?.id === pendingItemId)
         : undefined;
@@ -491,9 +495,9 @@ export async function executeChatTool(
         decision: 'auto',
         verified: true,
         undo_payload: duplicate
-          ? { targetKey: targetKeyForTool, itemId: pendingItemId, mode: 'restore', previousItem: pending.previousItem ?? null }
-          : { targetKey: targetKeyForTool, itemId: pendingItemId, mode: 'remove', previousItem: null },
-        target_key: targetKeyForTool,
+          ? { targetKey: pendingKey, itemId: pendingItemId, mode: 'restore', previousItem: pending.previousItem ?? null }
+          : { targetKey: pendingKey, itemId: pendingItemId, mode: 'remove', previousItem: null },
+        target_key: pendingKey,
         target_item_id: pendingItemId,
       });
       const outcome: HermesToolExecutionResult = {
@@ -502,7 +506,7 @@ export async function executeChatTool(
         verified: true,
         actionId: action.id,
         stepId: step.id,
-        targetKey: targetKeyForTool,
+        targetKey: pendingKey,
         targetItemId: pendingItemId,
         result: { changed: pending.changed ?? true, ...(duplicate ? { duplicate: true } : {}) },
       };
@@ -528,6 +532,7 @@ export async function executeChatTool(
   let plannedPreviousItem: Record<string, unknown> | null = null;
   let plannedDuplicate = false;
   let plannedChanged = true;
+  let targetKey = targetKeyForTool;
   try {
     const existing = await getStep(caller.householdId, options.idempotencyKey);
     if (existing) {
@@ -547,7 +552,16 @@ export async function executeChatTool(
       if (DEDUPE_TOOLS.has(request.name)) {
         const before = await getKey(targetKeyForTool, caller.householdId);
         const beforeList = Array.isArray(before) ? (before as Record<string, unknown>[]) : [];
-        const plan = planDedupe(request.name, input, candidate, beforeList);
+        let plan = planDedupe(request.name, input, candidate, beforeList);
+        // An adult may be naming a chore that is already on the adults' list.
+        if (request.name === 'addTask' && isAdmin(caller) && !plan.duplicate) {
+          const adultRows = await getKey(ADULT_TASKS_KEY, caller.householdId);
+          const adultPlan = planDedupe(request.name, input, candidate, Array.isArray(adultRows) ? adultRows : []);
+          if (adultPlan.duplicate) {
+            plan = adultPlan;
+            targetKey = ADULT_TASKS_KEY;
+          }
+        }
         plannedItem = plan.item;
         plannedPreviousItem = plan.previousItem;
         plannedDuplicate = plan.duplicate;
@@ -574,6 +588,7 @@ export async function executeChatTool(
         changed: plannedChanged,
         previousItem: plannedPreviousItem,
         plannedItem,
+        targetKey,
       } satisfies PendingStepResult,
       error_code: null,
       error_message: null,
@@ -595,7 +610,6 @@ export async function executeChatTool(
 
   const actionRow = actionRowFor(visibility);
 
-  const targetKey = targetKeyForTool;
   if (!auth.requiresApproval && !targetKey) {
     return failStep('unsupported_server_tool', request.name);
   }

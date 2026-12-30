@@ -2,7 +2,7 @@
 // proactive greeting and the Dashboard's Morning Brief tile so both read the
 // same live local data without duplicating the aggregation logic. No API call,
 // no keys, updates itself as the household's data changes between visits.
-import { KEYS, loadJSON, loadPantry } from './familyos';
+import { loadJSON, loadPantry, loadTasks } from './familyos';
 import { cachedHermesWeather } from './hermesWeather';
 import { defaultPlan, MEALS_STORAGE_KEY, DAYS, type Day, type WeekPlan } from '@/components/familyos/sections/mealPlannerShared';
 
@@ -12,7 +12,7 @@ export interface MorningBriefLine {
 }
 
 export function buildMorningBrief(): MorningBriefLine[] {
-  const tasks = loadJSON<any[]>(KEYS.tasks, []);
+  const tasks = loadTasks();
   const open = tasks.filter((t: any) => !t.completed);
   const overdue = open.filter((t: any) => t.dueDate && t.dueDate < Date.now());
   const high = open.filter((t: any) => t.priority === 'High');

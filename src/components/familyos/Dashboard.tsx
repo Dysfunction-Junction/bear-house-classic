@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, Suspense, lazy } from 'react';
 import { Sparkles, ListChecks, Calendar, Handshake, Heart, AlertTriangle, TrendingUp, BarChart3, LayoutDashboard, UserCog, Plus, Zap, CheckCircle2, GraduationCap } from 'lucide-react';
-import { KEYS, loadJSON, saveJSON, uid, callClaude, isOverdue, relativeDate, daysUntilDue, householdPillars, awardPoints, POINT_VALUES, nextRecurrence, resolveMemberIdByName } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, saveTasks, isTaskUpdate, uid, callClaude, isOverdue, relativeDate, daysUntilDue, householdPillars, awardPoints, POINT_VALUES, nextRecurrence, resolveMemberIdByName } from '@/lib/familyos';
 import { getGoogleToken } from '@/lib/auth';
 import { useAppContext } from '@/contexts/AppContext';
 import { getColorCardStyle } from '@/lib/colorStyles';
@@ -47,7 +47,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNav, onQuickAdd }) => {
   const [focusModeOpen, setFocusModeOpen] = useState(false);
   const [roundupModalOpen, setRoundupModalOpen] = useState(false);
   const [schoolAdderOpen, setSchoolAdderOpen] = useState(false);
-  const [tasks, setTasks] = useState<any[]>(() => loadJSON(KEYS.tasks, []));
+  const [tasks, setTasks] = useState<any[]>(() => loadTasks());
   const [userStreak, setUserStreak] = useState(() =>
     currentUser ? getMemberStreak(currentUser.id, currentUser.name) : null
   );
@@ -60,8 +60,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onNav, onQuickAdd }) => {
       setUserStreak(userId && userName ? getMemberStreak(userId, userName) : null);
     refresh();
     return onSyncUpdate((key) => {
-      if (key === KEYS.tasks || key === '*') {
-        setTasks(loadJSON(KEYS.tasks, []));
+      if (isTaskUpdate(key)) {
+        setTasks(loadTasks());
       }
       if (key === KEYS.memberStreaks || key === '*') {
         refresh();
@@ -106,10 +106,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onNav, onQuickAdd }) => {
       };
       const finalTasks = [nextInstance, ...updated];
       setTasks(finalTasks);
-      saveJSON(KEYS.tasks, finalTasks);
+      saveTasks(finalTasks);
     } else {
       setTasks(updated);
-      saveJSON(KEYS.tasks, updated);
+      saveTasks(updated);
     }
   };
 
@@ -121,7 +121,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNav, onQuickAdd }) => {
       return { ...t, stepsCompleted: nextSteps };
     });
     setTasks(next);
-    saveJSON(KEYS.tasks, next);
+    saveTasks(next);
   };
 
   const suggestion = useMemo(() => {
@@ -372,7 +372,7 @@ Ensure the tone is supportive, specific, and ADHD-friendly (no fluff, clear acti
         <SchoolStuffModal
           open={schoolAdderOpen}
           onOpenChange={setSchoolAdderOpen}
-          onItemsSaved={() => setTasks(loadJSON(KEYS.tasks, []))}
+          onItemsSaved={() => setTasks(loadTasks())}
         />
       )}
 

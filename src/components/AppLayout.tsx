@@ -3,7 +3,7 @@ import {
   Settings as SettingsIcon, Search, History, LogOut
 } from 'lucide-react';
 
-import { KEYS, loadJSON, isOverdue } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, isOverdue } from '@/lib/familyos';
 import { useAppContext } from '@/contexts/AppContext';
 import { recordVisit, recordLocation, checkAutobrief } from '@/lib/presenceTracker';
 import BrainBatteryModal from '@/components/familyos/BrainBatteryModal';
@@ -132,7 +132,7 @@ const AppLayout: React.FC = () => {
 
   const totals = useMemo(() => {
     if (tick < 0) return { overdue: 0 };
-    const tasks = loadJSON<any[]>(KEYS.tasks, []);
+    const tasks = loadTasks();
     const promises = loadJSON<any[]>(KEYS.promises, []);
     return {
       overdue:
@@ -151,7 +151,7 @@ const AppLayout: React.FC = () => {
   const searchResults = useMemo(() => {
     if (!search.trim() || tick < 0) return null;
     const q = search.toLowerCase();
-    const tasks = loadJSON<any[]>(KEYS.tasks, []).filter((t) => !t.completed && t.text?.toLowerCase().includes(q));
+    const tasks = loadTasks().filter((t) => !t.completed && t.text?.toLowerCase().includes(q));
     const promises = loadJSON<any[]>(KEYS.promises, []).filter((p) => !p.completed && p.text?.toLowerCase().includes(q));
     return { tasks, promises };
   }, [search, tick]);

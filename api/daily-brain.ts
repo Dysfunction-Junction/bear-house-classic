@@ -23,9 +23,14 @@
  *      comment: a task text derived from one member's inbox is that
  *      member's own actionable item (same as if they'd typed it
  *      themselves), not a household-wide broadcast of their email content.
+ *
+ * The reminders of checks 2, 4 and 5 go to ADULT_TASKS_KEY, which only adults
+ * can read (src/lib/childKeys.ts).
  */
 import { randomUnit } from '../src/lib/random';
 import { dbGet, dbSet, dbAddHouseholdMemory, dbGetHouseholdMembersByHouseholdId, dbGetHouseholdGmailStatus } from './_db.js';
+import { dbFamilyDataUpsertItem } from './_hermesDb.js';
+import { ADULT_TASKS_KEY } from '../src/lib/childKeys.js';
 import { scanMemberGmail } from './gmail-server-scan.js';
 
 function uid() { return `${Date.now()}-${randomUnit().toString(36).slice(2, 9)}`; }
@@ -76,9 +81,20 @@ async function checkPantryVsMeals(householdId: string): Promise<string[]> {
   return added;
 }
 
+/** Both chore lists, to find a reminder that is already open. */
+async function loadAllTasks(householdId: string): Promise<any[]> {
+  const [shared, adult] = await Promise.all([dbGet('household_tasks', householdId), dbGet(ADULT_TASKS_KEY, householdId)]);
+  return [...(Array.isArray(shared) ? shared : []), ...(Array.isArray(adult) ? adult : [])];
+}
+
+/** Adds one at a time, so an adult's change to the list in the meantime is kept. */
+async function addAdultTasks(householdId: string, tasks: Record<string, unknown>[]): Promise<void> {
+  for (const task of tasks) await dbFamilyDataUpsertItem(householdId, ADULT_TASKS_KEY, task);
+}
+
 async function checkBillsDueSoon(householdId: string): Promise<string[]> {
   const bills: any[] = (await dbGet('familyos_bills', householdId)) ?? [];
-  const tasks: any[] = (await dbGet('household_tasks', householdId)) ?? [];
+  const tasks = await loadAllTasks(householdId);
   const now = Date.now();
   const soon = now + 3 * 86400000;
 
@@ -98,13 +114,13 @@ async function checkBillsDueSoon(householdId: string): Promise<string[]> {
     added.push(bill.name);
   }
 
-  if (newTasks.length) await dbSet('household_tasks', householdId, [...newTasks, ...tasks]);
+  await addAdultTasks(householdId, newTasks);
   return added;
 }
 
 async function checkCarMaintenanceDue(householdId: string): Promise<string[]> {
   const cars: any[] = (await dbGet('familyos_cars', householdId)) ?? [];
-  const tasks: any[] = (await dbGet('household_tasks', householdId)) ?? [];
+  const tasks = await loadAllTasks(householdId);
   const now = Date.now();
   const soon = now + 7 * 86400000;
 
@@ -131,7 +147,7 @@ async function checkCarMaintenanceDue(householdId: string): Promise<string[]> {
     added.push(car.name);
   }
 
-  if (newTasks.length) await dbSet('household_tasks', householdId, [...newTasks, ...tasks]);
+  await addAdultTasks(householdId, newTasks);
   return added;
 }
 
@@ -142,7 +158,7 @@ async function checkConnectedGmail(householdId: string): Promise<string[]> {
 
   const members = await dbGetHouseholdMembersByHouseholdId(householdId);
   const memberById = new Map<string, any>(members.map((m: any): [string, any] => [m.id, m]));
-  const tasks: any[] = (await dbGet('household_tasks', householdId)) ?? [];
+  const tasks = await loadAllTasks(householdId);
   const newTasks: any[] = [];
   const added: string[] = [];
 
@@ -155,8 +171,7 @@ async function checkConnectedGmail(householdId: string): Promise<string[]> {
     for (const hit of hits.slice(0, 5)) { // cap per member per run
       // Task text derived from THIS member's own email, assigned to THEM —
       // not anonymized to General, not written anywhere household-shared
-      // beyond the task itself (which is already visible household-wide,
-      // same as any task any member creates by hand).
+      // beyond the task itself, which only adults can see.
       const taskText = hit.subject.slice(0, 120) || 'Check email';
       const alreadyExists = tasks.some((t: any) => !t.completed && t.text?.toLowerCase() === taskText.toLowerCase());
       if (alreadyExists) continue;
@@ -169,7 +184,7 @@ async function checkConnectedGmail(householdId: string): Promise<string[]> {
     }
   }
 
-  if (newTasks.length) await dbSet('household_tasks', householdId, [...newTasks, ...tasks]);
+  await addAdultTasks(householdId, newTasks);
   return added;
 }
 
@@ -197,11 +212,8 @@ export async function runDailyBrainChecks(householdId: string): Promise<{
 } | { error: string }> {
   try {
     // checkBillsDueSoon, checkCarMaintenanceDue, and checkConnectedGmail
-    // each do their own read-modify-write of the same household_tasks key —
-    // running them concurrently via Promise.all let each one's write clobber
-    // the others' (all three would read the same starting snapshot, so
-    // whichever wrote last "won" and silently dropped the other two's
-    // additions). Sequenced here so each read sees the previous write.
+    // run one after the other, so each sees the reminders that the one before
+    // it added and does not add the same one again.
     // checkPantryVsMeals (familyos_shopping) and checkEmotionPatterns
     // (household_memory) touch different keys and stay independent.
     const [shoppingAdded, emotionsFlagged] = await Promise.all([

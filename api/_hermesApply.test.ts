@@ -128,6 +128,35 @@ describe('PR 8: Applying actions, undo, and owner privacy (A4, A10, A17, A21, A2
     expect(secondUndo.status).toBe(409);
   });
 
+  it('saves a chore for parents to the adults list, and one for everyone to the shared list', async () => {
+    const { deps, familyData } = makeMemoryDeps();
+    const add = (visibility: 'parents' | 'household') => applyHermesAction({
+      householdId: 'hh-1',
+      candidate: makeCandidate({ actionType: 'addTask', visibility }),
+      householdSettings: { ...HERMES_HOUSEHOLD_DEFAULTS, autonomy: 'safe_auto' },
+      defaultPersonName: 'TEST Parent A',
+    }, deps);
+    const forParents = await add('parents');
+    expect(forParents).toMatchObject({ verified: true, target_key: 'household_adult_tasks' });
+    expect(familyData.has('household_tasks')).toBe(false);
+    expect((await add('household')).target_key).toBe('household_tasks');
+
+    await undoHermesAction(forParents, 'TEST Parent A', deps);
+    expect(familyData.get('household_adult_tasks')).toEqual([]);
+    expect(familyData.get('household_tasks')).toHaveLength(1);
+  });
+
+  it('puts a restored reminder on the adults list when an older action names the shared one', async () => {
+    const { deps, familyData } = makeMemoryDeps();
+    const previousItem = { id: 'r-1', text: 'Pay Electric', source: 'daily-brain' };
+    await undoHermesAction({
+      id: 'act-old', household_id: 'hh-1', owner_member_id: 'm-parent-a', action_type: 'addTask', decision: 'auto',
+      undo_payload: { targetKey: 'household_tasks', itemId: 'r-1', mode: 'restore', previousItem },
+    } as unknown as HermesActionRow, 'TEST Parent A', deps);
+    expect(familyData.get('household_adult_tasks')).toEqual([previousItem]);
+    expect(familyData.has('household_tasks')).toBe(false);
+  });
+
   it('throws a clear error when an existing action id is missing', async () => {
     const { deps } = makeMemoryDeps();
 
