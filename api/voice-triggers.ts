@@ -2,7 +2,7 @@
  * /api/voice-triggers — Manage voice trigger registry for a household (Edge Runtime).
  *
  * CRUD operations for IFTTT-style voice triggers. Household-authenticated
- * via Bearer token (Supabase access token resolves householdId).
+ * via Bearer token (Supabase access token resolves the member). Adults only.
  *
  * Actions:
  * - list: return all triggers for this household
@@ -16,12 +16,13 @@
 export const config = { runtime: 'edge' };
 
 import { randomUnit } from '../src/lib/random';
-import { resolveHouseholdId } from './_db.js';
+import { resolveCallerMember } from './_db.js';
 import { dbGet, dbSet, dbGetHouseholdVoiceToken, dbSetHouseholdVoiceToken } from './_db.js';
 import { handleCorsPreflight } from './_cors.js';
 import { checkRateLimit } from './_rateLimit.js';
 import { parseBody, VoiceTriggerManageBodySchema, VoiceTriggerActionSchema } from './_schemas.js';
 import { json as j, serverError } from './_responseHelpers.js';
+import { isAdultRole } from '../src/lib/childKeys.js';
 
 const VOICE_TRIGGERS_KEY_PREFIX = 'voice_triggers_';
 const VOICE_TRIGGER_TOKEN_KEY_PREFIX = 'voice_trigger_token_';
@@ -38,8 +39,10 @@ export default async function handler(req: Request): Promise<Response> {
 
   const authHeader = req.headers.get('authorization') || '';
   const accessToken = authHeader.replace(/^Bearer\s+/i, '');
-  const householdId = accessToken ? await resolveHouseholdId(accessToken) : null;
-  if (!householdId) return j({ error: 'Unauthorized' }, 401);
+  const caller = accessToken ? await resolveCallerMember(accessToken) : null;
+  if (!caller) return j({ error: 'Unauthorized' }, 401);
+  if (!isAdultRole(caller.role)) return j({ error: 'Only an adult can manage voice triggers' }, 403);
+  const { householdId } = caller;
 
   const rl = await checkRateLimit(householdId, 'voice-triggers', 30);
   if (!rl.allowed) return j({ error: `Rate limit exceeded, try again in ${rl.retryAfterSeconds}s` }, 429);

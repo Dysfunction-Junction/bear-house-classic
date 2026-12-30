@@ -358,3 +358,8 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 - `loadCustodySchedule` returns the default schedule without saving it, so an empty device cannot replace the real one.
 - `src/components/familyos/kids-world/childKeys.test.ts` opens every Kids World screen and fails when one reads a list the database would refuse. `api/_childReadScope.test.ts` runs the migration and fails when its list and the app's list differ.
 - Full suite on Node 22: 2,667 of 2,667.
+
+## 2026-12-29 — Claude Opus 5.6 (Claude Code) — Only adults manage voice triggers and the Hermes model
+**Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 5 files
+- `api/voice-triggers.ts` (all four actions) and `api/hermes-model.ts` now answer 403 to a login that is not an adult, with `isAdultRole`. The device permission does not count, because these are household settings. Same rule as `api/webhook-token.ts`.
+- 6 of the 9 new tests fail without the check. Full suite on Node 22: 2,676 of 2,676.
