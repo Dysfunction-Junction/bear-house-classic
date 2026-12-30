@@ -56,6 +56,40 @@ describe('executeAction', () => {
     expect(loadJSON(KEYS.tasks, [])).toEqual([expect.objectContaining({ text: 'Read library book' })]);
   });
 
+  describe('an action that gives only an id', () => {
+    const rows = (field: string, extra = {}) => ['a', 'b', 'c'].map((id) => ({ id, [field]: `Item ${id}`, ...extra }));
+    const read = (key: string) => loadJSON<any[]>(key, []);
+
+    it('deletes that chore and no other', async () => {
+      localStorage.setItem(KEYS.tasks, JSON.stringify(rows('text')));
+      await expect(run('deleteTask', { id: 'b' })).resolves.toEqual({ ok: true, result: 'Removed 1 task(s)' });
+      expect(read(KEYS.tasks).map((row) => row.id)).toEqual(['a', 'c']);
+    });
+
+    it.each([
+      ['completeTask', KEYS.tasks, 'text', {}, 'completed', true],
+      ['uncompleteTask', KEYS.tasks, 'text', { completed: true }, 'completed', false],
+      ['completeShoppingItem', 'familyos_shopping', 'name', {}, 'completed', true],
+      ['markBillPaid', 'familyos_bills', 'name', {}, 'paid', true],
+      ['completePromise', KEYS.promises, 'text', {}, 'completed', true],
+    ] as const)('%s changes that item and no other', async (type, key, field, extra, flag, value) => {
+      localStorage.setItem(key, JSON.stringify(rows(field, extra)));
+      await expect(run(type, { id: 'b' })).resolves.toMatchObject({ ok: true });
+      expect(read(key).filter((row) => !!row[flag] === value).map((row) => row.id)).toEqual(['b']);
+    });
+
+    it.each([
+      ['deleteTask', KEYS.tasks, 'text'], ['completeTask', KEYS.tasks, 'text'],
+      ['completeShoppingItem', 'familyos_shopping', 'name'], ['markBillPaid', 'familyos_bills', 'name'],
+      ['completePromise', KEYS.promises, 'text'],
+    ] as const)('%s changes nothing when no item has that id', async (type, key, field) => {
+      const before = JSON.stringify(rows(field));
+      localStorage.setItem(key, before);
+      await expect(run(type, { id: 'gone' })).resolves.toMatchObject({ ok: false });
+      expect(localStorage.getItem(key)).toBe(before);
+    });
+  });
+
   it('reports missing open tasks and shopping items without writing them', async () => {
     await expect(run('completeTask', { match: 'unknown' })).resolves.toMatchObject({ ok: false });
     await expect(run('uncompleteTask', { match: 'unknown' })).resolves.toMatchObject({ ok: false });
