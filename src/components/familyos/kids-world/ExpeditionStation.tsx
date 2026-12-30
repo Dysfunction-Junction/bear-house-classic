@@ -10,6 +10,7 @@ import {
   type PastExpeditionLog,
 } from '@/lib/monsterDenData';
 import { monsterAudio } from '@/lib/monsterDenAudio';
+import { isAdultReminder } from '@/lib/childKeys';
 import { loadPointsBalance, savePointsBalance, saveJSON, KEYS, loadJSON } from '@/lib/familyos';
 
 interface ExpeditionStationProps {
@@ -18,6 +19,9 @@ interface ExpeditionStationProps {
   profile: KidMonsterProfile;
   onProfileUpdated: (p: KidMonsterProfile) => void;
 }
+
+// Always save the full list, never this one.
+const openChores = (tasks: any[]) => tasks.filter((t) => !t.completed && !isAdultReminder(t));
 
 export const ExpeditionStation: React.FC<ExpeditionStationProps> = ({
   isOpen,
@@ -29,11 +33,11 @@ export const ExpeditionStation: React.FC<ExpeditionStationProps> = ({
   const [now, setNow] = useState(Date.now());
   const [activeTab, setActiveTab] = useState<'map' | 'fuel' | 'postcards'>('map');
   const [claimedRewardModal, setClaimedRewardModal] = useState<PastExpeditionLog | null>(null);
-  const [tasks, setTasks] = useState<any[]>(() => loadJSON<any[]>(KEYS.tasks, []).filter((t) => !t.completed));
+  const [tasks, setTasks] = useState<any[]>(() => openChores(loadJSON<any[]>(KEYS.tasks, [])));
 
   useEffect(() => {
     if (!isOpen) return;
-    setTasks(loadJSON<any[]>(KEYS.tasks, []).filter((t) => !t.completed));
+    setTasks(openChores(loadJSON<any[]>(KEYS.tasks, [])));
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [isOpen]);
@@ -132,7 +136,7 @@ export const ExpeditionStation: React.FC<ExpeditionStationProps> = ({
     );
     saveJSON(KEYS.tasks, updatedTasks);
 
-    setTasks(updatedTasks.filter((t) => !t.completed));
+    setTasks(openChores(updatedTasks));
     onProfileUpdated({ ...profile, adventureFuel: newFuel });
   };
 

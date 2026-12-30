@@ -34,6 +34,8 @@ export interface LiveHouseholdInput {
   expenses?: unknown;
   weather?: string;
   includeMoney?: boolean;
+  /** Leaves out the lists that a login that is not an adult may not read. */
+  childView?: boolean;
 }
 
 export function formatLiveHouseholdData(data: LiveHouseholdInput, now = Date.now()): string {
@@ -63,8 +65,12 @@ export function formatLiveHouseholdData(data: LiveHouseholdInput, now = Date.now
     `OPEN TASKS (${openTasks.length} total, showing ${shownTasks.length}):`,
     shownTasks.map((task) => `[${String(task.id || '').slice(-4)}] "${task.text || ''}" → ${task.person || ''}${task.priority ? ` (${task.priority}` : ''}${taskDueLabel(task, now)}${task.priority ? ')' : ''}`).join(' | ') || 'none',
     `OVERDUE: ${overdue} tasks`,
-    `SHOPPING (${shopping.length} items, showing ${shownShopping.length}): ${shownShopping.map((item) => `${item.name || ''} ×${item.quantity || 1}`).join(', ') || 'empty'}${capNote(shopping.length, shownShopping.length)}`,
   ];
+  if (data.childView) {
+    lines.push('SHOPPING, APPOINTMENTS, PROMISES, MEALS, PANTRY: not available to this account');
+  } else {
+    lines.push(`SHOPPING (${shopping.length} items, showing ${shownShopping.length}): ${shownShopping.map((item) => `${item.name || ''} ×${item.quantity || 1}`).join(', ') || 'empty'}${capNote(shopping.length, shownShopping.length)}`);
+  }
 
   if (includeMoney) {
     const bills = rows(data.bills).filter((bill) => !bill.paid && !bill.deletedAt);
@@ -84,27 +90,29 @@ export function formatLiveHouseholdData(data: LiveHouseholdInput, now = Date.now
     lines.push('FINANCE: not available to this account');
   }
 
-  lines.push(`APPOINTMENTS (${appointments.length} upcoming shown): ${appointments.map((item) => {
-    const when = calendarKeyFromUnknown(item.date, now);
-    const time = item.time ? ` ${item.time}` : '';
-    return `${item.person || ''}: ${item.title || item.type || ''}${when ? ` (${when}${time})` : ''}`;
-  }).join(' | ') || 'none'}`);
-  lines.push(`OPEN PROMISES (${promises.length} total, showing ${shownPromises.length}): ${shownPromises.map((promise) => `${promise.person || ''}: "${promise.text || ''}"`).join(' | ') || 'none'}`);
+  if (!data.childView) {
+    lines.push(`APPOINTMENTS (${appointments.length} upcoming shown): ${appointments.map((item) => {
+      const when = calendarKeyFromUnknown(item.date, now);
+      const time = item.time ? ` ${item.time}` : '';
+      return `${item.person || ''}: ${item.title || item.type || ''}${when ? ` (${when}${time})` : ''}`;
+    }).join(' | ') || 'none'}`);
+    lines.push(`OPEN PROMISES (${promises.length} total, showing ${shownPromises.length}): ${shownPromises.map((promise) => `${promise.person || ''}: "${promise.text || ''}"`).join(' | ') || 'none'}`);
 
-  const plan = (data.meals && typeof data.meals === 'object' ? data.meals : defaultPlan()) as WeekPlan;
-  const mealBits = DAYS.map((day) => {
-    const slot = plan[day as Day];
-    if (!slot) return `${day}: not planned`;
-    const parts = MEALS.map((meal) => {
-      const name = String(slot[meal] || '').trim();
-      if (!name) return `${meal[0]}: —`;
-      const ingredients = slot.cookedIngredients?.[meal as MealType];
-      const ing = ingredients?.length ? ` [${ingredients.map((item) => item.name).slice(0, 6).join(', ')}]` : '';
-      return `${meal[0]}: ${name}${ing}`;
+    const plan = (data.meals && typeof data.meals === 'object' ? data.meals : defaultPlan()) as WeekPlan;
+    const mealBits = DAYS.map((day) => {
+      const slot = plan[day as Day];
+      if (!slot) return `${day}: not planned`;
+      const parts = MEALS.map((meal) => {
+        const name = String(slot[meal] || '').trim();
+        if (!name) return `${meal[0]}: —`;
+        const ingredients = slot.cookedIngredients?.[meal as MealType];
+        const ing = ingredients?.length ? ` [${ingredients.map((item) => item.name).slice(0, 6).join(', ')}]` : '';
+        return `${meal[0]}: ${name}${ing}`;
+      });
+      return `${day}: ${parts.join(' ')}`;
     });
-    return `${day}: ${parts.join(' ')}`;
-  });
-  lines.push(`WEEK MEALS: ${mealBits.join(' | ')}`);
+    lines.push(`WEEK MEALS: ${mealBits.join(' | ')}`);
+  }
 
   const pantry = rows(data.pantry);
   if (data.pantry !== undefined || pantry.length) {

@@ -39,7 +39,7 @@ export const houseChecksSourcePlugin: SourcePlugin = {
         body: text,
         link: null,
         observedAt: new Date().toISOString(),
-        visibility: 'household',
+        visibility: 'parents',
         sourceType: 'house_checks',
       });
     };

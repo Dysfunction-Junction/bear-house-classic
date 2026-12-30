@@ -132,6 +132,15 @@ describe('Hermes executor authorization', () => {
     expect(allowed.has('controlDevice')).toBe(false);
   });
 
+  it.each([
+    ['addShopping', { name: 'Milk' }],
+    ['addAppointment', { title: 'Dentist' }],
+    ['addPromise', { person: 'Sam', text: 'Park' }],
+    ['logEmotion', { emotion: 'happy' }],
+  ])('refuses %s to a child, whose login may not read or save that list', (name, input) => {
+    expect(authorizeChatTool(child, name, input)).toMatchObject({ allowed: false });
+  });
+
   it('never gives a child device control, even with the device flag set', () => {
     expect(toolsAllowedForCaller({ ...child, canControlDevices: true }).has('controlDevice')).toBe(false);
   });

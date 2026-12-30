@@ -13,6 +13,31 @@ describe('executeServerQueryHousehold', () => {
     expect(getKey).not.toHaveBeenCalled();
   });
 
+  it.each(['shopping', 'meals', 'pantry', 'bills', 'appointments', 'promises', 'cars', 'homeMaintenance', 'private'])(
+    'refuses %s to a child without reading it',
+    async (domain) => {
+      const getKey = vi.fn().mockResolvedValue([{ id: 'x', name: 'SECRET' }]);
+      const res = await executeServerQueryHousehold(childCaller, { domain }, { getKey });
+      expect(res.ok).toBe(false);
+      expect(`${res.result} ${res.modelSummary}`).not.toContain('SECRET');
+      expect(getKey).not.toHaveBeenCalled();
+    },
+  );
+
+  it('answers a child about chores, without the reminders meant for adults', async () => {
+    const getKey = vi.fn().mockResolvedValue([
+      { id: 't1', text: 'Feed the dog' },
+      { id: 't2', text: 'Pay Electric', source: 'daily-brain' },
+      { id: 't3', text: 'Email subject', source: 'daily-brain-gmail' },
+    ]);
+    const forChild = await executeServerQueryHousehold(childCaller, { domain: 'tasks' }, { getKey });
+    expect(forChild.result).toBe('Checked tasks (1 item).');
+    expect(forChild.modelSummary).toContain('Feed the dog');
+    expect(forChild.modelSummary).not.toMatch(/Electric|Email/);
+    const forAdult = await executeServerQueryHousehold(adminCaller, { domain: 'tasks' }, { getKey });
+    expect(forAdult.modelSummary).toContain('Pay Electric');
+  });
+
   it('allows bills for admin callers and filters foreign owner items', async () => {
     const getKey = vi.fn().mockResolvedValue([
       { id: 'b1', name: 'Electric', amount: 120 },

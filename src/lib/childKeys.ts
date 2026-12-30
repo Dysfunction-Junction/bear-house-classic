@@ -28,6 +28,16 @@ export const CHILD_READABLE_KEYS: ReadonlySet<string> = new Set([
   'familyos_feature_flags',
 ]);
 
+/**
+ * Reminders for adults in the chore list: those api/daily-brain.ts writes, and
+ * Hermes items with the visibility "parents".
+ */
+export function isAdultReminder(task: unknown): boolean {
+  if (!task || typeof task !== 'object') return false;
+  const { source, visibility } = task as { source?: unknown; visibility?: unknown };
+  return source === 'daily-brain' || source === 'daily-brain-gmail' || visibility === 'parents';
+}
+
 export function isAdultRole(role: string | null | undefined): boolean {
   return role === 'admin' || role === 'superadmin';
 }

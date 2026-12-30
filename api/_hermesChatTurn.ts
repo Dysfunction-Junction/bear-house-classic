@@ -28,6 +28,7 @@ import { executeServerQueryHousehold, type ServerQueryDeps } from './_hermesQuer
 import { logError } from './_log.js';
 import { formatChatProposalLabel, SUPPORTED_CHAT_PROPOSAL_TOOLS } from './_hermesResume.js';
 import { createHermesChatRun, setHermesChatRunGoal, transitionHermesChatRun } from './_hermesRuns.js';
+import { CHILD_READABLE_KEYS, isAdultRole } from '../src/lib/childKeys.js';
 import { hasPrivateRequest } from '../src/lib/hermesPrivacyDetect.js';
 
 export interface ChatTurnAction {
@@ -484,6 +485,7 @@ export async function executeHermesChatTurn(
     }
 
     for (const targetKey of touchedSharedKeys) {
+      if (!isAdultRole(caller.role) && !CHILD_READABLE_KEYS.has(targetKey)) continue;
       try {
         const rows = await getKey(targetKey, caller.householdId);
         if (Array.isArray(rows)) {

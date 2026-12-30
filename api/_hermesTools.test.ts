@@ -1,37 +1,29 @@
 import { describe, it, expect } from 'vitest';
-import { HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, ONE_OF_TOOL_FIELDS, isValidCall, sanitizeToolParams } from './_hermesTools';
+import { DOMAIN_REGISTRY } from '../src/lib/hermesActions';
+import { CHILD_ALLOWED_DOMAINS, HERMES_TOOLS, NON_ADMIN_ALLOWED_TOOLS, ONE_OF_TOOL_FIELDS, isValidCall, sanitizeToolParams } from './_hermesTools';
+import { KEY_BY_TOOL } from './_hermesExec';
+import { CHILD_WRITABLE_KEYS } from '../src/lib/childKeys';
 
 describe('HERMES_TOOLS catalog', () => {
   it('contains all 36 expected Hermes tools', () => {
     expect(HERMES_TOOLS.length).toBe(36);
   });
 
-  it('exposes the single canonical non-admin allowlist (22 tools)', () => {
+  it('gives a login that is not an adult only tools for lists it may save, lookups and shared objects', () => {
     expect([...NON_ADMIN_ALLOWED_TOOLS].sort()).toEqual([
-      'addAppointment',
-      'addMealsToShopping',
-      'addPromise',
-      'addShopping',
       'addTask',
-      'completePromise',
-      'completeShoppingItem',
       'completeTask',
-      'genericAction',
-      'logEmotion',
-      'markMealCooked',
-      'planMeals',
-      'queryHousehold',
-      'saveHouseholdBatch',
-      'setMealPlan',
-      'uncompleteTask',
-      'updateAppointment',
-      'updateShopping',
-      'updateTask',
       'deleteTask',
-      'rememberObject',
       'findObject',
-    ].filter((v, i, a) => a.indexOf(v) === i).sort());
-    expect(NON_ADMIN_ALLOWED_TOOLS.size).toBe(22);
+      'genericAction',
+      'queryHousehold',
+      'rememberObject',
+      'uncompleteTask',
+      'updateTask',
+    ]);
+    for (const [name, key] of Object.entries(KEY_BY_TOOL)) {
+      if (NON_ADMIN_ALLOWED_TOOLS.has(name)) expect(CHILD_WRITABLE_KEYS.has(key), name).toBe(true);
+    }
     // Every allowlisted name must be a real tool in the catalog.
     const names = new Set(HERMES_TOOLS.map((t) => t.name));
     for (const name of NON_ADMIN_ALLOWED_TOOLS) {
@@ -378,14 +370,12 @@ describe('HERMES_TOOLS catalog', () => {
     expect(isValidCall('genericAction', { domain: 'allowance', op: 'add', params: { kid: 'Sam', amount: 100 } }, allowed, false)).toBe(false);
     expect(isValidCall('genericAction', { domain: 'grades', op: 'add', params: { kid: 'Sam', subject: 'Math' } }, allowed, false)).toBe(false);
 
-    // Non-admin CAN access child-allowed domains
-    expect(isValidCall('genericAction', { domain: 'shopping', op: 'add', params: { name: 'Apples' } }, allowed, false)).toBe(true);
+    // Non-admin may write only domains whose list a child's login may save
     expect(isValidCall('genericAction', { domain: 'homework', op: 'add', params: { task: 'History essay' } }, allowed, false)).toBe(true);
-
-    // Non-admin can submit askParents but cannot approve/update or set status
-    expect(isValidCall('genericAction', { domain: 'askParents', op: 'add', params: { request: 'Can I go out?' } }, allowed, false)).toBe(true);
-    expect(isValidCall('genericAction', { domain: 'askParents', op: 'add', params: { request: 'Can I go out?', status: 'approved' } }, allowed, false)).toBe(false);
-    expect(isValidCall('genericAction', { domain: 'askParents', op: 'update', match: 'go out', params: { status: 'approved' } }, allowed, false)).toBe(false);
+    expect(isValidCall('genericAction', { domain: 'shopping', op: 'add', params: { name: 'Apples' } }, allowed, false)).toBe(false);
+    expect(isValidCall('genericAction', { domain: 'askParents', op: 'add', params: { request: 'Can I go out?' } }, allowed, false)).toBe(false);
+    const writable = DOMAIN_REGISTRY.filter((d) => CHILD_WRITABLE_KEYS.has(d.storageKey)).map((d) => d.domain);
+    expect([...CHILD_ALLOWED_DOMAINS].sort()).toEqual(writable.sort());
   });
 
   it('enforces string length and number bounds', () => {

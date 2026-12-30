@@ -9,6 +9,7 @@ vi.mock('./_db.js', () => ({
   dbGetHouseholdMemory: (...args: unknown[]) => dbGetHouseholdMemory(...args),
 }));
 
+import { CHILD_READABLE_KEYS } from '../src/lib/childKeys.js';
 import { buildHermesContext, buildCapabilityManifest, formatHermesSnapshot, normalizeSurfaceLine } from './_hermesContext.js';
 
 const base = {
@@ -202,6 +203,51 @@ describe('buildHermesContext', () => {
     expect(context.system).toContain('cannot access bills or household finances on a child account');
     expect(context.system).toContain('988');
     expect(dbGet.mock.calls.some((call) => call[0] === 'familyos_bills')).toBe(false);
+  });
+
+  describe('a login that is not an adult', () => {
+    const ADULT_LISTS = ['familyos_shopping', 'familyos_appointments', 'family_promises', 'familyos_meals', 'familyos_bills', 'familyos_pantry', 'familyos_activities_kids', 'familyos_cars', 'familyos_home_maintenance'];
+
+    beforeEach(() => {
+      dbGet.mockImplementation(async (key: string) => ({
+        household_tasks: [
+          { id: 't1', text: 'Feed the dog', person: 'Sam' },
+          { id: 't2', text: 'Pay SECRET-BILL', person: 'General', source: 'daily-brain' },
+          { id: 't3', text: 'SECRET-EMAIL subject', person: 'Dad', source: 'daily-brain-gmail' },
+          { id: 't4', text: 'SECRET-PARENTS item', person: 'Dad', source: 'hermes', visibility: 'parents' },
+        ],
+        familyos_homework: [{ kid: 'Sam', subject: 'Maths', task: 'Page 12' }],
+        familyos_routines: [{ title: 'Morning', steps: [{ title: 'Brush teeth' }] }],
+        quality_activities: [{ person: 'Sam', name: 'Bike ride' }],
+      } as Record<string, unknown>)[key] ?? [{ name: 'SECRET-ROW', title: 'SECRET-ROW', text: 'SECRET-ROW', kid: 'Sam' }]);
+    });
+
+    it.each([
+      ['a child', { callerRole: 'child' }],
+      ['a pet', { callerRole: 'pet' }],
+      ['an adult account in a child mode', { callerRole: 'admin', requestedRole: 'child' }],
+    ])('%s gets only the lists the child screens use', async (_who, who) => {
+      const context = await buildHermesContext({ ...base, ...who, clientSnapshot: 'SHOPPING: SECRET-CLIENT' });
+      for (const shown of ['Feed the dog', 'Page 12', 'Brush teeth', 'Bike ride']) expect(context.system).toContain(shown);
+      expect(context.system).not.toContain('SECRET');
+      expect(context.system).toContain('SHOPPING, APPOINTMENTS, PROMISES, MEALS, PANTRY: not available to this account');
+      expect(context.system).not.toContain('WEEK MEALS');
+      expect(context.system).not.toMatch(/planMeals|saveHouseholdBatch|addShopping|updateBill/);
+      const keys = dbGet.mock.calls.map((call) => String(call[0]));
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.filter((key) => !CHILD_READABLE_KEYS.has(key))).toEqual([]);
+      expect(keys.filter((key) => ADULT_LISTS.includes(key))).toEqual([]);
+      const lookup = context.tools.find((tool) => tool.name === 'queryHousehold');
+      expect((lookup?.input_schema.properties as any).domain.enum.sort()).toEqual(['activities', 'homework', 'routines', 'tasks']);
+    });
+
+    it('an adult still sees every list and the automatic reminders', async () => {
+      const context = await buildHermesContext({ ...base, clientSnapshot: undefined });
+      expect(context.system).toContain('Pay SECRET-BILL');
+      expect(context.system).toContain('WEEK MEALS');
+      expect(context.system).toContain('BILLS UNPAID: (1 total');
+      expect(context.tools.map((tool) => tool.name)).toContain('addShopping');
+    });
   });
 
   it('includes queryHousehold lookup and immediate planMeals rules for admin contexts', async () => {
