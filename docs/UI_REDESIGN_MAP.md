@@ -1,14 +1,15 @@
 # UI Redesign Map (Codex Quick Context)
 
 Read this file + `AGENTS.md` + the last 20 lines of `LEDGER.md`. Skip repo-wide discovery scans.
-Branch: `feat/ui-redesign-prep` (34 zero-reference dead UI files already removed; semantic shell tokens added).
+Branch: `feat/smart-stack-home` (Option C Hermes Stack home screen built on top of merged PR #150 `4c6cd8f`).
 
 ## 1. Semantic Theme Tokens (`src/index.css` + `tailwind.config.ts`)
 Prefer these classes for Light + Dark parity instead of `#090D16`, `bg-slate-900/950`, or `text-white` on neutral surfaces:
 - Surfaces: `bg-surface-canvas`, `bg-surface-header`, `bg-surface-card`, `bg-surface-elevated`, `bg-surface-subtle`
 - Text: `text-ink-primary`, `text-ink-secondary`, `text-ink-muted`
 - Borders: `border-line-subtle`, `border-line-strong`
-- Fonts: `font-display` (Sora), `font-sans` (Inter), `font-mono` (JetBrains Mono)
+- Fonts: `font-display` (Sora), `font-sans` (Inter), `font-mono` (JetBrains Mono), `font-serif` (Instrument Serif — used in Option C Hermes Stack)
+- Option C Hermes Stack tokens (`:root` Warm Alabaster & Brass / `.dark` Warm Charcoal & Brass): `bg-stack-canvas`, `bg-stack-card`, `bg-stack-card-alt`, `bg-stack-whisper`, `bg-stack-back1`, `bg-stack-back2`, `text-stack-ink`, `text-stack-secondary`, `text-stack-muted`, `text-stack-brass`, `bg-stack-brass-fill`, `text-stack-brass-ink`, `border-stack-line`.
 - Theme state: `src/components/theme-provider.tsx` (`light | dark | system`), `src/components/familyos/ThemeToggle.tsx`. `App.tsx` defaults to `system` when authed and `dark` when signed out.
 - **Legacy note:** `src/index.css` still overrides Tailwind's `--slate-*`, `--amber-*`, `--cyan-*`, etc. with inverted RGB channels in `:root` so unmigrated inner panels keep working. Do NOT delete those overrides until inner sections are moved off `slate-*`.
 - **Keep `text-white`** on saturated buttons/badges (`bg-rose-500`, `bg-gradient-to-r`, etc.).
@@ -20,7 +21,10 @@ Prefer these classes for Light + Dark parity instead of `#090D16`, `bg-slate-900
   - Avoid uncalibrated/undefined palette tokens (`sage-300`/`400`/`950`, `honey-300`/`950`, `bark-600`, `via-purple-300`).
 
 Already migrated to `surface-*` / `ink-*` / `line-*`:
-- `src/components/AppLayout.tsx`
+- `src/components/AppLayout.tsx` (now defaults to Option C `HermesStackShell` with `Stack`/`Grid` toggle persisted in `familyos_home_view`)
+- `src/components/smart-stack/HermesStackShell.tsx` (Option C Hermes Stack shell, whisper bubble, layered deck, quick-hub pills, docked composer)
+- `src/lib/smartStack.ts` (deterministic $0 anticipatory moment engine + actions/undo + offline Q&A)
+- `src/components/bento/BentoModuleModals.tsx` (shared lazy modal/bottom-sheet host with `validateTriadScopeAccess` + `isAdult` gating)
 - `src/components/bento/BentoCard.tsx`
 - `src/components/bento/BentoExpandedModal.tsx`
 - `src/components/bento/BentoGridShell.tsx`
@@ -108,9 +112,11 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 ## 2. Live UI Map (Read/Edit Only What Is Mounted)
 **App Shell & Bento Grid**
 - `src/App.tsx` — auth states (`loading`, `signed_out`, `needs_setup`, `ready`), routes, `AuthedApp`.
-- `src/components/AppLayout.tsx` — sticky header, search, Brain Battery pill, sync status pill/banners, admin Held Edits banner, Kids World toggle, Bulletin / Calm Reply / History / Settings (admin) / Sign Out, `<BentoGridShell />`, lazy `<HermesChat />` + modals.
-- `src/components/bento/BentoGridShell.tsx` — 12-col grid (6 core cards: `household`, `quality`, `hermes-chat`, `pantry-shopping`, `kids`, `finance` [adults-only] + flag-gated `custody`), Site Map Directory (`src/lib/appMap.ts`), lazy `BentoExpandedModal` mounts.
-- `src/components/bento/BentoCard.tsx`, `BentoExpandedModal.tsx`, `BentoGridContext.tsx`.
+- `src/components/AppLayout.tsx` — sticky header, search, Brain Battery pill, sync status pill/banners, admin Held Edits banner, Kids World toggle, Bulletin / Calm Reply / `Stack`/`Grid` toggle / History / Settings (admin) / Sign Out, default `<HermesStackShell />` or `<BentoGridShell />`, lazy `<HermesChat hideLauncher={homeView === 'stack'} />` + modals.
+- `src/components/smart-stack/HermesStackShell.tsx` — Option C anticipatory Smart Stack home screen (`src/lib/smartStack.ts`, keyed by `currentUser?.id` in `AppLayout`), 1-line Hermes whisper, layered deck (`z-10` front card first in DOM for Tab order, `z-[2]` clickable `Up next:`, `z-[1]` depth layer, `Done ✓` / `Undo` / `Later →`), Handled Today pills, Quick-Hub pills, docked bottom composer (`familyos:open-hermes` + `ChoreScanner`), and shared `<BentoModuleModals />`.
+- `src/lib/smartStack.ts` — deterministic $0 offline moment engine (non-seeding pet/bulletin reads, role-gated bills/shared+private expenses/custody/appointments/medications, AM/PM & UTC-midnight date parsing, `isAllDay` appointments, 60-min med double-dose confirm with fresh re-read/timestamp, 2-hr pet guard, idempotent task/promise/activity undo with point reversal & clamping, word-boundary offline queries).
+- `src/components/bento/BentoGridShell.tsx` — 12-col grid (6 core cards: `household`, `quality`, `hermes-chat`, `pantry-shopping`, `kids`, `finance` [adults-only] + flag-gated `custody`), Site Map Directory (`src/lib/appMap.ts`), and shared `<BentoModuleModals />`.
+- `src/components/bento/BentoCard.tsx`, `BentoExpandedModal.tsx` (mobile bottom sheet, context-neutral `Back`/`Close`), `BentoModuleModals.tsx` (unified `validateTriadScopeAccess` + `isAdult` + `custodyEnabled` DOM omission), `BentoGridContext.tsx`.
 - `src/components/bento/modules/` — `BentoHermesChat.tsx`, `BentoCustody.tsx`, `BentoLegalPrivacy.tsx`, `BentoLegalTerms.tsx`.
 
 **Mounted Feature Modules (`src/components/familyos/`)**

@@ -54,6 +54,15 @@ vi.mock('@/components/bento/BentoGridContext', () => ({
 vi.mock('@/components/bento/BentoGridShell', () => ({
   BentoGridShell: () => createElement('div', null, 'Bento grid shell stub'),
 }));
+vi.mock('@/components/smart-stack/HermesStackShell', () => ({
+  HermesStackShell: ({ onSwitchToGrid }: any) =>
+    createElement(
+      'div',
+      null,
+      'Hermes stack shell stub',
+      createElement('button', { type: 'button', onClick: onSwitchToGrid }, 'Switch to grid')
+    ),
+}));
 vi.mock('@/components/familyos/BrainBatteryModal', () => ({
   default: ({ open }: any) => (open ? createElement('div', null, 'Brain battery modal') : null),
 }));
@@ -100,31 +109,41 @@ afterEach(async () => {
 });
 
 describe('AppLayout', () => {
-  it('renders the header, grid shell and Hermes chat for an admin', async () => {
+  it('renders the header, smart stack shell by default, and switches to grid view', async () => {
     await renderEl(h, createElement(AppLayout));
     expect(h.host.textContent).toContain('HotMessExpress');
     expect(h.host.textContent).toContain('Michael');
-    expect(h.host.textContent).toContain('Bento grid shell stub');
+    expect(h.host.textContent).toContain('Hermes stack shell stub');
     expect(h.host.textContent).toContain('Hermes chat stub');
     expect(h.host.textContent).toContain('Full');
     expect(hasButton(h.host, 'Kids World')).toBe(true);
+
+    const layoutToggle = h.host.querySelector('[role="group"][aria-label="Home layout"]');
+    expect(layoutToggle).not.toBeNull();
+    expect(layoutToggle?.className).not.toContain('hidden');
+
+    await click(buttonByText(h.host, 'Switch to grid'));
+    expect(h.host.textContent).toContain('Bento grid shell stub');
+    await click(buttonByText(h.host, 'Stack'));
+    expect(h.host.textContent).toContain('Hermes stack shell stub');
   });
 
   it('launches straight into Kids World for child accounts and exits via logout', async () => {
     deps.role = 'child';
     await renderEl(h, createElement(AppLayout));
     expect(h.host.textContent).toContain('Kids world shell');
+    expect(h.host.textContent).not.toContain('Hermes stack shell stub');
     expect(h.host.textContent).not.toContain('Bento grid shell stub');
     await click(buttonByText(h.host, 'Exit kid mode'));
     expect(deps.logout).toHaveBeenCalledOnce();
   });
 
-  it('opens Kids World from the header button and exits back to the grid', async () => {
+  it('opens Kids World from the header button and exits back to the home view', async () => {
     await renderEl(h, createElement(AppLayout));
     await click(buttonByText(h.host, 'Kids World'));
     expect(h.host.textContent).toContain('Kids world shell');
     await click(buttonByText(h.host, 'Exit kid mode'));
-    expect(h.host.textContent).toContain('Bento grid shell stub');
+    expect(h.host.textContent).toContain('Hermes stack shell stub');
     expect(deps.logout).not.toHaveBeenCalled();
   });
 

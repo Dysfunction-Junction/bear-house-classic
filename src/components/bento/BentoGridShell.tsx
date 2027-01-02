@@ -1,41 +1,23 @@
-import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   ListChecks, CalendarDays, ShoppingCart, Utensils, DollarSign,
-  Heart, Trophy, Wrench, ShieldCheck, Scale, Zap, Sparkles, CheckCircle2,
-  Clock, AlertTriangle, AlertCircle, Package, Home, Users
+  Heart, Trophy, Wrench, ShieldCheck, Scale, Sparkles, CheckCircle2,
+  Clock, AlertTriangle, Home, Users
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 
-import { KEYS, loadJSON, loadTasks, saveJSON, isOverdue, daysUntilDue, relativeDate } from '@/lib/familyos';
+import { KEYS, loadJSON, loadTasks, isOverdue, daysUntilDue } from '@/lib/familyos';
 import { unpurchasedShoppingItems } from '@/lib/shoppingCategories';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import { useAppContext } from '@/contexts/AppContext';
 import { useBentoGrid } from './BentoGridContext';
 import { APP_MAP, type DirectoryActionId, type AppGroup } from '@/lib/appMap';
 import { BentoCard } from './BentoCard';
-import { BentoExpandedModal } from './BentoExpandedModal';
+import { BentoModuleModals } from './BentoModuleModals';
 
-import { BentoHermesChatPreview, BentoHermesChatExpanded } from './modules/BentoHermesChat';
-import { BentoLegalPrivacyPreview, BentoLegalPrivacyExpanded } from './modules/BentoLegalPrivacy';
-import { BentoLegalTermsPreview, BentoLegalTermsExpanded } from './modules/BentoLegalTerms';
-import { BentoCustodyPreview, BentoCustodyExpanded } from './modules/BentoCustody';
-
-// Lazy load full heavy interactive submodules for inline expansion
-const HouseholdBrain = lazy(() => import('@/components/familyos/HouseholdBrain'));
-const RunOfShow = lazy(() => import('@/components/familyos/sections/RunOfShow'));
-const Shopping = lazy(() => import('@/components/familyos/sections/Shopping'));
-const MealPlanner = lazy(() => import('@/components/familyos/sections/MealPlanner'));
-const Pantry = lazy(() => import('@/components/familyos/sections/Pantry'));
-const BillTracker = lazy(() => import('@/components/familyos/sections/BillTracker'));
-const FinanceHub = lazy(() => import('@/components/familyos/sections/FinanceHub'));
-const FamilyHub = lazy(() => import('@/components/familyos/sections/FamilyHub'));
-const KidsHub = lazy(() => import('@/components/familyos/sections/KidsHub'));
-const RewardStore = lazy(() => import('@/components/familyos/RewardStore'));
-const HomeMaintenance = lazy(() => import('@/components/familyos/sections/HomeMaintenance'));
-const CarMaintenance = lazy(() => import('@/components/familyos/sections/CarMaintenance'));
-const QualityTime = lazy(() => import('@/components/familyos/QualityTime'));
-const Promises = lazy(() => import('@/components/familyos/Promises'));
+import { BentoHermesChatPreview } from './modules/BentoHermesChat';
+import { BentoCustodyPreview } from './modules/BentoCustody';
 
 const DIRECTORY_ICONS: Record<DirectoryActionId, LucideIcon> = {
   household: ListChecks,
@@ -62,15 +44,9 @@ const DIRECTORY_GROUPS: { name: AppGroup; HeaderIcon: LucideIcon }[] = [
 ];
 
 export const BentoGridShell: React.FC = () => {
-  const { currentUser, currentRole, householdMembers } = useAppContext();
-  const { expandedModule, expandModule, collapseModule, scope } = useBentoGrid();
+  const { householdMembers } = useAppContext();
+  const { expandModule, scope } = useBentoGrid();
   const custodyEnabled = useFeatureFlag('custody_calendar');
-
-  useEffect(() => {
-    if (expandedModule === 'custody' && !custodyEnabled) {
-      collapseModule();
-    }
-  }, [expandedModule, custodyEnabled, collapseModule]);
 
   // Live state tracking for glanceable card previews
   const [tasks, setTasks] = useState<any[]>(() => loadTasks());
@@ -442,173 +418,7 @@ export const BentoGridShell: React.FC = () => {
       </section>
 
       {/* Inline Spatial Expansion Viewport: Zero Context Shift */}
-      {expandedModule && (
-        <Suspense
-          fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/70 backdrop-blur-sm">
-              <div className="p-6 rounded-2xl bg-surface-card border border-line-strong text-ink-primary shadow-xl motion-safe:animate-pulse text-sm">
-                Expanding Bento Module...
-              </div>
-            </div>
-          }
-        >
-          {expandedModule === 'hermes-chat' && (
-            <BentoExpandedModal
-              title="Hermes Copilot"
-              subtitle="Triad Fusion Intelligent Household Assistant"
-              icon={Sparkles}
-            >
-              <BentoHermesChatExpanded />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'household' && (
-            <BentoExpandedModal
-              title="Household Brain"
-              subtitle="Task Management, Chores, Pantry & Logistics"
-              icon={ListChecks}
-            >
-              <HouseholdBrain />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'meal-planner' && (
-            <BentoExpandedModal
-              title="Meal Planner"
-              subtitle="Weekly recipes, prep schedules & family dinners"
-              icon={Utensils}
-            >
-              <MealPlanner />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'pantry-shopping' && (
-            <BentoExpandedModal
-              title="Pantry & Groceries"
-              subtitle="Smart grocery list, inventory & household staples"
-              icon={ShoppingCart}
-            >
-              <div className="space-y-6">
-                <Shopping />
-                <Pantry />
-              </div>
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'maintenance' && (
-            <BentoExpandedModal
-              title="Home & Vehicle Maintenance"
-              subtitle="Appliance checklists, car service logs & recurring upkeep"
-              icon={Wrench}
-            >
-              <div className="space-y-6">
-                <HomeMaintenance />
-                <CarMaintenance />
-              </div>
-            </BentoExpandedModal>
-          )}
-
-          {(expandedModule === 'quality' || expandedModule === 'run-of-show') && (
-            <BentoExpandedModal
-              title="Run of Show & Logistics"
-              subtitle="Daily timelines, commitments & quality time"
-              icon={CalendarDays}
-            >
-              <div className="space-y-6">
-                <RunOfShow />
-                <QualityTime />
-              </div>
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'emotions' && (
-            <BentoExpandedModal
-              title="Family Hub & Roster"
-              subtitle="Household roster, connections & family messages"
-              icon={Heart}
-            >
-              <FamilyHub />
-            </BentoExpandedModal>
-          )}
-
-
-          {expandedModule === 'finance' && (
-            <BentoExpandedModal
-              title="Finance Hub & Bills"
-              subtitle="Admin financial tracking & upcoming due dates"
-              icon={DollarSign}
-            >
-              <div className="space-y-6">
-                <BillTracker />
-                <FinanceHub />
-              </div>
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'rewards' && (
-            <BentoExpandedModal
-              title="Reward Store & Kids Hub"
-              subtitle="Allowance, streaks and redeemable rewards"
-              icon={Trophy}
-            >
-              <div className="space-y-6">
-                <RewardStore />
-                <KidsHub />
-              </div>
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'kids' && (
-            <BentoExpandedModal
-              title="Kids Corner"
-              subtitle="Kid-friendly chores and activities"
-              icon={Trophy}
-            >
-              <KidsHub />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'promises' && (
-            <BentoExpandedModal
-              title="Promises & Commitments"
-              subtitle="Track agreements and accountability"
-              icon={Heart}
-            >
-              <Promises />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'custody' && custodyEnabled && (
-            <BentoExpandedModal
-              title="Custody Calendar & Co-Parent Deck"
-              subtitle="Predictable schedules, handoffs & calm swap agreements"
-              icon={CalendarDays}
-            >
-              <BentoCustodyExpanded />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'legal-privacy' && (
-            <BentoExpandedModal
-              title="Privacy Policy"
-              subtitle="Official HotMessExpress Data Protection Documentation"
-              icon={ShieldCheck}
-            >
-              <BentoLegalPrivacyExpanded />
-            </BentoExpandedModal>
-          )}
-
-          {expandedModule === 'legal-terms' && (
-            <BentoExpandedModal
-              title="Terms of Service"
-              subtitle="Official HotMessExpress Terms and Licensing"
-              icon={Scale}
-            >
-              <BentoLegalTermsExpanded />
-            </BentoExpandedModal>
-          )}
-        </Suspense>
-      )}
+      <BentoModuleModals />
     </div>
   );
 };

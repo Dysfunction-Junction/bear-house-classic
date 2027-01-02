@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import {
-  Settings as SettingsIcon, Search, History, LogOut
+  Settings as SettingsIcon, Search, History, LogOut, Layers, LayoutGrid
 } from 'lucide-react';
 
 import { KEYS, loadJSON, loadTasks, isOverdue } from '@/lib/familyos';
@@ -11,10 +11,12 @@ import { getBrainBattery, BATTERY_LEVELS, type BatteryLevel } from '@/lib/brainB
 import { getOfflineSyncSnapshot, subscribeOfflineSyncStatus, retryOfflineWrites } from '@/lib/sync';
 import { OPEN_SETTINGS_EVENT, resolveSettingsOpenRequest, type SettingsIntent } from '@/lib/connectionHealth';
 import { OPEN_CALM_REPLY_EVENT } from '@/lib/calmReplyIntent';
+import { loadHomeView, saveHomeView, type HomeViewMode } from '@/lib/smartStack';
 
 
 import { BentoGridProvider } from '@/components/bento/BentoGridContext';
 import { BentoGridShell } from '@/components/bento/BentoGridShell';
+import { HermesStackShell } from '@/components/smart-stack/HermesStackShell';
 
 const HermesChat = lazy(() => import('@/components/familyos/HermesChat'));
 const SettingsModal = lazy(() => import('@/components/familyos/SettingsModal'));
@@ -55,7 +57,13 @@ const AppLayout: React.FC = () => {
   const [calmReplyInitialText, setCalmReplyInitialText] = useState('');
   const [bulletinNotes, setBulletinNotes] = useState<BulletinNote[]>(() => loadBulletinNotes());
   const [kidsWorldOpen, setKidsWorldOpen] = useState(false);
+  const [homeView, setHomeView] = useState<HomeViewMode>(() => loadHomeView());
   const presenceChecked = useRef(false);
+
+  const switchHomeView = (next: HomeViewMode) => {
+    setHomeView(next);
+    saveHomeView(next);
+  };
 
   useEffect(() => {
     const updateNotes = () => setBulletinNotes(loadBulletinNotes());
@@ -178,10 +186,22 @@ const AppLayout: React.FC = () => {
 
   return (
     <BentoGridProvider>
-      <div className="min-h-screen min-h-dvh bg-surface-canvas text-ink-primary relative selection:bg-amber-400 selection:text-black overflow-x-clip font-sans">
+      <div
+        className={`min-h-screen min-h-dvh relative selection:bg-amber-400 selection:text-black overflow-x-clip font-sans ${
+          homeView === 'stack'
+            ? 'bg-stack-canvas text-stack-ink'
+            : 'bg-surface-canvas text-ink-primary'
+        }`}
+      >
         {/* HEADER */}
-        <header className="sticky top-0 z-30 bg-surface-header/90 backdrop-blur-xl border-b border-line-subtle shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <header
+          className={`sticky top-0 z-30 backdrop-blur-xl border-b shadow-sm ${
+            homeView === 'stack'
+              ? 'bg-stack-canvas/90 border-stack-line'
+              : 'bg-surface-header/90 border-line-subtle'
+          }`}
+        >
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 flex items-center justify-center font-display font-extrabold text-base text-black shadow-sm ring-1 ring-line-subtle">
                 🚂
@@ -189,7 +209,7 @@ const AppLayout: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-display font-black text-sm tracking-tight text-ink-primary">HotMessExpress</span>
-                  <span className="text-[11px] text-ink-muted font-medium hidden sm:inline tracking-tight">— The Family OS</span>
+                  <span className="text-[11px] text-ink-muted font-medium hidden xl:inline tracking-tight">— The Family OS</span>
                 </div>
                 <div className="text-xs text-ink-muted flex items-center gap-1.5">
                   <span className={`w-2 h-2 shrink-0 rounded-full ${dotColor} ring-1 ring-line-strong`} />
@@ -208,7 +228,7 @@ const AppLayout: React.FC = () => {
               <span>{BATTERY_LEVELS[batteryLevel].label}</span>
             </button>
 
-            <div className="flex-1 min-w-0 lg:min-w-[14rem] max-w-md mx-auto hidden md:block relative">
+            <div className="flex-1 min-w-[10rem] max-w-[220px] xl:max-w-xs mx-auto hidden md:block relative">
               <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-ink-muted" />
               <input
                 value={search}
@@ -251,12 +271,12 @@ const AppLayout: React.FC = () => {
               )}
             </div>
 
-            <div className="ml-auto flex min-w-0 flex-wrap justify-end items-center gap-1.5 sm:gap-2 [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:shrink-0 [&>button]:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-sky-500">
+            <div className="ml-auto flex min-w-0 flex-wrap justify-end items-center gap-1 sm:gap-1.5 [&>button]:min-h-10 [&>button]:min-w-10 sm:[&>button]:min-h-11 sm:[&>button]:min-w-11 [&>button]:shrink-0 [&>button]:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-sky-500">
               {/* Reactive Offline & Sync Status Pill */}
               {(!syncStatus.online || syncStatus.syncing || syncStatus.pendingWrites > 0 || syncStatus.unassignedWrites > 0) && (
                 <button
                   onClick={() => { if (syncStatus.online && !syncStatus.syncing) void retryOfflineWrites(); }}
-                  className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-semibold transition-colors shadow-sm active:scale-95 ${
+                  className={`flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors shadow-sm active:scale-95 ${
                     !syncStatus.online
                       ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                       : syncStatus.syncing
@@ -288,20 +308,22 @@ const AppLayout: React.FC = () => {
               {/* Quick Jump to Kids World Monster Den */}
               <button
                 onClick={() => setKidsWorldOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-extrabold transition shadow-sm active:scale-95"
+                aria-label="Kids World"
+                className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-extrabold transition shadow-sm active:scale-95"
                 title="Open Kids World Monster Den"
               >
-                <span>👹</span>
-                <span className="hidden md:inline">Kids World</span>
+                <span aria-hidden="true">👹</span>
+                <span className="hidden xl:inline">Kids World</span>
               </button>
 
               {/* Family Popup Bulletin Board */}
               <button
                 onClick={() => setBulletinOpen(true)}
-                className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold transition shadow-sm active:scale-95"
+                aria-label={bulletinNotes.length > 0 ? `Bulletin, ${bulletinNotes.length} notes` : 'Bulletin'}
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold transition shadow-sm active:scale-95"
                 title="Family Bulletin Board — Quick sticky notes & announcements"
               >
-                <span>📌</span>
+                <span aria-hidden="true">📌</span>
                 <span className="hidden sm:inline">Bulletin</span>
                 {bulletinNotes.length > 0 && (
                   <span
@@ -321,11 +343,12 @@ const AppLayout: React.FC = () => {
                   setCalmReplyInitialText('');
                   setCalmReplyOpen(true);
                 }}
-                className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition shadow-sm active:scale-95"
+                aria-label="Calm Reply"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition shadow-sm active:scale-95"
                 title="Calm Reply — Rewrite a tense draft calmly"
               >
-                <span>🕊️</span>
-                <span className="hidden sm:inline">Calm Reply</span>
+                <span aria-hidden="true">🕊️</span>
+                <span className="hidden xl:inline">Calm Reply</span>
               </button>
 
               <button
@@ -335,6 +358,43 @@ const AppLayout: React.FC = () => {
               >
                 {BATTERY_LEVELS[batteryLevel].emoji}
               </button>
+
+              <div
+                className="inline-flex items-center rounded-xl border border-line-subtle bg-surface-subtle/60 p-0.5 gap-0.5"
+                role="group"
+                aria-label="Home layout"
+              >
+                <button
+                  type="button"
+                  onClick={() => switchHomeView('stack')}
+                  aria-pressed={homeView === 'stack'}
+                  aria-label="Smart Stack view"
+                  title="Smart Stack view"
+                  className={`min-h-10 min-w-10 px-2 py-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition focus-ring ${
+                    homeView === 'stack'
+                      ? 'bg-stack-brass-fill text-stack-brass-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink-primary'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span className="hidden 2xl:inline">Stack</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchHomeView('grid')}
+                  aria-pressed={homeView === 'grid'}
+                  aria-label="Bento Grid view"
+                  title="Bento Grid view"
+                  className={`min-h-10 min-w-10 px-2 py-1 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition focus-ring ${
+                    homeView === 'grid'
+                      ? 'bg-surface-card text-ink-primary shadow-sm border border-line-subtle'
+                      : 'text-ink-muted hover:text-ink-primary'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span className="hidden 2xl:inline">Grid</span>
+                </button>
+              </div>
 
               <button onClick={() => setHistoryOpen(true)} title="History" className="inline-flex items-center justify-center text-ink-muted hover:text-ink-primary p-2 rounded-xl hover:bg-surface-subtle/60 transition">
                 <History className="w-4 h-4" />
@@ -384,7 +444,15 @@ const AppLayout: React.FC = () => {
         )}
 
         {(!syncStatus.online || syncStatus.syncing || syncStatus.pendingWrites > 0 || syncStatus.unassignedWrites > 0) && (
-          <div role="status" aria-live="polite" className="bg-surface-elevated/90 border-b border-line-subtle text-ink-secondary text-xs px-4 py-2 text-center">
+          <div
+            role="status"
+            aria-live="polite"
+            className={`border-b text-xs px-4 py-1.5 text-center ${
+              homeView === 'stack'
+                ? 'bg-stack-whisper border-stack-line text-stack-secondary'
+                : 'bg-surface-elevated/90 border-line-subtle text-ink-secondary'
+            }`}
+          >
             {!syncStatus.online
               ? 'Offline. Changes are saved on this device and will sync when connected.'
               : syncStatus.syncing
@@ -395,13 +463,28 @@ const AppLayout: React.FC = () => {
           </div>
         )}
 
-        {/* MAIN: Zero-Friction ADHD Bento Grid System */}
-        <main className="w-full min-w-0 pt-4 sm:pt-6 pb-[max(5rem,env(safe-area-inset-bottom))]">
-          <BentoGridShell />
+        {/* MAIN: Hermes Smart Stack (default) or Classic Bento Grid */}
+        <main
+          className={`w-full min-w-0 ${
+            homeView === 'stack'
+              ? 'pt-2 sm:pt-3 pb-[max(6.5rem,calc(5.5rem+env(safe-area-inset-bottom)))]'
+              : 'pt-4 sm:pt-6 pb-[max(5rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
+          {homeView === 'stack' ? (
+            <HermesStackShell
+              key={`${currentUser?.id || 'guest'}:${isAdm ? 'adm' : 'usr'}`}
+              batteryLevel={batteryLevel}
+              onOpenBattery={() => setBatteryModalOpen(true)}
+              onSwitchToGrid={() => switchHomeView('grid')}
+            />
+          ) : (
+            <BentoGridShell />
+          )}
         </main>
 
         <Suspense fallback={null}>
-          <HermesChat />
+          <HermesChat hideLauncher={homeView === 'stack'} />
         </Suspense>
 
         <Suspense fallback={null}>
