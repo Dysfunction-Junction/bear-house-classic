@@ -38,22 +38,22 @@ const FamilyHub: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black text-white flex items-center gap-2.5 tracking-tight">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-sm shadow-amber-500/10">
+          <h2 className="text-2xl font-black font-display text-ink-primary flex items-center gap-2.5 tracking-tight">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shadow-sm">
               <Heart className="w-5 h-5" />
             </div>
             Family Hub
           </h2>
-          <p className="text-xs text-slate-400 mt-1">Chat, permissions, shared memories, watchlists & game nights</p>
+          <p className="text-xs text-ink-muted mt-1">Chat, permissions, shared memories, watchlists & game nights</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {!isChild && (
             <button
               onClick={() => setShowToneCheck(true)}
-              className="px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 transition shadow-sm active:scale-95"
+              className="min-h-10 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition shadow-sm active:scale-95"
               title="Calm Reply"
             >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
               <span>Calm Reply</span>
             </button>
           )}
@@ -69,10 +69,10 @@ const FamilyHub: React.FC = () => {
             <button 
               key={t.id} 
               onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 focus-ring ${
+              className={`min-h-10 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 focus-ring ${
                 isActive 
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/20' 
-                  : 'bg-slate-900/60 text-slate-400 hover:text-white border border-slate-800/80 hover:border-slate-700/80'
+                  ? 'bg-amber-500 text-black shadow-md shadow-amber-500/20' 
+                  : 'bg-surface-card text-ink-secondary hover:text-ink-primary border border-line-subtle hover:border-line-strong'
               }`}
             >
               <Icon className="w-3.5 h-3.5" /> {t.label}
@@ -127,32 +127,32 @@ const MessagesTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
           onChange={e => setText(e.target.value)} 
           onKeyDown={e => e.key === 'Enter' && post()} 
           placeholder="Post a message to the family bulletin..." 
-          className="flex-1 bg-slate-900/80 border border-slate-800/80 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition" 
+          className="min-h-11 flex-1 bg-surface-subtle border border-line-strong rounded-xl px-4 py-2.5 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus:border-amber-500 focus-ring transition-colors" 
         />
         <button 
           onClick={post} 
-          className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
+          className="min-h-11 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
         >
           <MessageSquare className="w-4 h-4" /> Post
         </button>
       </div>
 
       {active.length === 0 && (
-        <div className="text-center bg-slate-900/40 border border-slate-800/60 rounded-2xl py-10 px-4">
-          <MessageSquare className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
-          <p className="text-slate-400 text-sm font-medium">No messages posted yet.</p>
-          <p className="text-slate-500 text-xs mt-0.5">Post something the whole household should see!</p>
+        <div className="text-center bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl py-10 px-4">
+          <MessageSquare className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+          <p className="text-ink-primary text-sm font-medium">No messages posted yet.</p>
+          <p className="text-ink-muted text-xs mt-0.5">Post something the whole household should see!</p>
         </div>
       )}
 
       <div className="space-y-2.5">
         {active.map(m => (
-          <div key={m.id} className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl px-4 py-3.5 shadow-md group">
+          <div key={m.id} className="bg-surface-card border border-line-subtle rounded-2xl px-4 py-3.5 shadow-sm group">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <div className="text-white text-sm font-medium leading-relaxed">{m.text}</div>
-                <div className="text-slate-500 text-xs mt-1.5 flex items-center gap-1.5 font-medium">
-                  <span className="text-amber-400/90">{m.author}</span>
+                <div className="text-ink-primary text-sm font-medium leading-relaxed">{m.text}</div>
+                <div className="text-ink-muted text-xs mt-1.5 flex items-center gap-1.5 font-medium">
+                  <span className="text-amber-300">{m.author}</span>
                   <span>·</span>
                   <span>{new Date(m.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                 </div>
@@ -160,7 +160,8 @@ const MessagesTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
               {isAdm && (
                 <button 
                   onClick={() => del(m.id)} 
-                  className="text-slate-500 hover:text-rose-400 transition p-1 opacity-60 group-hover:opacity-100 focus-ring"
+                  aria-label="Delete message"
+                  className="text-ink-muted hover:text-rose-300 transition p-1.5 opacity-75 sm:opacity-60 sm:group-hover:opacity-100 focus-visible:opacity-100 focus-ring"
                   title="Delete message"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -213,50 +214,52 @@ const AskParentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
           onChange={e => setRequest(e.target.value)} 
           onKeyDown={e => e.key === 'Enter' && submit()} 
           placeholder="Ask permission for sleepovers, Robux, staying up late..." 
-          className="flex-1 bg-slate-900/80 border border-slate-800/80 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition" 
+          className="min-h-11 flex-1 bg-surface-subtle border border-line-strong rounded-xl px-4 py-2.5 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus:border-amber-500 focus-ring transition-colors" 
         />
         <button 
           onClick={submit} 
-          className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
+          className="min-h-11 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" /> Ask
         </button>
       </div>
 
       {active.length === 0 && (
-        <div className="text-center bg-slate-900/40 border border-slate-800/60 rounded-2xl py-10 px-4">
-          <HelpCircle className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
-          <p className="text-slate-400 text-sm font-medium">No permission requests right now.</p>
-          <p className="text-slate-500 text-xs mt-0.5">Kids can submit requests here for instant parental decisions.</p>
+        <div className="text-center bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl py-10 px-4">
+          <HelpCircle className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+          <p className="text-ink-primary text-sm font-medium">No permission requests right now.</p>
+          <p className="text-ink-muted text-xs mt-0.5">Kids can submit requests here for instant parental decisions.</p>
         </div>
       )}
 
       {pending.length > 0 && (
         <div className="space-y-2">
-          <div className="text-amber-400/90 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+          <div className="text-amber-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-400 motion-safe:animate-ping" />
             <span>Pending Decisions ({pending.length})</span>
           </div>
           <div className="space-y-2">
             {pending.map(i => (
-              <div key={i.id} className="bg-slate-900/70 backdrop-blur-md border border-amber-500/30 rounded-2xl px-4 py-3.5 shadow-md">
+              <div key={i.id} className="bg-surface-card border border-amber-500/35 rounded-2xl px-4 py-3.5 shadow-sm">
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0">
-                    <div className="text-white text-sm font-semibold">{i.request}</div>
-                    <div className="text-slate-400 text-xs mt-1">Requested by <span className="text-amber-400 font-medium">{i.kid}</span> · {new Date(i.createdAt).toLocaleDateString()}</div>
+                    <div className="text-ink-primary text-sm font-semibold">{i.request}</div>
+                    <div className="text-ink-muted text-xs mt-1">Requested by <span className="text-amber-300 font-medium">{i.kid}</span> · {new Date(i.createdAt).toLocaleDateString()}</div>
                   </div>
                   {isAdm && (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <button 
                         onClick={(e) => setStatus(i.id, 'approved', e)} 
-                        className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500/30 text-emerald-300 flex items-center justify-center transition active:scale-95 focus-ring"
+                        aria-label={`Approve request: ${i.request}`}
+                        className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/35 hover:bg-emerald-500/25 text-emerald-300 flex items-center justify-center transition active:scale-95 focus-ring"
                         title="Approve request"
                       >
                         <Check className="w-4 h-4" />
                       </button>
                       <button 
                         onClick={() => setStatus(i.id, 'denied')} 
-                        className="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/40 hover:bg-rose-500/30 text-rose-300 flex items-center justify-center transition active:scale-95 focus-ring"
+                        aria-label={`Deny request: ${i.request}`}
+                        className="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/35 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center transition active:scale-95 focus-ring"
                         title="Deny request"
                       >
                         <X className="w-4 h-4" />
@@ -272,32 +275,33 @@ const AskParentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
 
       {resolved.length > 0 && (
         <div className="space-y-2 pt-2">
-          <div className="text-slate-500 text-xs font-bold uppercase tracking-wider">Previous Decisions</div>
+          <div className="text-ink-muted text-xs font-bold uppercase tracking-wider">Previous Decisions</div>
           <div className="space-y-2">
             {resolved.map(i => (
               <div 
                 key={i.id} 
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3 border transition ${
+                className={`flex items-center gap-3 rounded-2xl px-4 py-3 border transition-colors ${
                   i.status === 'approved' 
-                    ? 'bg-emerald-950/20 border-emerald-500/20 text-emerald-300' 
-                    : 'bg-rose-950/20 border-rose-500/20 text-rose-300'
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' 
+                    : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
                 }`}
               >
                 <div className="flex-1 min-w-0">
-                  <div className="text-slate-200 text-sm font-medium">{i.request}</div>
-                  <div className="text-slate-500 text-xs">{i.kid}</div>
+                  <div className="text-ink-primary text-sm font-medium">{i.request}</div>
+                  <div className="text-ink-muted text-xs">{i.kid}</div>
                 </div>
                 <span className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
                   i.status === 'approved' 
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
-                    : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' 
+                    : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                 }`}>
                   {i.status}
                 </span>
                 {isAdm && (
                   <button 
                     onClick={() => del(i.id)} 
-                    className="text-slate-500 hover:text-rose-400 transition p-1 focus-ring"
+                    aria-label="Delete request"
+                    className="text-ink-muted hover:text-rose-300 transition-colors p-1.5 focus-ring"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -338,60 +342,60 @@ const MomentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-slate-400 text-xs font-semibold uppercase tracking-wider">{active.length} Saved Moments</span>
+        <span className="text-ink-muted text-xs font-semibold uppercase tracking-wider">{active.length} Saved Moments</span>
         <button 
           onClick={() => setShowForm(f => !f)} 
-          className="flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-95 focus-ring"
+          className="min-h-10 flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring"
         >
           <Plus className="w-3.5 h-3.5" /> Add Moment
         </button>
       </div>
 
       {showForm && (
-        <div className="bg-slate-900/80 backdrop-blur-md border border-amber-500/30 rounded-2xl p-5 shadow-xl space-y-3 animate-in fade-in duration-200">
-          <div className="font-semibold text-sm text-amber-400 flex items-center gap-2">
+        <div className="bg-surface-card border border-amber-500/30 rounded-2xl p-5 shadow-sm space-y-3 motion-safe:animate-in motion-safe:fade-in duration-200">
+          <div className="font-semibold text-sm text-amber-300 flex items-center gap-2">
             <Camera className="w-4 h-4" /> Capture Family Memory
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-1 sm:col-span-2">
-              <label htmlFor={formFieldId + '-caption-1'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Caption</label>
+              <label htmlFor={formFieldId + '-caption-1'} className="text-ink-muted text-xs uppercase tracking-wider font-semibold mb-1 block">Caption</label>
               <input id={formFieldId + '-caption-1'}
                 value={caption} 
                 onChange={e => setCaption(e.target.value)} 
                 placeholder="A funny quote, milestone, or special day..." 
-                className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2 text-white text-sm placeholder-slate-500 focus:border-amber-500 outline-none transition" 
+                className="min-h-11 w-full bg-surface-subtle border border-line-strong rounded-xl px-3.5 py-2 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus:border-amber-500 focus-ring transition-colors" 
 
               />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-emoji-2'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Emoji</label>
+              <label htmlFor={formFieldId + '-emoji-2'} className="text-ink-muted text-xs uppercase tracking-wider font-semibold mb-1 block">Emoji</label>
               <input id={formFieldId + '-emoji-2'}
                 value={emoji} 
                 onChange={e => setEmoji(e.target.value)} 
                 placeholder="🏖️ 🎂 🍕" 
-                className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2 text-white text-sm outline-none" 
+                className="min-h-11 w-full bg-surface-subtle border border-line-strong rounded-xl px-3.5 py-2 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus-ring" 
               />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-date-3'} className="text-slate-400 text-xs uppercase tracking-wider font-semibold mb-1 block">Date</label>
+              <label htmlFor={formFieldId + '-date-3'} className="text-ink-muted text-xs uppercase tracking-wider font-semibold mb-1 block">Date</label>
               <input id={formFieldId + '-date-3'}
                 type="date" 
                 value={date} 
                 onChange={e => setDate(e.target.value)} 
-                className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl px-3.5 py-2 text-white text-sm outline-none" 
+                className="min-h-11 w-full bg-surface-subtle border border-line-strong rounded-xl px-3.5 py-2 text-ink-primary text-base sm:text-sm focus-ring [color-scheme:light] dark:[color-scheme:dark]" 
               />
             </div>
           </div>
           <div className="flex gap-2 justify-end pt-1">
             <button 
               onClick={() => setShowForm(false)} 
-              className="text-slate-400 hover:text-white text-xs font-medium px-4 py-2 rounded-xl transition focus-ring"
+              className="min-h-10 text-ink-muted hover:text-ink-primary text-xs font-medium px-4 py-2 rounded-xl transition-colors focus-ring"
             >
               Cancel
             </button>
             <button 
               onClick={add} 
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-5 py-2 rounded-xl transition shadow-lg shadow-amber-500/20 focus-ring"
+              className="min-h-10 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs px-5 py-2 rounded-xl transition shadow-md shadow-amber-500/20 focus-ring"
             >
               Save Memory
             </button>
@@ -400,31 +404,32 @@ const MomentsTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
       )}
 
       {active.length === 0 && !showForm && (
-        <div className="text-center bg-slate-900/40 border border-slate-800/60 rounded-2xl py-10 px-4">
-          <Camera className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
-          <p className="text-slate-400 text-sm font-medium">No moments saved yet.</p>
-          <p className="text-slate-500 text-xs mt-0.5">Capture funny things kids say, victories, or milestone days.</p>
+        <div className="text-center bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl py-10 px-4">
+          <Camera className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+          <p className="text-ink-primary text-sm font-medium">No moments saved yet.</p>
+          <p className="text-ink-muted text-xs mt-0.5">Capture funny things kids say, victories, or milestone days.</p>
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {active.map(m => (
-          <div key={m.id} className="flex items-start gap-3 bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl px-4 py-3.5 shadow-md group">
+          <div key={m.id} className="flex items-start gap-3 bg-surface-card border border-line-subtle rounded-2xl px-4 py-3.5 shadow-sm group">
             {m.emoji ? (
-              <div className="text-2xl flex-shrink-0 w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">{m.emoji}</div>
+              <div className="text-2xl flex-shrink-0 w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">{m.emoji}</div>
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-500 flex-shrink-0">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+              <div className="w-10 h-10 rounded-xl bg-surface-subtle flex items-center justify-center text-ink-muted flex-shrink-0">
+                <Sparkles className="w-4 h-4 text-amber-300" />
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <div className="text-white text-sm font-medium leading-relaxed">{m.caption}</div>
-              <div className="text-slate-400 text-xs mt-1">{m.author} · {m.date}</div>
+              <div className="text-ink-primary text-sm font-medium leading-relaxed">{m.caption}</div>
+              <div className="text-ink-muted text-xs mt-1">{m.author} · {m.date}</div>
             </div>
             {isAdm && (
               <button 
                 onClick={() => del(m.id)} 
-                className="text-slate-500 hover:text-rose-400 transition p-1 opacity-60 group-hover:opacity-100 focus-ring"
+                aria-label="Delete moment"
+                className="text-ink-muted hover:text-rose-300 transition p-1.5 opacity-75 sm:opacity-60 sm:group-hover:opacity-100 focus-ring"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -473,39 +478,40 @@ const BucketListTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
           onChange={e => setText(e.target.value)} 
           onKeyDown={e => e.key === 'Enter' && add()} 
           placeholder="Something we want to do together as a family..." 
-          className="flex-1 bg-slate-900/80 border border-slate-800/80 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition" 
+          className="min-h-11 flex-1 bg-surface-subtle border border-line-strong rounded-xl px-4 py-2.5 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus:border-amber-500 focus-ring transition-colors" 
         />
         <button 
           onClick={add} 
-          className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
+          className="min-h-11 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" /> Add
         </button>
       </div>
 
       {active.length === 0 && (
-        <div className="text-center bg-slate-900/40 border border-slate-800/60 rounded-2xl py-10 px-4">
-          <List className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
-          <p className="text-slate-400 text-sm font-medium">The bucket list is empty.</p>
-          <p className="text-slate-500 text-xs mt-0.5">Add road trips, game marathons, park visits, or baking projects!</p>
+        <div className="text-center bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl py-10 px-4">
+          <List className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+          <p className="text-ink-primary text-sm font-medium">The bucket list is empty.</p>
+          <p className="text-ink-muted text-xs mt-0.5">Add road trips, game marathons, park visits, or baking projects!</p>
         </div>
       )}
 
       <div className="space-y-2">
         {open.map(i => (
-          <div key={i.id} className="flex items-center gap-3 bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl px-4 py-3.5 shadow-md group">
+          <div key={i.id} className="flex items-center gap-3 bg-surface-card border border-line-subtle rounded-2xl px-4 py-3.5 shadow-sm group">
             <button 
               onClick={(e) => toggle(i.id, e)} 
-              className="text-slate-500 hover:text-emerald-400 transition flex-shrink-0 focus-ring"
+              className="text-ink-muted hover:text-emerald-300 transition-colors flex-shrink-0 focus-ring"
               title="Mark as done!"
             >
               <Circle className="w-5 h-5" />
             </button>
-            <div className="flex-1 text-white text-sm font-medium">{i.text}</div>
+            <div className="flex-1 text-ink-primary text-sm font-medium">{i.text}</div>
             {isAdm && (
               <button 
                 onClick={() => del(i.id)} 
-                className="text-slate-500 hover:text-rose-400 transition p-1 opacity-60 group-hover:opacity-100 focus-ring"
+                aria-label="Delete bucket list item"
+                className="text-ink-muted hover:text-rose-300 transition p-1.5 opacity-75 sm:opacity-60 sm:group-hover:opacity-100 focus-ring"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -514,15 +520,15 @@ const BucketListTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
         ))}
         {done.length > 0 && (
           <div className="space-y-2 pt-2">
-            <div className="text-slate-500 text-xs font-bold uppercase tracking-wider">Completed Adventures ({done.length})</div>
+            <div className="text-ink-muted text-xs font-bold uppercase tracking-wider">Completed Adventures ({done.length})</div>
             {done.map(i => (
-              <div key={i.id} className="flex items-center gap-3 bg-slate-900/30 border border-slate-800/40 rounded-2xl px-4 py-2.5 opacity-60 hover:opacity-90 transition">
-                <button onClick={(e) => toggle(i.id, e)} className="text-emerald-400 flex-shrink-0 focus-ring">
+              <div key={i.id} className="flex items-center gap-3 bg-surface-subtle/50 border border-line-subtle rounded-2xl px-4 py-2.5 transition-colors">
+                <button onClick={(e) => toggle(i.id, e)} className="text-emerald-300 flex-shrink-0 focus-ring">
                   <CheckCircle2 className="w-5 h-5" />
                 </button>
-                <div className="flex-1 text-slate-400 text-sm line-through">{i.text}</div>
+                <div className="flex-1 text-ink-muted text-sm line-through">{i.text}</div>
                 {isAdm && (
-                  <button onClick={() => del(i.id)} className="text-slate-600 hover:text-rose-400 transition p-1 focus-ring">
+                  <button onClick={() => del(i.id)} aria-label="Delete bucket list item" className="text-ink-muted hover:text-rose-300 transition-colors p-1.5 focus-ring">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -577,61 +583,61 @@ const WatchlistTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
+      <div className="flex gap-2 flex-wrap sm:flex-nowrap">
         <input 
           value={title} 
           onChange={e => setTitle(e.target.value)} 
           onKeyDown={e => e.key === 'Enter' && add()} 
           placeholder="Movie or TV show title..." 
-          className="flex-1 bg-slate-900/80 border border-slate-800/80 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition" 
+          className="min-h-11 flex-1 min-w-[12rem] bg-surface-subtle border border-line-strong rounded-xl px-4 py-2.5 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus:border-amber-500 focus-ring transition-colors" 
         />
         <select 
           value={type} 
           onChange={e => setType(e.target.value as 'movie' | 'show')} 
-          className="bg-slate-900/80 border border-slate-800/80 rounded-xl px-3 py-2 text-white text-xs outline-none"
+          className="min-h-11 bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]"
         >
           <option value="movie">Movie</option>
           <option value="show">Show</option>
         </select>
         <button 
           onClick={add} 
-          className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
+          className="min-h-11 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" /> Add
         </button>
       </div>
 
       {active.length === 0 && (
-        <div className="text-center bg-slate-900/40 border border-slate-800/60 rounded-2xl py-10 px-4">
-          <Tv className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
-          <p className="text-slate-400 text-sm font-medium">Watchlist is empty.</p>
-          <p className="text-slate-500 text-xs mt-0.5">Queue up films and series for weekend movie nights.</p>
+        <div className="text-center bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl py-10 px-4">
+          <Tv className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+          <p className="text-ink-primary text-sm font-medium">Watchlist is empty.</p>
+          <p className="text-ink-muted text-xs mt-0.5">Queue up films and series for weekend movie nights.</p>
         </div>
       )}
 
       <div className="space-y-2">
         {unwatched.map(i => (
-          <div key={i.id} className="flex items-center gap-3 bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl px-4 py-3.5 shadow-md group">
+          <div key={i.id} className="flex items-center gap-3 bg-surface-card border border-line-subtle rounded-2xl px-4 py-3.5 shadow-sm group">
             <button 
               onClick={(e) => toggleWatched(i.id, e)} 
-              className="text-slate-500 hover:text-emerald-400 transition flex-shrink-0 focus-ring"
+              className="text-ink-muted hover:text-emerald-300 transition-colors flex-shrink-0 focus-ring"
               title="Mark as watched"
             >
               <Circle className="w-5 h-5" />
             </button>
             <div className="flex-1 min-w-0">
-              <div className="text-white text-sm font-semibold truncate">{i.title}</div>
-              <div className="text-slate-400 text-xs mt-0.5 flex items-center gap-2">
-                <span className="uppercase text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold">{i.type}</span>
+              <div className="text-ink-primary text-sm font-semibold truncate">{i.title}</div>
+              <div className="text-ink-muted text-xs mt-0.5 flex items-center gap-2 flex-wrap">
+                <span className="uppercase text-[10px] px-1.5 py-0.5 rounded bg-surface-subtle border border-line-subtle text-ink-secondary font-bold">{i.type}</span>
                 <span>Wants: {i.wantsToWatch.join(', ') || 'nobody yet'}</span>
               </div>
             </div>
             <button 
               onClick={() => toggleWant(i.id)} 
-              className={`text-xs px-3 py-1 rounded-xl border font-semibold transition active:scale-95 focus-ring ${
+              className={`min-h-9 text-xs px-3 py-1 rounded-xl border font-semibold transition active:scale-95 focus-ring shrink-0 ${
                 currentUser && i.wantsToWatch.includes(currentUser.name) 
-                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' 
-                  : 'border-slate-700 bg-slate-800/60 text-slate-400 hover:text-white'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-300' 
+                  : 'border-line-strong bg-surface-subtle text-ink-secondary hover:text-ink-primary'
               }`}
             >
               {currentUser && i.wantsToWatch.includes(currentUser.name) ? 'I Want In' : '+ Me Too'}
@@ -639,7 +645,8 @@ const WatchlistTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
             {isAdm && (
               <button 
                 onClick={() => del(i.id)} 
-                className="text-slate-500 hover:text-rose-400 transition p-1 opacity-60 group-hover:opacity-100 focus-ring"
+                aria-label="Delete watchlist item"
+                className="text-ink-muted hover:text-rose-300 transition p-1.5 opacity-75 sm:opacity-60 sm:group-hover:opacity-100 focus-ring"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -649,15 +656,15 @@ const WatchlistTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
 
         {watched.length > 0 && (
           <div className="space-y-2 pt-2">
-            <div className="text-slate-500 text-xs font-bold uppercase tracking-wider">Watched ({watched.length})</div>
+            <div className="text-ink-muted text-xs font-bold uppercase tracking-wider">Watched ({watched.length})</div>
             {watched.map(i => (
-              <div key={i.id} className="flex items-center gap-3 bg-slate-900/30 border border-slate-800/40 rounded-2xl px-4 py-2.5 opacity-60 hover:opacity-90 transition">
-                <button onClick={(e) => toggleWatched(i.id, e)} className="text-emerald-400 flex-shrink-0 focus-ring">
+              <div key={i.id} className="flex items-center gap-3 bg-surface-subtle/50 border border-line-subtle rounded-2xl px-4 py-2.5 transition-colors">
+                <button onClick={(e) => toggleWatched(i.id, e)} className="text-emerald-300 flex-shrink-0 focus-ring">
                   <CheckCircle2 className="w-5 h-5" />
                 </button>
-                <div className="flex-1 text-slate-400 text-sm line-through">{i.title}</div>
+                <div className="flex-1 text-ink-muted text-sm line-through">{i.title}</div>
                 {isAdm && (
-                  <button onClick={() => del(i.id)} className="text-slate-600 hover:text-rose-400 transition p-1 focus-ring">
+                  <button onClick={() => del(i.id)} aria-label="Delete watchlist item" className="text-ink-muted hover:text-rose-300 transition-colors p-1.5 focus-ring">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -707,21 +714,21 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
           onChange={e => setGameName(e.target.value)} 
           onKeyDown={e => e.key === 'Enter' && addGame()} 
           placeholder="Add a board game or video game title..." 
-          className="flex-1 bg-slate-900/80 border border-slate-800/80 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition" 
+          className="min-h-11 flex-1 bg-surface-subtle border border-line-strong rounded-xl px-4 py-2.5 text-ink-primary text-base sm:text-sm placeholder:text-ink-muted focus:border-amber-500 focus-ring transition-colors" 
         />
         <button 
           onClick={addGame} 
-          className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
+          className="min-h-11 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" /> Add Game
         </button>
       </div>
 
       {games.length === 0 && (
-        <div className="text-center bg-slate-900/40 border border-slate-800/60 rounded-2xl py-10 px-4">
-          <Gamepad2 className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-60" />
-          <p className="text-slate-400 text-sm font-medium">No games tracked yet.</p>
-          <p className="text-slate-500 text-xs mt-0.5">Track Catan, Mario Kart, Uno, or Scrabble champions.</p>
+        <div className="text-center bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl py-10 px-4">
+          <Gamepad2 className="w-8 h-8 text-ink-muted mx-auto mb-2 opacity-60" />
+          <p className="text-ink-primary text-sm font-medium">No games tracked yet.</p>
+          <p className="text-ink-muted text-xs mt-0.5">Track Catan, Mario Kart, Uno, or Scrabble champions.</p>
         </div>
       )}
 
@@ -732,33 +739,34 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
           g.scores.forEach(s => { if (!playerScores[s.player]) playerScores[s.player] = []; playerScores[s.player].push(s.score); });
           const leaders = Object.entries(playerScores).map(([p, sc]) => ({ p, best: Math.max(...sc) })).sort((a, b) => b.best - a.best);
           return (
-            <div key={g.id} className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl overflow-hidden shadow-md">
+            <div key={g.id} className="bg-surface-card border border-line-subtle rounded-2xl overflow-hidden shadow-sm">
               <div 
-                className="relative px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-800/40 transition select-none"
+                className="relative px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-subtle/60 transition-colors select-none"
               >
                 <button type="button" aria-label={g.name} aria-expanded={isExp} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => setExpandedGame(isExp ? null : g.id)} />
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
+                  <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
                     <Gamepad2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-white font-bold text-sm flex items-center gap-2">
+                    <div className="text-ink-primary font-bold text-sm flex items-center gap-2 flex-wrap">
                       {g.name}
                       {leaders.length > 0 && (
                         <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                          <Trophy className="w-3 h-3 text-amber-400" /> {leaders[0].p} ({leaders[0].best} pts)
+                          <Trophy className="w-3 h-3 text-amber-300" /> {leaders[0].p} ({leaders[0].best} pts)
                         </span>
                       )}
                     </div>
-                    <div className="text-slate-400 text-xs mt-0.5">{g.scores.length} match records logged</div>
+                    <div className="text-ink-muted text-xs mt-0.5">{g.scores.length} match records logged</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-amber-400 font-medium">{isExp ? 'Close' : 'Scoreboard'}</span>
+                  <span className="text-xs text-amber-300 font-medium">{isExp ? 'Close' : 'Scoreboard'}</span>
                   {isAdm && (
                     <button 
                       onClick={e => { e.stopPropagation(); delGame(g.id); }} 
-                      className="relative z-10 text-slate-500 hover:text-rose-400 transition p-1.5 focus-ring"
+                      aria-label="Remove game"
+                      className="relative z-10 text-ink-muted hover:text-rose-300 transition-colors p-1.5 focus-ring"
                       title="Remove game"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -767,12 +775,12 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
                 </div>
               </div>
               {isExp && (
-                <div className="border-t border-slate-800/80 bg-slate-900/40 px-4 py-3.5 space-y-3">
+                <div className="border-t border-line-subtle bg-surface-subtle/40 px-4 py-3.5 space-y-3">
                   <div className="flex gap-2 flex-wrap items-center">
                     <select 
                       value={scorePlayer} 
                       onChange={e => setScorePlayer(e.target.value)} 
-                      className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs outline-none"
+                      className="min-h-10 bg-surface-subtle border border-line-strong rounded-xl px-3 py-1.5 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                     >
                       {householdMembers.map(u => <option key={u.id} value={u.name}>{u.name}</option>)}
                     </select>
@@ -781,31 +789,31 @@ const GameNightTab: React.FC<{ isAdm: boolean; householdMembers: User[] }> = ({ 
                       value={scoreValue} 
                       onChange={e => setScoreValue(e.target.value)} 
                       placeholder="Score" 
-                      className="w-24 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs placeholder-slate-500 outline-none" 
+                      className="min-h-10 w-24 bg-surface-subtle border border-line-strong rounded-xl px-3 py-1.5 text-ink-primary text-base sm:text-xs placeholder:text-ink-muted focus-ring" 
                     />
                     <input 
                       type="date" 
                       value={scoreDate} 
                       onChange={e => setScoreDate(e.target.value)} 
-                      className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-white text-xs outline-none" 
+                      className="min-h-10 bg-surface-subtle border border-line-strong rounded-xl px-3 py-1.5 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]" 
                     />
                     <button 
                       onClick={() => addScore(g.id)} 
-                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-1.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring"
+                      className="min-h-10 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs px-4 py-1.5 rounded-xl transition shadow-md shadow-amber-500/20 active:scale-95 focus-ring"
                     >
                       Log Score
                     </button>
                   </div>
                   {leaders.length > 0 && (
                     <div className="space-y-1.5 pt-1">
-                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Leaderboard</div>
+                      <div className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">Leaderboard</div>
                       {leaders.map(({ p, best }, idx) => (
-                        <div key={p} className="flex justify-between items-center text-xs bg-slate-800/50 px-3 py-2 rounded-xl border border-slate-700/40">
-                          <span className="text-slate-200 font-semibold flex items-center gap-1.5">
-                            <span className="text-slate-500 font-mono text-[10px]">#{idx + 1}</span>
+                        <div key={p} className="flex justify-between items-center text-xs bg-surface-card px-3 py-2 rounded-xl border border-line-subtle">
+                          <span className="text-ink-primary font-semibold flex items-center gap-1.5">
+                            <span className="text-ink-muted font-mono text-[10px]">#{idx + 1}</span>
                             {p}
                           </span>
-                          <span className="text-amber-400 font-bold tabular-nums">{best} pts</span>
+                          <span className="text-amber-300 font-bold tabular-nums">{best} pts</span>
                         </div>
                       ))}
                     </div>

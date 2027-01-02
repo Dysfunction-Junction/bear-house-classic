@@ -39,6 +39,14 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/familyos/sections/FinanceHub.tsx`
 - `src/components/familyos/sections/TransactionReviewInbox.tsx`
 - `src/components/familyos/sections/ConnectBankGuide.tsx`
+- `src/components/familyos/Promises.tsx`
+- `src/components/familyos/RewardStore.tsx`
+- `src/components/familyos/LeaderboardWidget.tsx`
+- `src/components/familyos/sections/FamilyHub.tsx`
+- `src/components/familyos/sections/CoParentDeck.tsx`
+- `src/components/familyos/sections/KidsHub.tsx`
+- `src/components/familyos/sections/HomeMaintenance.tsx`
+- `src/components/familyos/sections/CarMaintenance.tsx`
 - `src/components/familyos/HermesChat.tsx`
 - `src/components/familyos/HermesPrivateCard.tsx`
 - `src/components/familyos/ThemeToggle.tsx`

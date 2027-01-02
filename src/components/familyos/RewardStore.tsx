@@ -95,16 +95,16 @@ const RewardStore: React.FC = () => {
       {streaksEnabled && <LeaderboardWidget />}
 
       <div>
-        <h2 className="text-base font-bold text-white mb-3 font-display">Squad Point Balances</h2>
+        <h2 className="text-base font-bold text-ink-primary mb-3 font-display">Squad Point Balances</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {householdMembers.map((m) => {
             const pts = balance[m.id] ?? 0;
             return (
-              <div key={m.id} className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
-                <span className={`w-3 h-3 rounded-full ${COLOR_DOT[m.color] || 'bg-slate-400'} ring-4 ring-white/5`} />
+              <div key={m.id} className="bg-surface-card border border-line-subtle rounded-2xl p-4 flex items-center gap-3.5 shadow-sm">
+                <span className={`w-3 h-3 rounded-full ${COLOR_DOT[m.color] || 'bg-slate-400'} ring-4 ring-black/5 dark:ring-white/5`} />
                 <div>
-                  <div className="text-sm font-bold text-white font-display">{m.name}</div>
-                  <div className="text-xs text-amber-400 font-mono font-semibold">{pts} pts</div>
+                  <div className="text-sm font-bold text-ink-primary font-display">{m.name}</div>
+                  <div className="text-xs text-amber-300 font-mono font-semibold">{pts} pts</div>
                 </div>
               </div>
             );
@@ -115,13 +115,13 @@ const RewardStore: React.FC = () => {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
-            <h2 className="text-lg font-bold text-white font-display">Reward Store</h2>
-            <p className="text-xs text-slate-400">Trade chore momentum for real rewards</p>
+            <h2 className="text-lg font-bold text-ink-primary font-display">Reward Store</h2>
+            <p className="text-xs text-ink-muted">Trade chore momentum for real rewards</p>
           </div>
           {currentUser && (
-            <div className="text-xs sm:text-sm text-slate-300 bg-white/5 border border-white/10 px-3.5 py-1.5 rounded-full">
-              Spendable: <span className="text-amber-400 font-bold font-mono">{mySpendable} pts</span>
-              {myPendingCost > 0 && <span className="text-slate-400 font-mono"> ({myPendingCost} pending)</span>}
+            <div className="text-xs sm:text-sm text-ink-secondary bg-surface-subtle border border-line-subtle px-3.5 py-1.5 rounded-full">
+              Spendable: <span className="text-amber-300 font-bold font-mono">{mySpendable} pts</span>
+              {myPendingCost > 0 && <span className="text-ink-muted font-mono"> ({myPendingCost} pending)</span>}
             </div>
           )}
         </div>
@@ -132,21 +132,21 @@ const RewardStore: React.FC = () => {
             return (
               <div
                 key={r.id}
-                className={`bg-gradient-to-br from-white/[0.04] to-white/[0.01] border rounded-3xl p-5 flex flex-col gap-3.5 shadow-xl transition-all duration-200 backdrop-blur-xl ${
-                  affordable ? 'border-white/10 hover:border-amber-400/40 hover:scale-[1.02]' : 'border-white/5 opacity-70'
+                className={`bg-surface-card border rounded-3xl p-5 flex flex-col gap-3.5 shadow-sm transition-colors ${
+                  affordable ? 'border-line-subtle hover:border-amber-500/40' : 'border-line-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
                     <Icon className="w-6 h-6" />
                   </div>
-                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
                     {r.cost} pts
                   </span>
                 </div>
                 <div className="flex-1">
-                  <div className="text-base font-bold text-white font-display">{r.title}</div>
-                  <div className="text-xs text-slate-400 mt-0.5">
+                  <div className="text-base font-bold text-ink-primary font-display">{r.title}</div>
+                  <div className="text-xs text-ink-muted mt-0.5">
                     {affordable ? 'Available to claim now!' : `Need ${r.cost - mySpendable} more pts`}
                   </div>
                 </div>
@@ -154,10 +154,10 @@ const RewardStore: React.FC = () => {
                   size="sm"
                   disabled={!affordable || !currentUser}
                   onClick={() => setRequestModal(r)}
-                  className={`w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm transition active:scale-[0.98] ${
+                  className={`min-h-10 w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm transition active:scale-[0.98] ${
                     affordable
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                      : 'bg-white/5 text-slate-500 border border-white/5'
+                      ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-md shadow-amber-500/20'
+                      : 'bg-surface-subtle text-ink-muted border border-line-subtle'
                   }`}
                 >
                   {affordable ? 'Claim Reward' : 'Keep Earning'}
@@ -170,15 +170,15 @@ const RewardStore: React.FC = () => {
 
       {isAdm && pending.length > 0 && (
         <div>
-          <h2 className="text-base font-bold text-white mb-3 font-display">Pending Requests</h2>
+          <h2 className="text-base font-bold text-ink-primary mb-3 font-display">Pending Requests</h2>
           <div className="space-y-2.5">
             {pending.map((r) => (
-              <div key={r.id} className="bg-white/[0.03] border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-lg">
+              <div key={r.id} className="bg-surface-card border border-amber-500/35 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
                 <div>
-                  <div className="text-sm text-slate-200">
-                    <span className="font-bold text-white">{r.memberName}</span> wants <span className="text-amber-400 font-bold">{r.rewardTitle}</span>
+                  <div className="text-sm text-ink-secondary">
+                    <span className="font-bold text-ink-primary">{r.memberName}</span> wants <span className="text-amber-300 font-bold">{r.rewardTitle}</span>
                   </div>
-                  <div className="text-xs text-slate-400 font-mono mt-0.5">{r.cost} pts</div>
+                  <div className="text-xs text-ink-muted font-mono mt-0.5">{r.cost} pts</div>
                 </div>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => handleResolve(r.id, 'denied')}>Deny</Button>
@@ -192,14 +192,14 @@ const RewardStore: React.FC = () => {
 
       {isAdm && history.length > 0 && (
         <div>
-          <h2 className="text-lg font-semibold mb-3">Redemption history</h2>
+          <h2 className="text-lg font-semibold text-ink-primary mb-3">Redemption history</h2>
           <div className="space-y-1.5 max-h-64 overflow-y-auto">
             {history.map((r) => (
-              <div key={r.id} className="text-sm flex items-center justify-between gap-3 px-3 py-2 bg-slate-900/60 border border-slate-800 rounded-lg">
-                <div className="text-slate-300">
+              <div key={r.id} className="text-sm flex items-center justify-between gap-3 px-3 py-2 bg-surface-subtle/60 border border-line-subtle rounded-lg">
+                <div className="text-ink-secondary">
                   {r.memberName} — {r.rewardTitle} ({r.cost} pts)
                 </div>
-                <span className={`text-xs font-medium ${r.status === 'approved' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                <span className={`text-xs font-medium ${r.status === 'approved' ? 'text-emerald-300' : 'text-rose-300'}`}>
                   {r.status}
                 </span>
               </div>
@@ -213,7 +213,7 @@ const RewardStore: React.FC = () => {
           <DialogHeader>
             <DialogTitle>Request "{requestModal?.title}"?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-ink-muted">
             This will send a request to a parent for approval. {requestModal?.cost} points will be
             held until they respond.
           </p>
