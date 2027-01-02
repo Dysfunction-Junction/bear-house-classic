@@ -19,19 +19,19 @@ export function FeatureSwitchboardPanel() {
   return (
     <div className="space-y-6">
       {/* Panel Header */}
-      <div className="flex items-center justify-between p-4 rounded-xl border border-indigo-500/20 bg-indigo-950/20">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-indigo-600/20 text-indigo-400">
+          <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-300">
             <Sliders className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-semibold text-white text-base flex items-center gap-2">
+            <h3 className="font-semibold font-display text-ink-primary text-base flex items-center gap-2 flex-wrap">
               Feature Switchboard
-              <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-normal">
+              <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-normal">
                 Live Sync
               </span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               Safely enable or disable modular household features. Changes sync immediately across all family devices.
             </p>
           </div>
@@ -40,7 +40,7 @@ export function FeatureSwitchboardPanel() {
         <button
           onClick={resetFlags}
           title="Reset all feature flags to recommended defaults"
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-700/60 text-slate-300 hover:bg-slate-700 hover:text-white transition"
+          className="min-h-9 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-surface-subtle border border-line-strong text-ink-secondary hover:bg-surface-elevated hover:text-ink-primary transition focus-ring"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Reset Defaults
@@ -54,22 +54,22 @@ export function FeatureSwitchboardPanel() {
           if (categoryMetas.length === 0) return null;
 
           return (
-            <div key={cat} className="rounded-xl border border-slate-700 overflow-hidden bg-slate-900/60">
-              <div className="px-4 py-2.5 bg-slate-800/80 border-b border-slate-700/80 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{cat}</span>
+            <div key={cat} className="rounded-xl border border-line-subtle overflow-hidden bg-surface-card">
+              <div className="px-4 py-2.5 bg-surface-subtle border-b border-line-subtle flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{cat}</span>
                   {cat === 'Co-Parenting' && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 font-medium">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-medium">
                       Optional Add-On
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-ink-muted">
                   {categoryMetas.filter((m) => flags[m.key]).length}/{categoryMetas.length} active
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-800">
+              <div className="divide-y divide-line-subtle">
                 {categoryMetas.map((meta) => {
                   const isEnabled = !!flags[meta.key];
 
@@ -81,31 +81,29 @@ export function FeatureSwitchboardPanel() {
                       tabIndex={0}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleToggle(meta.key); } }}
                       onClick={() => handleToggle(meta.key)}
-                      className={`flex items-center justify-between p-4 cursor-pointer transition hover:bg-slate-800/40 ${
-                        isEnabled ? '' : 'opacity-70'
-                      }`}
+                      className="flex items-center justify-between p-4 cursor-pointer transition hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500"
                     >
                       <div className="pr-4 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-white">{meta.label}</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-medium text-ink-primary">{meta.label}</span>
                           {isEnabled ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">
                               ENABLED
                             </span>
                           ) : (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 font-mono">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-subtle text-ink-muted border border-line-subtle font-mono">
                               OFF
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-400 leading-normal">{meta.description}</p>
+                        <p className="text-xs text-ink-muted leading-normal">{meta.description}</p>
                       </div>
 
                       <div className="flex-shrink-0">
                         {isEnabled ? (
-                          <ToggleRight className="w-8 h-8 text-indigo-400 hover:text-indigo-300 transition" />
+                          <ToggleRight className="w-8 h-8 text-indigo-300 transition" />
                         ) : (
-                          <ToggleLeft className="w-8 h-8 text-slate-600 hover:text-slate-500 transition" />
+                          <ToggleLeft className="w-8 h-8 text-ink-muted transition" />
                         )}
                       </div>
                     </div>

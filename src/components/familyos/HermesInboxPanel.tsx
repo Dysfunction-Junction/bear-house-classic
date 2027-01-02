@@ -56,29 +56,29 @@ export function HermesInboxPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-slate-700 overflow-hidden">
-      <div className="flex items-center gap-2 px-4 py-3 bg-slate-900">
-        <Mail className="w-4 h-4 text-amber-400" />
-        <span className="font-semibold text-white text-sm">Forwarding inbox</span>
-        <span className="ml-auto text-xs text-slate-500">owner-only mail</span>
+    <div className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-3 bg-surface-subtle border-b border-line-subtle">
+        <Mail className="w-4 h-4 text-amber-300" />
+        <span className="font-semibold text-ink-primary text-sm">Forwarding inbox</span>
+        <span className="ml-auto text-xs text-ink-muted">owner-only mail</span>
       </div>
-      <div className="p-4 space-y-3 text-sm text-slate-300">
+      <div className="p-4 space-y-3 text-sm text-ink-secondary">
         <p>
           Forward bills, school mail, and invites to this address. Hermes reads them overnight
           and puts the useful bits on your morning card. The raw email is not kept.
         </p>
         {address && enabled ? (
-          <p className="font-mono text-xs break-all text-white">{address}</p>
+          <p className="bg-surface-subtle border border-line-subtle rounded px-2.5 py-1.5 font-mono text-xs break-all text-ink-primary">{address}</p>
         ) : (
-          <p className="text-slate-400">Forwarding is off.</p>
+          <p className="text-ink-muted">Forwarding is off.</p>
         )}
-        {error && <p className="text-rose-300">{error}</p>}
+        {error && <p role="alert" className="text-rose-300">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => void run(enabled ? 'disable' : 'enable')}
-            className="px-3 py-1.5 rounded-md bg-amber-600 text-white text-xs disabled:opacity-50"
+            className="min-h-9 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs disabled:opacity-50 transition focus-ring"
           >
             {enabled ? 'Turn off' : 'Turn on'}
           </button>
@@ -87,7 +87,7 @@ export function HermesInboxPanel() {
               type="button"
               disabled={busy}
               onClick={() => void run('rotate')}
-              className="px-3 py-1.5 rounded-md border border-slate-600 text-xs disabled:opacity-50"
+              className="min-h-9 px-3 py-1.5 rounded-lg border border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary text-xs disabled:opacity-50 transition focus-ring"
             >
               New address
             </button>

@@ -41,19 +41,19 @@ export function WebhookTokenControl() {
           type="button"
           onClick={rotate}
           disabled={busy}
-          className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+          className="min-h-9 text-xs px-3 py-1.5 rounded-lg bg-surface-elevated border border-line-strong text-ink-primary hover:bg-surface-subtle disabled:opacity-50 focus-ring"
         >
           {hasToken ? 'Rotate webhook token' : 'Generate webhook token'}
         </button>
-        {hasToken === false && !token && <span className="text-xs text-slate-500">No token set yet.</span>}
+        {hasToken === false && !token && <span className="text-xs text-ink-muted">No token set yet.</span>}
       </div>
       {token && (
         <div className="text-xs">
           <p className="text-amber-300 mb-1">Copy this now. It will not be shown again.</p>
-          <code className="block break-all bg-slate-950 px-2 py-1.5 rounded select-all">{token}</code>
+          <code className="block break-all bg-surface-subtle border border-line-subtle text-ink-primary px-2 py-1.5 rounded select-all">{token}</code>
         </div>
       )}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
     </div>
   );
 }

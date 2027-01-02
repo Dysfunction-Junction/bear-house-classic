@@ -58,16 +58,16 @@ function CopyButton({ text }: { text: string }) {
     }).catch(() => setCopied(false));
   };
   return (
-    <button onClick={copy} className="ml-2 p-1 rounded text-slate-400 hover:text-white transition flex-shrink-0">
-      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+    <button onClick={copy} aria-label="Copy to clipboard" className="min-h-8 min-w-8 inline-flex items-center justify-center ml-2 p-1 rounded-lg text-ink-muted hover:text-ink-primary transition flex-shrink-0 focus-ring">
+      {copied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
     </button>
   );
 }
 
 function CodeRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between bg-slate-950 rounded px-3 py-2 gap-2">
-      <span className="text-xs text-slate-400 flex-shrink-0 w-28">{label}</span>
+    <div className="flex items-center justify-between bg-surface-subtle border border-line-subtle rounded px-3 py-2 gap-2">
+      <span className="text-xs text-ink-muted flex-shrink-0 w-28">{label}</span>
       <span className="text-xs text-emerald-300 font-mono truncate flex-1">{value}</span>
       <CopyButton text={value} />
     </div>
@@ -77,9 +77,9 @@ function CodeRow({ label, value }: { label: string; value: string }) {
 function EnvRow({ name, value, placeholder }: { name: string; value?: string; placeholder?: string }) {
   const val = value || `YOUR_${name}_HERE`;
   return (
-    <div className="flex items-center gap-2 bg-slate-950 rounded px-3 py-2">
+    <div className="flex items-center gap-2 bg-surface-subtle border border-line-subtle rounded px-3 py-2">
       <span className="text-xs text-amber-300 font-mono flex-shrink-0">{name}</span>
-      <span className="text-xs text-slate-500 truncate flex-1">{placeholder || val}</span>
+      <span className="text-xs text-ink-muted truncate flex-1">{placeholder || val}</span>
       <CopyButton text={`npx vercel env add ${name}`} />
     </div>
   );
@@ -198,20 +198,22 @@ function InviteMemberForm({ onInvited }: { onInvited: () => void }) {
   };
 
   return (
-    <div className="bg-slate-900 rounded-lg p-4 space-y-2 mt-3">
-      <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Invite a member</div>
+    <div className="bg-surface-card border border-line-subtle rounded-xl p-4 space-y-2 mt-3">
+      <div className="text-xs text-ink-muted uppercase tracking-wide font-medium mb-1">Invite a member</div>
       <div className="grid grid-cols-2 gap-2">
         <input
+          aria-label="Member name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Name"
-          className="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-white placeholder-slate-500 outline-none"
+          className="bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted outline-none focus-ring"
           disabled={submitting}
         />
         <select
+          aria-label="Member role"
           value={role}
           onChange={(e) => setRole(e.target.value as 'admin' | 'child')}
-          className="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-white outline-none"
+          className="bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-sm text-ink-primary outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
           disabled={submitting}
         >
           <option value="child">Child</option>
@@ -219,53 +221,54 @@ function InviteMemberForm({ onInvited }: { onInvited: () => void }) {
         </select>
       </div>
       <input
+        aria-label="Member email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Email"
         type="email"
-        className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-white placeholder-slate-500 outline-none"
+        className="w-full bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted outline-none focus-ring"
         disabled={submitting}
       />
       {role === 'child' && (
-        <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 text-[11px] text-slate-400 space-y-2">
-          <div className="font-semibold text-slate-300 flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-amber-400" />
+        <div className="bg-surface-subtle border border-line-subtle rounded-lg p-3 text-[11px] text-ink-muted space-y-2">
+          <div className="font-semibold text-ink-primary flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-amber-300" />
             Parental Consent & Privacy Notice
           </div>
           <p>
             Hot Mess Express is designed with the Children's Online Privacy Protection Act (COPPA) in mind. We collect minimal child data, never sell personal information, and restrict account permissions by default.
           </p>
-          <label className="flex items-start gap-2 cursor-pointer select-none text-slate-300 font-medium pt-1">
+          <label className="flex items-start gap-2 cursor-pointer select-none text-ink-secondary font-medium pt-1">
             <input
               type="checkbox"
               checked={coppaConfirmed}
               onChange={(e) => setCoppaConfirmed(e.target.checked)}
-              className="mt-0.5 rounded border-slate-700 bg-slate-900 text-amber-500 focus:ring-amber-500"
+              className="mt-0.5 rounded border-line-strong accent-amber-500 focus-ring"
             />
             <span>
               I affirm that I am the parent or legal guardian of this child ({name.trim() || 'child'}) and consent to their account creation under the COPPA Child Privacy Policy.
             </span>
           </label>
           {consentSessionId ? (
-            <p className="text-emerald-400 text-xs mt-2">Card verified. You can send the invite.</p>
+            <p role="status" className="text-emerald-300 text-xs mt-2">Card verified. You can send the invite.</p>
           ) : (
             <button
               type="button"
               onClick={startVerification}
               disabled={submitting || !coppaConfirmed}
-              className="mt-2 text-xs bg-amber-600/80 hover:bg-amber-500 disabled:opacity-50 text-white rounded-lg px-3 py-2 transition"
+              className="min-h-9 mt-2 text-xs bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-semibold rounded-lg px-3 py-2 transition focus-ring"
             >
               Verify with your card (temporary $0.50 hold, never charged)
             </button>
           )}
         </div>
       )}
-      {error && <p className="text-rose-400 text-xs">{error}</p>}
-      {notice && <p className="text-emerald-400 text-xs">{notice}</p>}
+      {error && <p role="alert" className="text-rose-300 text-xs">{error}</p>}
+      {notice && <p role="status" className="text-emerald-300 text-xs">{notice}</p>}
       <button
         onClick={invite}
         disabled={submitting || (role === 'child' && (!coppaConfirmed || !consentSessionId))}
-        className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition"
+        className="min-h-10 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-black font-semibold text-sm px-4 py-2 rounded-lg transition focus-ring"
       >
         {submitting ? 'Sending…' : 'Send invite'}
       </button>

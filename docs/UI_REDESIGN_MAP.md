@@ -69,6 +69,24 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/familyos/HistoryModal.tsx`
 - `src/components/familyos/WelcomeBackModal.tsx`
 - `src/components/familyos/SettingsModal.tsx`
+- `src/components/familyos/BillingPanel.tsx`
+- `src/components/familyos/ClassroomPanel.tsx`
+- `src/components/familyos/CoParentAddressForm.tsx`
+- `src/components/familyos/CoParentingPanel.tsx`
+- `src/components/familyos/FeatureSwitchboardPanel.tsx`
+- `src/components/familyos/GmailIntegrationPanel.tsx`
+- `src/components/familyos/GoogleHomeCard.tsx`
+- `src/components/familyos/HermesDevicePlaces.tsx`
+- `src/components/familyos/HermesDeviceWatch.tsx`
+- `src/components/familyos/HermesFeedsPanel.tsx`
+- `src/components/familyos/HermesInboxPanel.tsx`
+- `src/components/familyos/HermesModelPanel.tsx`
+- `src/components/familyos/HermesShareTarget.tsx`
+- `src/components/familyos/HouseholdAiKeysPanel.tsx`
+- `src/components/familyos/HouseholdHAPanel.tsx`
+- `src/components/familyos/MemoryReviewList.tsx`
+- `src/components/familyos/WeatherWidget.tsx`
+- `src/components/familyos/WebhookTokenControl.tsx`
 - `src/lib/bulletinBoard.ts` (note paper colors)
 - `src/components/calm-reply/CalmReplyModal.tsx`, `src/components/calm-reply/CalmReplyChecker.tsx`
 - `src/pages/Privacy.tsx`, `src/pages/Terms.tsx`

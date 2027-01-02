@@ -57,11 +57,11 @@ export function BillingPanel() {
   };
 
   return (
-    <div className="bg-slate-900 rounded-xl border border-slate-700 p-4 space-y-3">
-      <div className="flex items-center gap-2 text-sm font-medium text-white">
-        <CreditCard className="w-4 h-4 text-emerald-400" /> Billing
+    <div className="bg-surface-card rounded-xl border border-line-subtle p-4 space-y-3">
+      <div className="flex items-center gap-2 text-sm font-medium text-ink-primary">
+        <CreditCard className="w-4 h-4 text-emerald-300" /> Billing
       </div>
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-ink-muted">
         {seats === null
           ? 'Loading…'
           : `${seats} member${seats === 1 ? '' : 's'} (${extraSeats} extra seat${extraSeats === 1 ? '' : 's'} beyond the included 3)`}
@@ -69,7 +69,7 @@ export function BillingPanel() {
       <button
         onClick={openBillingPortal}
         disabled={loading}
-        className="text-xs bg-slate-800 hover:bg-slate-700 text-white rounded px-3 py-1.5 disabled:opacity-50"
+        className="min-h-9 text-xs bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary font-medium rounded-lg px-3 py-1.5 disabled:opacity-50 transition focus-ring"
       >
         {loading ? 'Opening…' : 'Manage Billing'}
       </button>
