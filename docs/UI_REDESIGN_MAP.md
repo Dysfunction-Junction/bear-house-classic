@@ -90,6 +90,20 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/lib/bulletinBoard.ts` (note paper colors)
 - `src/components/calm-reply/CalmReplyModal.tsx`, `src/components/calm-reply/CalmReplyChecker.tsx`
 - `src/pages/Privacy.tsx`, `src/pages/Terms.tsx`
+- `src/App.tsx` (loading screen)
+- `src/pages/Setup.tsx`
+- `src/pages/BillingLocked.tsx`
+- `src/pages/GoogleHomeLink.tsx`
+- `src/pages/CalmReply.tsx`
+- `src/pages/NotFound.tsx`
+- `src/pages/Login.tsx` (unified with `surface-*`/`ink-*`/`line-*`; `landing.css` import removed)
+- `src/pages/Welcome.tsx`
+- `src/components/welcome/Hero.tsx`
+- `src/components/welcome/FeatureGrid.tsx`
+- `src/components/welcome/FamilyRoles.tsx`
+- `src/components/welcome/AppMockupShowcase.tsx` (always-dark bezels, viewfinder & KidRoom theme cards preserved)
+- `src/components/familyos/LandingDemoCard.tsx`
+- `src/components/familyos/LandingPhoneMockup.tsx` (always-dark bezel preserved)
 
 ## 2. Live UI Map (Read/Edit Only What Is Mounted)
 **App Shell & Bento Grid**
@@ -108,8 +122,8 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - Arcade: `src/components/familyos/arcade/` (`ArcadeHub.tsx`, `CosmicClutterGame.tsx`, `PantryChomperGame.tsx`, `SockPythonGame.tsx`).
 
 **Public & Auth Pages (`src/pages/`)**
-- `Welcome.tsx` + `src/components/welcome/{Hero,AppMockupShowcase,FeatureGrid,FamilyRoles}.tsx` (`/` and `/welcome`, currently `#090D16` dark).
-- `Login.tsx` + `src/styles/landing.css` (`/login`, separate warm-cream `.bh-landing` theme — align with `Welcome.tsx` if unifying marketing/auth).
+- `Welcome.tsx` + `src/components/welcome/{Hero,AppMockupShowcase,FeatureGrid,FamilyRoles}.tsx` (`/` and `/welcome`, migrated to semantic `surface-*`/`ink-*`/`line-*` tokens).
+- `Login.tsx` (`/login`, unified onto semantic `surface-*`/`ink-*`/`line-*` tokens; no longer imports `src/styles/landing.css`).
 - `Setup.tsx`, `BillingLocked.tsx`, `CalmReply.tsx` (+ `src/components/calm-reply/*`), `GoogleHomeLink.tsx`, `NotFound.tsx`, `Privacy.tsx`, `Terms.tsx`.
 
 **Kept `src/components/ui/` Primitives (18 files)**

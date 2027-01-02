@@ -25,25 +25,25 @@ const GoogleHomeLinkPage: React.FC<{ params: GoogleHomeLinkParams }> = ({ params
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 space-y-4 text-center">
-        <Home className="w-8 h-8 text-amber-400 mx-auto" />
-        <h1 className="text-white text-lg font-semibold">Link FamilyOS to Google Home</h1>
+    <div className="min-h-screen bg-surface-canvas text-ink-primary flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface-card border border-line-strong rounded-2xl p-6 space-y-4 text-center shadow-sm">
+        <Home className="w-8 h-8 text-amber-300 mx-auto" />
+        <h1 className="text-ink-primary font-display text-lg font-semibold">Link FamilyOS to Google Home</h1>
         {isAdult ? (
           <>
-            <p className="text-slate-400 text-sm">
-              Signed in as <span className="text-white">{currentUser?.name}</span>. Google Assistant will be able to see and control this household&rsquo;s smart-home devices.
+            <p className="text-ink-muted text-sm">
+              Signed in as <span className="text-ink-primary font-medium">{currentUser?.name}</span>. Google Assistant will be able to see and control this household&rsquo;s smart-home devices.
             </p>
-            {error && <div className="text-xs text-rose-300 bg-rose-950/40 rounded px-3 py-2">{error}</div>}
+            {error && <div role="alert" className="text-xs text-rose-300 bg-rose-500/15 border border-rose-500/35 rounded-lg px-3 py-2">{error}</div>}
             <div className="flex gap-2">
-              <button disabled={busy} onClick={() => answer(true)} className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm rounded-lg px-3 py-2 disabled:opacity-50">Cancel</button>
-              <button disabled={busy} onClick={() => answer(false)} className="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm rounded-lg px-3 py-2 disabled:opacity-50">{busy ? 'Linking…' : 'Allow'}</button>
+              <button type="button" disabled={busy} onClick={() => answer(true)} className="min-h-10 flex-1 bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary text-sm rounded-lg px-3 py-2 disabled:opacity-50 transition focus-ring">Cancel</button>
+              <button type="button" disabled={busy} onClick={() => answer(false)} className="min-h-10 flex-1 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-sm rounded-lg px-3 py-2 disabled:opacity-50 transition focus-ring">{busy ? 'Linking…' : 'Allow'}</button>
             </div>
           </>
         ) : (
           <>
-            <p className="text-slate-400 text-sm">Only a parent (admin) account can link Google Home. Ask a parent to do this from their own account.</p>
-            <button onClick={() => { clearPendingLink(); window.location.href = '/'; }} className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm rounded-lg px-4 py-2">Back to FamilyOS</button>
+            <p className="text-ink-muted text-sm">Only a parent (admin) account can link Google Home. Ask a parent to do this from their own account.</p>
+            <button type="button" onClick={() => { clearPendingLink(); window.location.href = '/'; }} className="min-h-10 bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary text-sm rounded-lg px-4 py-2 transition focus-ring">Back to FamilyOS</button>
           </>
         )}
       </div>
