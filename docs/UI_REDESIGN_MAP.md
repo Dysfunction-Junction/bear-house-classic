@@ -1,7 +1,7 @@
 # UI Redesign Map (Codex Quick Context)
 
 Read this file + `AGENTS.md` + the last 20 lines of `LEDGER.md`. Skip repo-wide discovery scans.
-Branch: `feat/ui-redesign-prep` (34 zero-reference dead UI files already removed; semantic shell tokens added).
+Branch: `feat/smart-stack-home` (Option C Hermes Stack home screen built on top of merged PR #150 `4c6cd8f`).
 
 ## 1. Semantic Theme Tokens (`src/index.css` + `tailwind.config.ts`)
 Prefer these classes for Light + Dark parity instead of `#090D16`, `bg-slate-900/950`, or `text-white` on neutral surfaces:
@@ -113,9 +113,10 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 **App Shell & Bento Grid**
 - `src/App.tsx` — auth states (`loading`, `signed_out`, `needs_setup`, `ready`), routes, `AuthedApp`.
 - `src/components/AppLayout.tsx` — sticky header, search, Brain Battery pill, sync status pill/banners, admin Held Edits banner, Kids World toggle, Bulletin / Calm Reply / `Stack`/`Grid` toggle / History / Settings (admin) / Sign Out, default `<HermesStackShell />` or `<BentoGridShell />`, lazy `<HermesChat hideLauncher={homeView === 'stack'} />` + modals.
-- `src/components/smart-stack/HermesStackShell.tsx` — Option C anticipatory Smart Stack home screen (`src/lib/smartStack.ts`), 1-line Hermes whisper, layered deck (`Done ✓` / `Later →` / clickable `Up next:`), Handled Today pills, Quick-Hub pills, docked bottom composer (`familyos:open-hermes` + `ChoreScanner`), and shared `<BentoModuleModals />`.
+- `src/components/smart-stack/HermesStackShell.tsx` — Option C anticipatory Smart Stack home screen (`src/lib/smartStack.ts`, keyed by `currentUser?.id` in `AppLayout`), 1-line Hermes whisper, layered deck (`z-10` front card first in DOM for Tab order, `z-[2]` clickable `Up next:`, `z-[1]` depth layer, `Done ✓` / `Undo` / `Later →`), Handled Today pills, Quick-Hub pills, docked bottom composer (`familyos:open-hermes` + `ChoreScanner`), and shared `<BentoModuleModals />`.
+- `src/lib/smartStack.ts` — deterministic $0 offline moment engine (non-seeding pet/bulletin reads, role-gated bills/shared+private expenses/custody/appointments/medications, AM/PM & UTC-midnight date parsing, `isAllDay` appointments, 60-min med double-dose confirm with fresh re-read/timestamp, 2-hr pet guard, idempotent task/promise/activity undo with point reversal & clamping, word-boundary offline queries).
 - `src/components/bento/BentoGridShell.tsx` — 12-col grid (6 core cards: `household`, `quality`, `hermes-chat`, `pantry-shopping`, `kids`, `finance` [adults-only] + flag-gated `custody`), Site Map Directory (`src/lib/appMap.ts`), and shared `<BentoModuleModals />`.
-- `src/components/bento/BentoCard.tsx`, `BentoExpandedModal.tsx` (mobile bottom sheet), `BentoModuleModals.tsx`, `BentoGridContext.tsx`.
+- `src/components/bento/BentoCard.tsx`, `BentoExpandedModal.tsx` (mobile bottom sheet, context-neutral `Back`/`Close`), `BentoModuleModals.tsx` (unified `validateTriadScopeAccess` + `isAdult` + `custodyEnabled` DOM omission), `BentoGridContext.tsx`.
 - `src/components/bento/modules/` — `BentoHermesChat.tsx`, `BentoCustody.tsx`, `BentoLegalPrivacy.tsx`, `BentoLegalTerms.tsx`.
 
 **Mounted Feature Modules (`src/components/familyos/`)**
