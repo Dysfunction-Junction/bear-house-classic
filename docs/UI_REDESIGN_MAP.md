@@ -47,6 +47,9 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/familyos/sections/KidsHub.tsx`
 - `src/components/familyos/sections/HomeMaintenance.tsx`
 - `src/components/familyos/sections/CarMaintenance.tsx`
+- `src/components/familyos/sections/CustodyCalendar.tsx`
+- `src/components/familyos/sections/HealthHub.tsx`
+- `src/components/familyos/sections/BiffToneCheckModal.tsx` (wraps `CalmReplyModal`)
 - `src/components/familyos/HermesChat.tsx`
 - `src/components/familyos/HermesPrivateCard.tsx`
 - `src/components/familyos/ThemeToggle.tsx`

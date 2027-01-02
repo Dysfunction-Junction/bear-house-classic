@@ -257,17 +257,17 @@ export const CustodyCalendar: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+      <div className="bg-surface-card border border-line-subtle rounded-2xl p-5 shadow-sm dark:shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase font-bold tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs uppercase font-bold tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md">
                 Co-Parenting Logistics
               </span>
-              <span className="text-xs text-slate-500">Pattern: {schedule.pattern}</span>
+              <span className="text-xs text-ink-muted">Pattern: {schedule.pattern}</span>
             </div>
-            <h2 className="text-2xl font-black text-white mt-1">Custody Calendar & Swaps</h2>
-            <p className="text-sm text-slate-400 mt-0.5">
+            <h2 className="text-2xl font-black font-display text-ink-primary mt-1">Custody Calendar & Swaps</h2>
+            <p className="text-sm text-ink-muted mt-0.5">
               One kid, two houses, one life. Keep transitions predictable and drama-free.
             </p>
           </div>
@@ -283,7 +283,7 @@ export const CustodyCalendar: React.FC = () => {
                     setShowSwapModal(true);
                     setSwapError('');
                   }}
-                  className="flex items-center gap-1.5 bg-emerald-600/25 hover:bg-emerald-600/35 text-emerald-300 font-semibold px-3 py-2 rounded-xl text-xs border border-emerald-500/40 active:scale-95 transition"
+                  className="min-h-10 flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-semibold px-3 py-2 rounded-xl text-xs border border-emerald-500/35 active:scale-95 transition focus-ring"
                   title="Offer childcare coverage under Rule of First Choice"
                 >
                   <Shield className="w-3.5 h-3.5" /> First Choice
@@ -295,13 +295,13 @@ export const CustodyCalendar: React.FC = () => {
                   setShowSwapModal(true);
                   setSwapError('');
                 }}
-                className="flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition"
+                className="min-h-10 flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition focus-ring"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" /> Request Swap
               </button>
               <button
                 onClick={openConfigModal}
-                className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700 active:scale-95 transition"
+                className="min-h-10 flex items-center gap-1.5 bg-surface-subtle hover:bg-surface-elevated text-ink-primary font-semibold px-3 py-2 rounded-xl text-xs border border-line-strong active:scale-95 transition focus-ring"
               >
                 <Settings className="w-3.5 h-3.5" /> Schedule Settings
               </button>
@@ -311,17 +311,18 @@ export const CustodyCalendar: React.FC = () => {
 
         {/* Child Filter (if multiple children exist) */}
         {childrenList.length > 0 && (
-          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800/80">
-            <span className="text-xs text-slate-400 font-medium">Child Schedule:</span>
+          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-line-subtle">
+            <span className="text-xs text-ink-muted font-medium">Child Schedule:</span>
             <div className="flex gap-1 overflow-x-auto">
               {['All', ...childrenList].map((name) => (
                 <button
                   key={name}
                   onClick={() => setSelectedChildFilter(name)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                  aria-pressed={selectedChildFilter === name}
+                  className={`min-h-8 px-2.5 py-1 rounded-lg text-xs whitespace-nowrap transition focus-ring ${
                     selectedChildFilter === name
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-amber-500 text-black font-bold'
+                      : 'bg-surface-subtle text-ink-secondary hover:text-ink-primary border border-line-subtle font-semibold'
                   }`}
                 >
                   {name === 'All' ? 'All Children' : name}
@@ -333,27 +334,27 @@ export const CustodyCalendar: React.FC = () => {
 
         {/* Tonight's Status & Metrics */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 flex items-center gap-3">
+          <div className="bg-surface-subtle border border-line-subtle rounded-xl p-3 flex items-center gap-3">
             <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg ${
+              className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg flex-shrink-0 ${
                 tonightHouse === 'primary'
-                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                  : 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30'
+                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                  : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
               }`}
             >
               <Home className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+              <div className="text-[10px] uppercase font-bold text-ink-muted tracking-wider">
                 {tonightDetails.isSplitDay ? 'Today & Tonight (Split Day)' : 'Tonight'}
               </div>
-              <div className="text-sm font-bold text-white truncate">
+              <div className="text-sm font-bold text-ink-primary truncate">
                 {tonightDetails.isSplitDay
                   ? `${schedule.primaryParentName} (School & Bed) · ${schedule.secondaryParentName} (After-School)`
                   : tonightDetails.summaryLabel}
               </div>
               <div className="text-[11px] text-amber-300 flex items-center gap-1 truncate">
-                <Clock className="w-3 h-3 text-amber-400 flex-shrink-0" />
+                <Clock className="w-3 h-3 text-amber-300 flex-shrink-0" />
                 {tonightDetails.isSplitDay
                   ? `Handoff: ${tonightDetails.afterSchoolHandoff?.endTime || '19:30'} to ${schedule.primaryParentName}`
                   : `Transition: ${schedule.transitionTime}`}
@@ -361,26 +362,26 @@ export const CustodyCalendar: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
-            <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider flex items-center justify-between">
+          <div className="bg-surface-subtle border border-line-subtle rounded-xl p-3">
+            <div className="text-[10px] uppercase font-bold text-ink-muted tracking-wider flex items-center justify-between gap-2">
               <span>Next {viewDays} Days Split</span>
               {metrics.splitDaysCount ? (
-                <span className="text-amber-400 font-semibold">{metrics.splitDaysCount} split days</span>
+                <span className="text-amber-300 font-semibold">{metrics.splitDaysCount} split days</span>
               ) : null}
             </div>
-            <div className="text-sm font-bold text-white mt-0.5 truncate">
+            <div className="text-sm font-bold text-ink-primary mt-0.5 truncate">
               {metrics.primary} overnights ({metrics.primaryPercent}%) · {metrics.secondary} overnights ({metrics.secondaryPercent}%)
             </div>
             {metrics.secondaryAfterSchoolVisits ? (
-              <div className="text-[10px] text-indigo-300/90 mt-0.5 font-medium truncate">
-                + {metrics.secondaryAfterSchoolVisits} after-school visits with {schedule.secondaryParentName} (till 7:30 PM)
+              <div className="text-[10px] text-indigo-300 mt-0.5 font-medium truncate">
+                + {metrics.secondaryAfterSchoolVisits} after-school visits with {schedule.secondaryParentName} (till {schedule.customConfig?.afterSchoolEndTime || '19:30'})
               </div>
             ) : metrics.primaryAfterSchoolVisits ? (
-              <div className="text-[10px] text-amber-300/90 mt-0.5 font-medium truncate">
-                + {metrics.primaryAfterSchoolVisits} after-school visits with {schedule.primaryParentName} (till 7:30 PM)
+              <div className="text-[10px] text-amber-300 mt-0.5 font-medium truncate">
+                + {metrics.primaryAfterSchoolVisits} after-school visits with {schedule.primaryParentName} (till {schedule.customConfig?.afterSchoolEndTime || '19:30'})
               </div>
             ) : null}
-            <div className="w-full bg-slate-800 h-2 rounded-full mt-2 overflow-hidden flex">
+            <div className="w-full bg-surface-card border border-line-subtle h-2.5 rounded-full mt-2 overflow-hidden flex">
               <div
                 style={{ width: `${metrics.primaryPercent}%` }}
                 className="bg-amber-500 h-full transition-all duration-300"
@@ -394,25 +395,27 @@ export const CustodyCalendar: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 flex flex-col justify-between">
+          <div className="bg-surface-subtle border border-line-subtle rounded-xl p-3 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Calendar View</span>
-              <div className="flex gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-lg text-xs">
+              <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider">Calendar View</span>
+              <div className="flex gap-1 bg-surface-card border border-line-subtle p-0.5 rounded-lg text-xs">
                 <button
                   onClick={() => setViewDays(14)}
-                  className={`px-2 py-0.5 rounded ${viewDays === 14 ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400'}`}
+                  aria-pressed={viewDays === 14}
+                  className={`min-h-7 px-2.5 py-0.5 rounded focus-ring ${viewDays === 14 ? 'bg-amber-500 text-black font-bold' : 'text-ink-muted hover:text-ink-primary'}`}
                 >
                   14d
                 </button>
                 <button
                   onClick={() => setViewDays(30)}
-                  className={`px-2 py-0.5 rounded ${viewDays === 30 ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400'}`}
+                  aria-pressed={viewDays === 30}
+                  className={`min-h-7 px-2.5 py-0.5 rounded focus-ring ${viewDays === 30 ? 'bg-amber-500 text-black font-bold' : 'text-ink-muted hover:text-ink-primary'}`}
                 >
                   30d
                 </button>
               </div>
             </div>
-            <div className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
+            <div className="text-[11px] text-ink-secondary mt-2 flex items-center gap-1.5 flex-wrap">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500" /> {schedule.primaryHouseName}
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-indigo-500 ml-2" /> {schedule.secondaryHouseName}
             </div>
@@ -422,9 +425,13 @@ export const CustodyCalendar: React.FC = () => {
 
       {/* Global Error Banner */}
       {swapError && (
-        <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between">
+        <div role="alert" className="bg-rose-500/15 border border-rose-500/35 text-rose-300 px-4 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2">
           <span>{swapError}</span>
-          <button onClick={() => setSwapError('')} className="text-rose-400 hover:text-white">
+          <button
+            onClick={() => setSwapError('')}
+            aria-label="Dismiss error"
+            className="min-h-8 min-w-8 inline-flex items-center justify-center text-rose-300 hover:text-ink-primary rounded-lg focus-ring"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -434,8 +441,8 @@ export const CustodyCalendar: React.FC = () => {
       {pendingSwaps.length > 0 && (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-400" />
-            <h3 className="text-sm font-bold text-white">Pending Custody Swap Requests ({pendingSwaps.length})</h3>
+            <AlertCircle className="w-4 h-4 text-amber-300" />
+            <h3 className="text-sm font-bold text-ink-primary">Pending Custody Swap Requests ({pendingSwaps.length})</h3>
           </div>
           <div className="space-y-2">
             {pendingSwaps.map((s) => {
@@ -450,37 +457,38 @@ export const CustodyCalendar: React.FC = () => {
               return (
                 <div
                   key={s.id}
-                  className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-surface-card border border-line-subtle rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="text-xs font-semibold text-white flex items-center flex-wrap gap-1.5">
-                      <span className="text-amber-400">{s.requesterName}</span> requested{' '}
-                      <span className="text-white font-bold">{s.childName}</span> stay at{' '}
-                      <span className="text-emerald-400 font-bold">{destHouseName}</span>
+                    <div className="text-xs font-semibold text-ink-secondary flex items-center flex-wrap gap-1.5">
+                      <span className="text-amber-300">{s.requesterName}</span> requested{' '}
+                      <span className="text-ink-primary font-bold">{s.childName}</span> stay at{' '}
+                      <span className="text-emerald-300 font-bold">{destHouseName}</span>
                       {s.isFirstChoice && (
-                        <span className="text-[9px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold inline-flex items-center gap-1">
+                        <span className="text-[9px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold inline-flex items-center gap-1">
                           <Shield className="w-3 h-3" /> First Choice ({s.firstChoiceHours ? `${s.firstChoiceHours}h` : 'Childcare'})
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-300 mt-1">
-                      Swap date: <span className="font-semibold text-white">{s.currentDate}</span>
+                    <div className="text-xs text-ink-secondary mt-1">
+                      Swap date: <span className="font-semibold text-ink-primary">{s.currentDate}</span>
                       {s.makeupDate && (
-                        <span> · Makeup return date: <span className="font-semibold text-emerald-400">{s.makeupDate}</span></span>
+                        <span> · Makeup return date: <span className="font-semibold text-emerald-300">{s.makeupDate}</span></span>
                       )}
                     </div>
-                    {s.reason && <div className="text-xs text-slate-400 italic mt-0.5">"{s.reason}"</div>}
+                    {s.reason && <div className="text-xs text-ink-muted italic mt-0.5">"{s.reason}"</div>}
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center">
                     {isRequester ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-amber-400/80 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg font-medium">
+                        <span className="text-xs text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 rounded-lg font-medium">
                           Waiting for Co-Parent
                         </span>
                         <button
                           onClick={() => handleRespondSwap(s.id, 'cancelled')}
-                          className="text-xs text-slate-400 hover:text-rose-400 p-1 rounded transition"
+                          aria-label="Cancel request"
+                          className="min-h-10 min-w-10 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 p-1.5 rounded-lg transition focus-ring"
                           title="Cancel request"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -490,13 +498,13 @@ export const CustodyCalendar: React.FC = () => {
                       <>
                         <button
                           onClick={() => handleRespondSwap(s.id, 'approved')}
-                          className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition shadow-md shadow-emerald-600/20 active:scale-95"
+                          className="min-h-9 flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-black text-xs px-3 py-1.5 rounded-lg font-bold transition shadow-sm active:scale-95 focus-ring"
                         >
                           <Check className="w-3.5 h-3.5" /> Approve
                         </button>
                         <button
                           onClick={() => handleRespondSwap(s.id, 'declined')}
-                          className="flex items-center gap-1 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs px-3 py-1.5 rounded-lg font-bold border border-rose-500/30 transition active:scale-95"
+                          className="min-h-9 flex items-center gap-1 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs px-3 py-1.5 rounded-lg font-bold border border-rose-500/35 transition active:scale-95 focus-ring"
                         >
                           <X className="w-3.5 h-3.5" /> Decline
                         </button>
@@ -514,8 +522,8 @@ export const CustodyCalendar: React.FC = () => {
       {((schedule.firstChoicePolicy?.enabled ?? true) || (schedule.pattern === 'split_day_alternating_weekends' || schedule.pattern === 'custom' || schedule.customConfig?.holidayPolicy === 'working_out')) && (
         <div className="flex flex-wrap items-center gap-2">
           {(schedule.firstChoicePolicy?.enabled ?? true) && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300">
-              <Shield className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">
+              <Shield className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" />
               <span>
                 First Choice Active ({schedule.firstChoicePolicy?.triggerHours || 4}h+ / Overnight · {schedule.firstChoicePolicy?.responseWindowHours || 4}h window)
               </span>
@@ -528,7 +536,7 @@ export const CustodyCalendar: React.FC = () => {
                     setShowSwapModal(true);
                     setSwapError('');
                   }}
-                  className="ml-1 text-[11px] font-bold text-emerald-200 hover:text-white underline underline-offset-2"
+                  className="ml-1 text-[11px] font-bold text-emerald-300 hover:text-ink-primary underline underline-offset-2 focus-ring rounded"
                 >
                   Offer Care
                 </button>
@@ -537,8 +545,8 @@ export const CustodyCalendar: React.FC = () => {
           )}
 
           {(schedule.pattern === 'split_day_alternating_weekends' || schedule.pattern === 'custom' || schedule.customConfig?.holidayPolicy === 'working_out') && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-xs text-indigo-300">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-300 flex-shrink-0" />
               <span>Holidays: Working Out Mutually</span>
               {canCoordinate && (
                 <button
@@ -546,7 +554,7 @@ export const CustodyCalendar: React.FC = () => {
                     setSwapReason('Holiday agreement / coordination');
                     setShowSwapModal(true);
                   }}
-                  className="ml-1 text-[11px] font-bold text-indigo-200 hover:text-white underline underline-offset-2"
+                  className="ml-1 text-[11px] font-bold text-indigo-300 hover:text-ink-primary underline underline-offset-2 focus-ring rounded"
                 >
                   Coordinate
                 </button>
@@ -559,7 +567,7 @@ export const CustodyCalendar: React.FC = () => {
 
       {/* Calendar Grid */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+        <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-ink-muted px-1">
           <span>
             {selectedChildFilter === 'All'
               ? canCoordinate
@@ -591,26 +599,26 @@ export const CustodyCalendar: React.FC = () => {
                 key={dateStr}
                 onClick={() => handleDayClick(dateStr)}
                 disabled={!canClick}
-                className={`relative flex flex-col p-3 rounded-xl border text-left transition-all ${
+                className={`relative flex flex-col p-3 rounded-xl border text-left transition-all focus-ring ${
                   details.isSplitDay
-                    ? 'bg-slate-900/90 border-slate-700/80 hover:border-amber-500/50'
+                    ? 'bg-surface-card border-line-strong hover:border-amber-500/50'
                     : isPrimary
-                    ? 'bg-amber-500/10 border-amber-500/30 hover:border-amber-500/50'
-                    : 'bg-indigo-500/10 border-indigo-500/30 hover:border-indigo-500/50'
-                } ${isToday ? 'ring-2 ring-white shadow-lg' : ''} ${!canClick ? 'cursor-default' : 'hover:scale-[1.02]'}`}
+                    ? 'bg-amber-500/10 border-amber-500/35 hover:border-amber-500/60'
+                    : 'bg-indigo-500/10 border-indigo-500/35 hover:border-indigo-500/60'
+                } ${isToday ? 'ring-2 ring-ink-primary shadow-md' : ''} ${!canClick ? 'cursor-default' : 'motion-safe:hover:scale-[1.02]'}`}
               >
                 <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className={isToday ? 'text-amber-400 font-black' : 'text-slate-400'}>{dayName}</span>
-                  <span className={isToday ? 'text-white font-extrabold' : 'text-slate-300'}>{monthDay}</span>
+                  <span className={isToday ? 'text-amber-300 font-black' : 'text-ink-muted'}>{dayName}</span>
+                  <span className={isToday ? 'text-ink-primary font-extrabold' : 'text-ink-secondary'}>{monthDay}</span>
                 </div>
 
                 {details.isSplitDay ? (
                   <div className="mt-2 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] bg-amber-500/20 border border-amber-500/30 px-1.5 py-0.5 rounded text-amber-200">
+                    <div className="flex items-center justify-between text-[10px] bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded text-amber-300">
                       <span className="font-bold truncate">{schedule.primaryParentName}</span>
                       <span className="text-[9px] text-amber-300 font-mono">School &amp; Bed</span>
                     </div>
-                    <div className="flex items-center justify-between text-[10px] bg-indigo-500/20 border border-indigo-500/30 px-1.5 py-0.5 rounded text-indigo-200">
+                    <div className="flex items-center justify-between text-[10px] bg-indigo-500/15 border border-indigo-500/30 px-1.5 py-0.5 rounded text-indigo-300">
                       <span className="font-bold truncate">{schedule.secondaryParentName}</span>
                       <span className="text-[9px] text-indigo-300 font-mono">After school → 7:30p</span>
                     </div>
@@ -620,14 +628,14 @@ export const CustodyCalendar: React.FC = () => {
                     <span
                       className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-md ${
                         isPrimary
-                          ? 'bg-amber-500 text-slate-950'
+                          ? 'bg-amber-500 text-black'
                           : 'bg-indigo-500 text-white'
                       }`}
                     >
                       {isPrimary ? schedule.primaryHouseName : schedule.secondaryHouseName}
                     </span>
                     {details.isWeekend && (
-                      <span className="text-[9px] text-slate-400 block mt-0.5 font-medium">
+                      <span className="text-[9px] text-ink-muted block mt-0.5 font-medium">
                         {isPrimary ? `${schedule.primaryParentName}'s Weekend` : `${schedule.secondaryParentName}'s Weekend`}
                       </span>
                     )}
@@ -636,17 +644,17 @@ export const CustodyCalendar: React.FC = () => {
 
                 <div className="mt-2 flex items-center gap-1 flex-wrap">
                   {hasOverride && (
-                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">
+                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/35 font-bold">
                       Override
                     </span>
                   )}
                   {hasSwap && (
-                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
+                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 font-bold">
                       Swap
                     </span>
                   )}
                   {isToday && (
-                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.2 rounded bg-white/20 text-white font-bold">
+                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-surface-elevated text-ink-primary border border-line-strong font-bold">
                       Today
                     </span>
                   )}
@@ -659,23 +667,23 @@ export const CustodyCalendar: React.FC = () => {
 
       {/* Resolved Swaps / Audit Trail */}
       {resolvedSwaps.length > 0 && (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-          <div className="text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">Recent Swap History</div>
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-4">
+          <div className="text-xs uppercase font-bold text-ink-muted tracking-wider mb-2">Recent Swap History</div>
           <div className="space-y-1.5">
             {resolvedSwaps.map((s) => (
-              <div key={s.id} className="text-xs text-slate-400 flex items-center justify-between py-1 border-b border-slate-800/60 last:border-0">
+              <div key={s.id} className="text-xs text-ink-muted flex items-center justify-between gap-2 py-1 border-b border-line-subtle last:border-0">
                 <div>
-                  <span className="font-semibold text-slate-200">{s.childName}:</span> {s.currentDate}{' '}
+                  <span className="font-semibold text-ink-primary">{s.childName}:</span> {s.currentDate}{' '}
                   {s.makeupDate ? `(makeup: ${s.makeupDate})` : ''} — requested by {s.requesterName}
                   {s.responderName ? ` · resolved by ${s.responderName}` : ''}
                 </div>
                 <span
-                  className={`capitalize font-bold text-[10px] px-2 py-0.5 rounded ${
+                  className={`capitalize font-bold text-[10px] px-2 py-0.5 rounded border ${
                     s.status === 'approved'
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                       : s.status === 'cancelled'
-                      ? 'bg-slate-700 text-slate-300'
-                      : 'bg-rose-500/20 text-rose-300'
+                      ? 'bg-surface-subtle text-ink-secondary border-line-subtle'
+                      : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
                   }`}
                 >
                   {s.status}
@@ -687,10 +695,10 @@ export const CustodyCalendar: React.FC = () => {
       )}
 
       {/* Legal & Compliance Disclaimer */}
-      <div className="bg-slate-900/40 border border-slate-800 rounded-xl p-3 flex items-start gap-2.5 text-xs text-slate-500">
-        <Shield className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
+      <div className="bg-surface-subtle border border-line-subtle rounded-xl p-3 flex items-start gap-2.5 text-xs text-ink-muted">
+        <Shield className="w-4 h-4 text-ink-muted flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-bold text-slate-400">Notice & Disclaimer:</span> Hot Mess Express is a family
+          <span className="font-bold text-ink-secondary">Notice & Disclaimer:</span> Hot Mess Express is a family
           coordination tool. Custody schedules and swap arrangements made here are for day-to-day parent communication
           only and do not alter or supersede court-ordered custody agreements or decrees.
         </div>
@@ -698,16 +706,22 @@ export const CustodyCalendar: React.FC = () => {
 
       {/* Request Swap Modal */}
       {showSwapModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <ArrowLeftRight className="w-5 h-5 text-amber-400" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${formFieldId}-swap-modal-title`}
+          className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-surface-card border border-line-strong rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[90vh] max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id={`${formFieldId}-swap-modal-title`} className="text-lg font-bold font-display text-ink-primary flex items-center gap-2">
+                <ArrowLeftRight className="w-5 h-5 text-amber-300" />
                 Request Day Swap
               </h3>
               <button
                 onClick={() => setShowSwapModal(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg"
+                aria-label="Close swap request dialog"
+                className="min-h-9 min-w-9 inline-flex items-center justify-center text-ink-muted hover:text-ink-primary p-1.5 rounded-lg transition focus-ring"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -715,11 +729,11 @@ export const CustodyCalendar: React.FC = () => {
 
             <form onSubmit={handleCreateSwap} className="space-y-3">
               <div>
-                <label htmlFor={formFieldId + '-child-1'} className="text-xs text-slate-400 font-medium block mb-1">Child</label>
+                <label htmlFor={formFieldId + '-child-1'} className="text-xs text-ink-muted font-medium block mb-1">Child</label>
                 <select id={formFieldId + '-child-1'}
                   value={swapChild}
                   onChange={(e) => setSwapChild(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                 >
                   <option value="All Children">All Children</option>
                   {childrenList.map((c) => (
@@ -731,15 +745,16 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               <div>
-                <span className="text-xs text-slate-400 font-medium block mb-1">Child Stays At</span>
+                <span className="text-xs text-ink-muted font-medium block mb-1">Child Stays At</span>
                 <div role="group" aria-label="Child Stays At" className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setSwapTargetHouse('primary')}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                    aria-pressed={swapTargetHouse === 'primary'}
+                    className={`min-h-10 py-2 px-3 rounded-xl text-xs font-bold border transition focus-ring ${
                       swapTargetHouse === 'primary'
-                        ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-md'
-                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                        ? 'bg-amber-500 text-black border-amber-500 shadow-sm'
+                        : 'bg-surface-subtle text-ink-secondary border-line-strong hover:text-ink-primary'
                     }`}
                   >
                     {schedule.primaryHouseName}
@@ -747,10 +762,11 @@ export const CustodyCalendar: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSwapTargetHouse('secondary')}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                    aria-pressed={swapTargetHouse === 'secondary'}
+                    className={`min-h-10 py-2 px-3 rounded-xl text-xs font-bold border transition focus-ring ${
                       swapTargetHouse === 'secondary'
-                        ? 'bg-indigo-500 text-white border-indigo-500 shadow-md'
-                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                        ? 'bg-indigo-500 text-white border-indigo-500 shadow-sm'
+                        : 'bg-surface-subtle text-ink-secondary border-line-strong hover:text-ink-primary'
                     }`}
                   >
                     {schedule.secondaryHouseName}
@@ -759,27 +775,27 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               <div>
-                <label htmlFor={formFieldId + '-date-to-swap-yyyy-2'} className="text-xs text-slate-400 font-medium block mb-1">Date to Swap (YYYY-MM-DD)</label>
+                <label htmlFor={formFieldId + '-date-to-swap-yyyy-2'} className="text-xs text-ink-muted font-medium block mb-1">Date to Swap (YYYY-MM-DD)</label>
                 <input id={formFieldId + '-date-to-swap-yyyy-2'}
                   type="date"
                   value={swapDate}
                   onChange={(e) => setSwapDate(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor={formFieldId + '-makeup-date-optional-return-3'} className="text-xs text-slate-400 font-medium block mb-1">Makeup Date (Optional Return Day)</label>
+                <label htmlFor={formFieldId + '-makeup-date-optional-return-3'} className="text-xs text-ink-muted font-medium block mb-1">Makeup Date (Optional Return Day)</label>
                 <input id={formFieldId + '-makeup-date-optional-return-3'}
                   type="date"
                   value={swapMakeupDate}
                   onChange={(e) => setSwapMakeupDate(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                 />
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              <div className="p-3 rounded-xl bg-surface-subtle border border-line-subtle space-y-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -791,25 +807,25 @@ export const CustodyCalendar: React.FC = () => {
                         setSwapReason('Rule of First Choice: Offering childcare coverage before booking outside sitter.');
                       }
                     }}
-                    className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-400"
+                    className="rounded border-line-strong accent-emerald-500 focus-ring"
                   />
-                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-xs font-bold text-ink-primary flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-emerald-300" />
                     Rule of First Choice Childcare Offer
                   </span>
                 </label>
                 {swapIsFirstChoice && (
                   <div className="pl-6 space-y-2 text-xs">
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-ink-muted">
                       Offering co-parent first right to care for {swapChild} before booking outside childcare.
                       Co-parent has {schedule.firstChoicePolicy?.responseWindowHours || 4} hours to accept.
                     </p>
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-400">Absence duration:</span>
+                      <span className="text-[11px] text-ink-muted">Absence duration:</span>
                       <select
                         value={swapFirstChoiceHours}
                         onChange={(e) => setSwapFirstChoiceHours(Number(e.target.value))}
-                        className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white"
+                        className="bg-surface-card border border-line-strong rounded-lg px-2 py-1 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value={2}>2 Hours</option>
                         <option value={4}>4 Hours (Standard)</option>
@@ -825,12 +841,12 @@ export const CustodyCalendar: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor={formFieldId + '-swap-reason'} className="text-xs text-slate-400 font-medium">Reason / Note</label>
+                  <label htmlFor={formFieldId + '-swap-reason'} className="text-xs text-ink-muted font-medium">Reason / Note</label>
                   {neutralEnabled && swapReason.trim().length > 0 && (
                     <button
                       type="button"
                       onClick={() => setShowToneCheck(true)}
-                      className="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold underline flex items-center gap-1"
+                      className="text-[11px] text-emerald-300 hover:text-ink-primary font-semibold underline underline-offset-2 flex items-center gap-1 focus-ring rounded"
                     >
                       🌿 Check BIFF Tone
                     </button>
@@ -841,7 +857,7 @@ export const CustodyCalendar: React.FC = () => {
                   value={swapReason}
                   onChange={(e) => setSwapReason(e.target.value)}
                   placeholder="e.g. Work travel, school play, family visit"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary placeholder:text-ink-muted focus:border-amber-500 outline-none focus-ring"
                 />
               </div>
 
@@ -849,13 +865,13 @@ export const CustodyCalendar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowSwapModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white"
+                  className="min-h-10 px-4 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:text-ink-primary transition focus-ring"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow-lg shadow-amber-500/20 active:scale-95"
+                  className="min-h-10 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm active:scale-95 focus-ring"
                 >
                   Send Request
                 </button>
@@ -867,30 +883,36 @@ export const CustodyCalendar: React.FC = () => {
 
       {/* Schedule Configuration Modal (isolated draft) */}
       {draftSchedule && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Settings className="w-5 h-5 text-amber-400" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${formFieldId}-config-modal-title`}
+          className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-surface-card border border-line-strong rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id={`${formFieldId}-config-modal-title`} className="text-lg font-bold font-display text-ink-primary flex items-center gap-2">
+                <Settings className="w-5 h-5 text-amber-300" />
                 Custody Schedule Settings
               </h3>
               <button
                 onClick={() => setDraftSchedule(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg"
+                aria-label="Close schedule settings dialog"
+                className="min-h-9 min-w-9 inline-flex items-center justify-center text-ink-muted hover:text-ink-primary p-1.5 rounded-lg transition focus-ring"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {configError && (
-              <div className="bg-rose-500/10 border border-rose-500/30 text-rose-300 p-2.5 rounded-lg text-xs">
+              <div className="bg-rose-500/15 border border-rose-500/35 text-rose-300 p-2.5 rounded-lg text-xs">
                 {configError}
               </div>
             )}
 
             <div className="space-y-3">
               <div>
-                <label htmlFor={formFieldId + '-schedule-pattern-4'} className="text-xs text-slate-400 font-medium block mb-1">Schedule Pattern</label>
+                <label htmlFor={formFieldId + '-schedule-pattern-4'} className="text-xs text-ink-muted font-medium block mb-1">Schedule Pattern</label>
                 <select id={formFieldId + '-schedule-pattern-4'}
                   value={draftSchedule.pattern}
                   onChange={(e) => {
@@ -902,7 +924,7 @@ export const CustodyCalendar: React.FC = () => {
                     };
                     setDraftSchedule(nextDraft);
                   }}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                 >
                   <option value="2-2-3">2-2-3 Rotating (14-day cycle)</option>
                   <option value="alternating_weeks">Alternating Weeks (7 days each)</option>
@@ -915,17 +937,17 @@ export const CustodyCalendar: React.FC = () => {
               </div>
 
               {(draftSchedule.pattern === 'split_day_alternating_weekends' || draftSchedule.pattern === 'custom') && (
-                <div className="p-3.5 rounded-xl bg-slate-950/80 border border-amber-500/30 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="p-3.5 rounded-xl bg-surface-subtle border border-amber-500/35 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" /> Non-Traditional Routine Protocol
                     </span>
-                    <span className="text-[10px] text-amber-300 font-mono bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/25">
+                    <span className="text-[10px] text-amber-300 font-mono bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
                       ADHD Zero-Recall
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-slate-300 leading-relaxed bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
+                  <p className="text-[11px] text-ink-secondary leading-relaxed bg-surface-card p-2.5 rounded-lg border border-line-subtle">
                     <strong>Rule:</strong> Wake up, school drop-off, and bedtime sleep with {draftSchedule.primaryParentName || 'Dad'} (Primary).
                     {' '}{draftSchedule.secondaryParentName || 'Mom'} (Secondary) handles after-school care until {draftSchedule.customConfig?.afterSchoolEndTime || '19:30'}.
                     Weekends alternate every 2 weeks. Holidays are negotiated mutually.
@@ -933,7 +955,7 @@ export const CustodyCalendar: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor={formFieldId + '-morning-amp-school-5'} className="text-[11px] text-slate-400 block mb-1">Morning &amp; School</label>
+                      <label htmlFor={formFieldId + '-morning-amp-school-5'} className="text-[11px] text-ink-muted block mb-1">Morning &amp; School</label>
                       <select id={formFieldId + '-morning-amp-school-5'}
                         value={draftSchedule.customConfig?.morningSchoolParent || 'primary'}
                         onChange={(e) =>
@@ -945,7 +967,7 @@ export const CustodyCalendar: React.FC = () => {
                             },
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value="primary">{draftSchedule.primaryParentName || 'Primary'} (Dad)</option>
                         <option value="secondary">{draftSchedule.secondaryParentName || 'Secondary'} (Mom)</option>
@@ -953,7 +975,7 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label htmlFor={formFieldId + '-after-school-care-6'} className="text-[11px] text-slate-400 block mb-1">After-School Care</label>
+                      <label htmlFor={formFieldId + '-after-school-care-6'} className="text-[11px] text-ink-muted block mb-1">After-School Care</label>
                       <select id={formFieldId + '-after-school-care-6'}
                         value={draftSchedule.customConfig?.afterSchoolParent || 'secondary'}
                         onChange={(e) =>
@@ -965,7 +987,7 @@ export const CustodyCalendar: React.FC = () => {
                             },
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value="secondary">{draftSchedule.secondaryParentName || 'Secondary'} (Mom)</option>
                         <option value="primary">{draftSchedule.primaryParentName || 'Primary'} (Dad)</option>
@@ -975,7 +997,7 @@ export const CustodyCalendar: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor={formFieldId + '-after-school-return-time-7'} className="text-[11px] text-slate-400 block mb-1">After-School Return Time</label>
+                      <label htmlFor={formFieldId + '-after-school-return-time-7'} className="text-[11px] text-ink-muted block mb-1">After-School Return Time</label>
                       <input id={formFieldId + '-after-school-return-time-7'}
                         type="time"
                         value={draftSchedule.customConfig?.afterSchoolEndTime || '19:30'}
@@ -988,12 +1010,12 @@ export const CustodyCalendar: React.FC = () => {
                             },
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary font-mono focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor={formFieldId + '-bedtime-amp-overnight-8'} className="text-[11px] text-slate-400 block mb-1">Bedtime &amp; Overnight</label>
+                      <label htmlFor={formFieldId + '-bedtime-amp-overnight-8'} className="text-[11px] text-ink-muted block mb-1">Bedtime &amp; Overnight</label>
                       <select id={formFieldId + '-bedtime-amp-overnight-8'}
                         value={draftSchedule.customConfig?.bedtimeOvernightParent || 'primary'}
                         onChange={(e) =>
@@ -1005,7 +1027,7 @@ export const CustodyCalendar: React.FC = () => {
                             },
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value="primary">{draftSchedule.primaryParentName || 'Primary'} (Dad)</option>
                         <option value="secondary">{draftSchedule.secondaryParentName || 'Secondary'} (Mom)</option>
@@ -1015,7 +1037,7 @@ export const CustodyCalendar: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor={formFieldId + '-weekend-rotation-9'} className="text-[11px] text-slate-400 block mb-1">Weekend Rotation</label>
+                      <label htmlFor={formFieldId + '-weekend-rotation-9'} className="text-[11px] text-ink-muted block mb-1">Weekend Rotation</label>
                       <select id={formFieldId + '-weekend-rotation-9'}
                         value={draftSchedule.customConfig?.weekendPattern || 'alternating'}
                         onChange={(e) =>
@@ -1027,7 +1049,7 @@ export const CustodyCalendar: React.FC = () => {
                             },
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value="alternating">Alternate Weekends (14-day cycle)</option>
                         <option value="primary">All Weekends with {draftSchedule.primaryParentName || 'Dad'}</option>
@@ -1036,7 +1058,7 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label htmlFor={formFieldId + '-first-weekend-parent-10'} className="text-[11px] text-slate-400 block mb-1">First Weekend Parent</label>
+                      <label htmlFor={formFieldId + '-first-weekend-parent-10'} className="text-[11px] text-ink-muted block mb-1">First Weekend Parent</label>
                       <select id={formFieldId + '-first-weekend-parent-10'}
                         value={draftSchedule.customConfig?.firstWeekendParent || 'primary'}
                         onChange={(e) =>
@@ -1048,7 +1070,7 @@ export const CustodyCalendar: React.FC = () => {
                             },
                           })
                         }
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                       >
                         <option value="primary">{draftSchedule.primaryParentName || 'Primary'} (Dad)</option>
                         <option value="secondary">{draftSchedule.secondaryParentName || 'Secondary'} (Mom)</option>
@@ -1057,7 +1079,7 @@ export const CustodyCalendar: React.FC = () => {
                   </div>
 
                   <div>
-                    <label htmlFor={formFieldId + '-holiday-agreement-working-out-11'} className="text-[11px] text-slate-400 block mb-1">Holiday Agreement ("Working Out")</label>
+                    <label htmlFor={formFieldId + '-holiday-agreement-working-out-11'} className="text-[11px] text-ink-muted block mb-1">Holiday Agreement ("Working Out")</label>
                     <input id={formFieldId + '-holiday-agreement-working-out-11'}
                       value={draftSchedule.customConfig?.holidayNotes || 'Holidays working out mutually as they arise.'}
                       onChange={(e) =>
@@ -1071,78 +1093,78 @@ export const CustodyCalendar: React.FC = () => {
                         })
                       }
                       placeholder="e.g. Holidays working out mutually as they arise."
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                      className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary placeholder:text-ink-muted focus-ring"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label htmlFor={formFieldId + '-cycle-anchor-date-yyyy-12'} className="text-xs text-slate-400 font-medium block mb-1">Cycle Anchor Date (YYYY-MM-DD)</label>
+                <label htmlFor={formFieldId + '-cycle-anchor-date-yyyy-12'} className="text-xs text-ink-muted font-medium block mb-1">Cycle Anchor Date (YYYY-MM-DD)</label>
                 <input id={formFieldId + '-cycle-anchor-date-yyyy-12'}
                   type="date"
                   value={draftSchedule.startDate}
                   onChange={(e) => setDraftSchedule({ ...draftSchedule, startDate: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor={formFieldId + '-primary-house-name-13'} className="text-xs text-slate-400 font-medium block mb-1">Primary House Name</label>
+                  <label htmlFor={formFieldId + '-primary-house-name-13'} className="text-xs text-ink-muted font-medium block mb-1">Primary House Name</label>
                   <input id={formFieldId + '-primary-house-name-13'}
                     value={draftSchedule.primaryHouseName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, primaryHouseName: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                    className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring"
                   />
                 </div>
                 <div>
-                  <label htmlFor={formFieldId + '-secondary-house-name-14'} className="text-xs text-slate-400 font-medium block mb-1">Secondary House Name</label>
+                  <label htmlFor={formFieldId + '-secondary-house-name-14'} className="text-xs text-ink-muted font-medium block mb-1">Secondary House Name</label>
                   <input id={formFieldId + '-secondary-house-name-14'}
                     value={draftSchedule.secondaryHouseName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, secondaryHouseName: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                    className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor={formFieldId + '-primary-parent-15'} className="text-xs text-slate-400 font-medium block mb-1">Primary Parent</label>
+                  <label htmlFor={formFieldId + '-primary-parent-15'} className="text-xs text-ink-muted font-medium block mb-1">Primary Parent</label>
                   <input id={formFieldId + '-primary-parent-15'}
                     value={draftSchedule.primaryParentName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, primaryParentName: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                    className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring"
                   />
                 </div>
                 <div>
-                  <label htmlFor={formFieldId + '-secondary-parent-16'} className="text-xs text-slate-400 font-medium block mb-1">Secondary Parent</label>
+                  <label htmlFor={formFieldId + '-secondary-parent-16'} className="text-xs text-ink-muted font-medium block mb-1">Secondary Parent</label>
                   <input id={formFieldId + '-secondary-parent-16'}
                     value={draftSchedule.secondaryParentName}
                     onChange={(e) => setDraftSchedule({ ...draftSchedule, secondaryParentName: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none"
+                    className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none focus-ring"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor={formFieldId + '-weekend-transition-time-17'} className="text-xs text-slate-400 font-medium block mb-1">Weekend Transition Time</label>
+                <label htmlFor={formFieldId + '-weekend-transition-time-17'} className="text-xs text-ink-muted font-medium block mb-1">Weekend Transition Time</label>
                 <input id={formFieldId + '-weekend-transition-time-17'}
                   type="time"
                   value={draftSchedule.transitionTime}
                   onChange={(e) => setDraftSchedule({ ...draftSchedule, transitionTime: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:border-amber-500 outline-none font-mono"
+                  className="w-full bg-surface-subtle border border-line-strong rounded-xl px-3 py-2 text-base sm:text-sm text-ink-primary focus:border-amber-500 outline-none font-mono focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                 />
               </div>
 
               {/* Rule of First Choice (Right of First Refusal) Configuration */}
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-emerald-500/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="p-3.5 rounded-xl bg-surface-subtle border border-emerald-500/35 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5" /> Rule of First Choice (Right of First Refusal)
                   </span>
-                  <label className="flex items-center gap-1.5 text-xs text-slate-300 font-semibold cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-xs text-ink-secondary font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={draftSchedule.firstChoicePolicy?.enabled ?? true}
@@ -1155,13 +1177,13 @@ export const CustodyCalendar: React.FC = () => {
                           },
                         })
                       }
-                      className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-400"
+                      className="rounded border-line-strong accent-emerald-500 focus-ring"
                     />
                     <span>Enabled</span>
                   </label>
                 </div>
 
-                <p className="text-[11px] text-slate-300 leading-relaxed bg-white/[0.02] p-2.5 rounded-lg border border-white/5">
+                <p className="text-[11px] text-ink-secondary leading-relaxed bg-surface-card p-2.5 rounded-lg border border-line-subtle">
                   <strong>Core Rule:</strong> Before hiring a babysitter or outside childcare for extended blocks, the other parent is offered first choice to care for the child.
                 </p>
 
@@ -1169,7 +1191,7 @@ export const CustodyCalendar: React.FC = () => {
                   <div className="space-y-3 pt-1">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label htmlFor={formFieldId + '-absence-trigger-threshold-18'} className="text-[11px] text-slate-400 block mb-1">Absence Trigger Threshold</label>
+                        <label htmlFor={formFieldId + '-absence-trigger-threshold-18'} className="text-[11px] text-ink-muted block mb-1">Absence Trigger Threshold</label>
                         <select id={formFieldId + '-absence-trigger-threshold-18'}
                           value={draftSchedule.firstChoicePolicy?.triggerHours ?? 4}
                           onChange={(e) =>
@@ -1181,7 +1203,7 @@ export const CustodyCalendar: React.FC = () => {
                               },
                             })
                           }
-                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                          className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                         >
                           <option value={2}>2+ Consecutive Hours</option>
                           <option value={3}>3+ Consecutive Hours</option>
@@ -1193,7 +1215,7 @@ export const CustodyCalendar: React.FC = () => {
                       </div>
 
                       <div>
-                        <label htmlFor={formFieldId + '-response-window-19'} className="text-[11px] text-slate-400 block mb-1">Response Window</label>
+                        <label htmlFor={formFieldId + '-response-window-19'} className="text-[11px] text-ink-muted block mb-1">Response Window</label>
                         <select id={formFieldId + '-response-window-19'}
                           value={draftSchedule.firstChoicePolicy?.responseWindowHours ?? 4}
                           onChange={(e) =>
@@ -1205,7 +1227,7 @@ export const CustodyCalendar: React.FC = () => {
                               },
                             })
                           }
-                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                          className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                         >
                           <option value={2}>2 Hours (Urgent coverage)</option>
                           <option value={4}>4 Hours (Standard)</option>
@@ -1218,7 +1240,7 @@ export const CustodyCalendar: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label htmlFor={formFieldId + '-transportation-20'} className="text-[11px] text-slate-400 block mb-1">Transportation</label>
+                        <label htmlFor={formFieldId + '-transportation-20'} className="text-[11px] text-ink-muted block mb-1">Transportation</label>
                         <select id={formFieldId + '-transportation-20'}
                           value={draftSchedule.firstChoicePolicy?.transportation ?? 'flexible'}
                           onChange={(e) =>
@@ -1230,7 +1252,7 @@ export const CustodyCalendar: React.FC = () => {
                               },
                             })
                           }
-                          className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                          className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
                         >
                           <option value="flexible">Flexible / Arranged Mutually</option>
                           <option value="offering_parent_drops_off">Offering Parent Drops Off</option>
@@ -1240,7 +1262,7 @@ export const CustodyCalendar: React.FC = () => {
                       </div>
 
                       <div className="flex flex-col justify-end">
-                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-1.5">
+                        <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer pb-1.5">
                           <input
                             type="checkbox"
                             checked={draftSchedule.firstChoicePolicy?.appliesToOvernight ?? true}
@@ -1253,7 +1275,7 @@ export const CustodyCalendar: React.FC = () => {
                                 },
                               })
                             }
-                            className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-400"
+                            className="rounded border-line-strong accent-emerald-500 focus-ring"
                           />
                           <span className="text-[11px]">Always applies to overnights</span>
                         </label>
@@ -1261,7 +1283,7 @@ export const CustodyCalendar: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                      <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
                         <input
                           type="checkbox"
                           checked={draftSchedule.firstChoicePolicy?.allowGrandparentsOrFamily ?? true}
@@ -1274,14 +1296,14 @@ export const CustodyCalendar: React.FC = () => {
                               },
                             })
                           }
-                          className="rounded border-slate-700 text-emerald-500 focus:ring-emerald-400"
+                          className="rounded border-line-strong accent-emerald-500 focus-ring"
                         />
                         <span className="text-[11px]">Family Exemption: Grandparents &amp; family can babysit without triggering rule</span>
                       </label>
                     </div>
 
                     <div>
-                      <label htmlFor={formFieldId + '-custom-terms-agreed-exceptions-21'} className="text-[11px] text-slate-400 block mb-1">Custom Terms / Agreed Exceptions</label>
+                      <label htmlFor={formFieldId + '-custom-terms-agreed-exceptions-21'} className="text-[11px] text-ink-muted block mb-1">Custom Terms / Agreed Exceptions</label>
                       <input id={formFieldId + '-custom-terms-agreed-exceptions-21'}
                         value={draftSchedule.firstChoicePolicy?.notes || ''}
                         onChange={(e) =>
@@ -1294,7 +1316,7 @@ export const CustodyCalendar: React.FC = () => {
                           })
                         }
                         placeholder="e.g. 24h notice requested when possible; emergency medical exceptions apply"
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                        className="w-full bg-surface-card border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary placeholder:text-ink-muted focus-ring"
                       />
                     </div>
                   </div>
@@ -1305,14 +1327,14 @@ export const CustodyCalendar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDraftSchedule(null)}
-                  className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white"
+                  className="min-h-10 px-4 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:text-ink-primary transition focus-ring"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveConfig}
-                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow-lg shadow-amber-500/20 active:scale-95"
+                  className="min-h-10 bg-amber-500 hover:bg-amber-400 text-black font-bold px-4 py-2 rounded-xl text-xs transition shadow-sm active:scale-95 focus-ring"
                 >
                   Save Schedule
                 </button>

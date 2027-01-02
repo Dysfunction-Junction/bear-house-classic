@@ -64,13 +64,14 @@ const HealthHub: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-white">Health Hub</h2>
+      <h2 className="text-xl font-bold font-display text-ink-primary">Health Hub</h2>
       <div className="flex gap-1 overflow-x-auto pb-1">
         {TABS.map(t => {
           const Icon = t.icon;
           return (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition focus-ring ${tab === t.id ? 'bg-rose-600 text-white' : 'bg-bark-700 text-cream-400/60 hover:text-white'}`}>
+              aria-pressed={tab === t.id}
+              className={`min-h-9 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition focus-ring ${tab === t.id ? 'bg-rose-500 text-black font-semibold shadow-sm' : 'bg-surface-subtle text-ink-secondary hover:text-ink-primary border border-line-subtle'}`}>
               <Icon className="w-3.5 h-3.5" /> {t.label}
             </button>
           );
@@ -233,90 +234,96 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
       <div className="flex items-center justify-between">
         <div className="flex gap-1 overflow-x-auto">
           {['All', ...FAMILY_MEMBERS].map(p => (
-            <button key={p} onClick={() => setFilterPerson(p)} className={`px-2.5 py-1 rounded-lg text-xs whitespace-nowrap transition focus-ring ${filterPerson === p ? 'bg-rose-600 text-white font-bold' : 'bg-bark-700 text-cream-400/60 hover:text-white'}`}>{p}</button>
+            <button key={p} onClick={() => setFilterPerson(p)} aria-pressed={filterPerson === p} className={`min-h-8 px-2.5 py-1 rounded-lg text-xs whitespace-nowrap transition focus-ring ${filterPerson === p ? 'bg-rose-500 text-black font-bold' : 'bg-surface-subtle text-ink-secondary hover:text-ink-primary border border-line-subtle'}`}>{p}</button>
           ))}
         </div>
-        <button onClick={() => setShowForm(f => !f)} className="flex items-center gap-1 bg-rose-600 hover:bg-rose-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition ml-2 focus-ring"><Plus className="w-3.5 h-3.5" /> Add Med</button>
+        <button onClick={() => setShowForm(f => !f)} className="min-h-9 flex items-center gap-1 bg-rose-500 hover:bg-rose-500/90 text-black font-semibold text-xs px-3 py-1.5 rounded-lg transition ml-2 focus-ring active:scale-95 flex-shrink-0"><Plus className="w-3.5 h-3.5" /> Add Med</button>
       </div>
 
       {showForm && (
-        <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3.5 space-y-2.5 shadow-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor={formFieldId + '-person-1'} className="text-cream-400/60 text-xs mb-1 block">Person</label>
-              <select id={formFieldId + '-person-1'} value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-person-1'} className="text-ink-muted text-xs mb-1 block font-medium">Person</label>
+              <select id={formFieldId + '-person-1'} value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {FAMILY_MEMBERS.map(p => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId + '-medication-name-2'} className="text-cream-400/60 text-xs mb-1 block">Medication name</label>
-              <input id={formFieldId + '-medication-name-2'} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Metformin" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-medication-name-2'} className="text-ink-muted text-xs mb-1 block font-medium">Medication name</label>
+              <input id={formFieldId + '-medication-name-2'} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Metformin" className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-dosage-3'} className="text-cream-400/60 text-xs mb-1 block">Dosage</label>
-              <input id={formFieldId + '-dosage-3'} value={dosage} onChange={e => setDosage(e.target.value)} placeholder="e.g. 500mg" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-dosage-3'} className="text-ink-muted text-xs mb-1 block font-medium">Dosage</label>
+              <input id={formFieldId + '-dosage-3'} value={dosage} onChange={e => setDosage(e.target.value)} placeholder="e.g. 500mg" className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-frequency-4'} className="text-cream-400/60 text-xs mb-1 block">Frequency</label>
-              <select id={formFieldId + '-frequency-4'} value={frequency} onChange={e => setFrequency(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId + '-frequency-4'} className="text-ink-muted text-xs mb-1 block font-medium">Frequency</label>
+              <select id={formFieldId + '-frequency-4'} value={frequency} onChange={e => setFrequency(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {FREQUENCIES.map(f => <option key={f}>{f}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId + '-next-refill-5'} className="text-cream-400/60 text-xs mb-1 block">Next refill</label>
-              <input id={formFieldId + '-next-refill-5'} type="date" value={nextRefill} onChange={e => setNextRefill(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-next-refill-5'} className="text-ink-muted text-xs mb-1 block font-medium">Next refill</label>
+              <input id={formFieldId + '-next-refill-5'} type="date" value={nextRefill} onChange={e => setNextRefill(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]" />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-notes-6'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input id={formFieldId + '-notes-6'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId + '-notes-6'} className="text-ink-muted text-xs mb-1 block font-medium">Notes</label>
+              <input id={formFieldId + '-notes-6'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="text-cream-400/60 text-xs hover:text-white transition focus-ring">Cancel</button>
-            <button onClick={add} className="bg-rose-600 hover:bg-rose-500 text-white text-xs px-3 py-1 rounded transition focus-ring">Save</button>
+            <button onClick={() => setShowForm(false)} className="min-h-9 px-3 py-1 text-ink-muted text-xs hover:text-ink-primary rounded-lg transition focus-ring">Cancel</button>
+            <button onClick={add} className="min-h-9 bg-rose-500 hover:bg-rose-500/90 text-black font-semibold text-xs px-3.5 py-1 rounded-lg transition focus-ring active:scale-95">Save</button>
           </div>
         </div>
       )}
 
       {/* Log Dose Modal / Action Sheet */}
       {loggingMed && (
-        <div className="bg-rose-950/30 border border-rose-500/30 rounded-xl p-3.5 space-y-3 shadow-lg">
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-bold text-white flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              Log Dose Given: <span className="text-rose-300 font-extrabold">{loggingMed.name}</span> for {loggingMed.person}
+        <div className="bg-surface-card border border-rose-500/35 rounded-xl p-3.5 space-y-3 shadow-md">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-bold text-ink-primary flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300 flex-shrink-0" />
+              <span>
+                Log Dose Given: <span className="text-rose-300 font-extrabold">{loggingMed.name}</span> for {loggingMed.person}
+              </span>
             </div>
-            <button onClick={() => setLoggingMed(null)} className="text-cream-400/60 hover:text-white">
+            <button
+              onClick={() => setLoggingMed(null)}
+              aria-label="Close log dose form"
+              className="min-h-8 min-w-8 inline-flex items-center justify-center text-ink-muted hover:text-ink-primary rounded-lg transition focus-ring"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label htmlFor={formFieldId + '-administered-by-7'} className="text-[11px] text-cream-400/70 block mb-0.5">Administered By</label>
+              <label htmlFor={formFieldId + '-administered-by-7'} className="text-[11px] text-ink-muted block mb-0.5 font-medium">Administered By</label>
               <input id={formFieldId + '-administered-by-7'}
                 value={doseGivenBy}
                 onChange={e => setDoseGivenBy(e.target.value)}
                 placeholder="Parent name"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2.5 py-1.5 text-white text-xs outline-none focus-ring"
+                className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring"
               />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-dose-amount-8'} className="text-[11px] text-cream-400/70 block mb-0.5">Dose Amount</label>
+              <label htmlFor={formFieldId + '-dose-amount-8'} className="text-[11px] text-ink-muted block mb-0.5 font-medium">Dose Amount</label>
               <input id={formFieldId + '-dose-amount-8'}
                 value={doseAmount}
                 onChange={e => setDoseAmount(e.target.value)}
                 placeholder={loggingMed.dosage}
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2.5 py-1.5 text-white text-xs outline-none focus-ring"
+                className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring"
               />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-handoff-note-optional-9'} className="text-[11px] text-cream-400/70 block mb-0.5">Handoff Note (Optional)</label>
+              <label htmlFor={formFieldId + '-handoff-note-optional-9'} className="text-[11px] text-ink-muted block mb-0.5 font-medium">Handoff Note (Optional)</label>
               <input id={formFieldId + '-handoff-note-optional-9'}
                 value={doseNote}
                 onChange={e => setDoseNote(e.target.value)}
                 placeholder="e.g. Given with breakfast"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2.5 py-1.5 text-white text-xs outline-none focus-ring"
+                className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring"
               />
             </div>
           </div>
@@ -324,13 +331,13 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
           <div className="flex gap-2 justify-end">
             <button
               onClick={() => setLoggingMed(null)}
-              className="text-cream-400/60 hover:text-white text-xs px-3 py-1"
+              className="min-h-9 text-ink-muted hover:text-ink-primary text-xs px-3 py-1 rounded-lg transition focus-ring"
             >
               Cancel
             </button>
             <button
               onClick={recordDose}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-1.5 rounded-lg shadow-md transition active:scale-95 flex items-center gap-1.5"
+              className="min-h-9 bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-4 py-1.5 rounded-lg shadow-sm transition active:scale-95 flex items-center gap-1.5 focus-ring"
             >
               <Check className="w-3.5 h-3.5" /> Confirm Dose Given
             </button>
@@ -338,7 +345,7 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
         </div>
       )}
 
-      {active.length === 0 && <div className="text-center text-cream-400/60 py-6 text-sm">No medications tracked. Add one to get refill and dosage reminders.</div>}
+      {active.length === 0 && <div className="text-center text-ink-muted py-6 text-sm bg-surface-subtle/50 border border-dashed border-line-subtle rounded-xl">No medications tracked. Add one to get refill and dosage reminders.</div>}
 
       {/* Medication Cards */}
       <div className="space-y-2">
@@ -348,18 +355,18 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
           const lastDose = medDoses[0];
 
           return (
-            <div key={med.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-bark-700/40 border border-cream-400/10 rounded-xl p-3">
+            <div key={med.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-card border border-line-subtle rounded-xl p-3 shadow-sm">
               <div className="flex items-start gap-3 flex-1 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-rose-900/40 border border-rose-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Pill className="w-4 h-4 text-rose-400" />
+                <div className="w-9 h-9 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Pill className="w-4 h-4 text-rose-300" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-white text-sm font-bold">{med.name}</span>
-                    <span className="text-[11px] bg-bark-800 text-cream-400/80 px-2 py-0.5 rounded-md border border-cream-400/10">
+                    <span className="text-ink-primary text-sm font-bold">{med.name}</span>
+                    <span className="text-[11px] bg-surface-subtle text-ink-secondary px-2 py-0.5 rounded-md border border-line-subtle font-medium">
                       {med.person}
                     </span>
-                    <span className="text-[11px] text-cream-400/60">
+                    <span className="text-[11px] text-ink-muted">
                       {med.dosage} · {med.frequency}
                     </span>
                   </div>
@@ -367,33 +374,38 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
                   {/* Last dose indicator */}
                   <div className="mt-1 flex items-center gap-1 text-xs">
                     {lastDose ? (
-                      <span className="text-emerald-400 font-medium flex items-center gap-1">
+                      <span className="text-emerald-300 font-medium flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Last dose: {formatDoseTime(lastDose.timestamp)} by {lastDose.givenBy} ({lastDose.dosage})
                       </span>
                     ) : (
-                      <span className="text-cream-400/40 italic">No doses recorded yet</span>
+                      <span className="text-ink-muted italic">No doses recorded yet</span>
                     )}
                   </div>
 
                   {med.nextRefill && (
-                    <div className={`text-xs mt-0.5 ${refillSoon ? 'text-honey-400 font-medium' : 'text-cream-400/50'}`}>
+                    <div className={`text-xs mt-0.5 ${refillSoon ? 'text-amber-300 font-medium' : 'text-ink-muted'}`}>
                       Refill due: {med.nextRefill}{refillSoon ? ' (soon!)' : ''}
                     </div>
                   )}
-                  {med.notes && <div className="text-cream-400/50 text-xs mt-0.5">{med.notes}</div>}
+                  {med.notes && <div className="text-ink-muted text-xs mt-0.5">{med.notes}</div>}
                 </div>
               </div>
 
               <div className="flex items-center gap-2 self-end sm:self-center">
                 <button
                   onClick={() => startLoggingDose(med)}
-                  className="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg transition active:scale-95 flex items-center gap-1.5"
+                  aria-label={`Log dose of ${med.name} for ${med.person}`}
+                  className="min-h-10 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold px-3 py-1.5 rounded-lg transition active:scale-95 flex items-center gap-1.5 focus-ring"
                 >
                   <Plus className="w-3.5 h-3.5" /> Log Dose
                 </button>
                 {isAdm && (
-                  <button onClick={() => del(med.id)} className="text-cream-400/60 hover:text-rose-400 transition p-1.5">
+                  <button
+                    onClick={() => del(med.id)}
+                    aria-label={`Delete ${med.name} for ${med.person}`}
+                    className="min-h-10 min-w-10 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 transition p-1.5 rounded-lg focus-ring"
+                  >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -405,34 +417,35 @@ export const MedsTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm,
 
       {/* Dosing History Timeline */}
       {recentDoses.length > 0 && (
-        <div className="bg-bark-800/40 border border-cream-400/10 rounded-xl p-3.5 space-y-2 mt-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase font-bold text-cream-400/70 tracking-wider flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-rose-400" />
+        <div className="bg-surface-subtle border border-line-subtle rounded-xl p-3.5 space-y-2 mt-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs uppercase font-bold text-ink-secondary tracking-wider flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-rose-300" />
               Recent Dosing History (Both Co-Parents)
             </span>
-            <span className="text-[11px] text-cream-400/50">Past 36 hours</span>
+            <span className="text-[11px] text-ink-muted">Past 36 hours</span>
           </div>
 
           <div className="space-y-1.5 pt-1">
             {recentDoses.map(d => (
               <div
                 key={d.id}
-                className="flex items-center justify-between bg-bark-900/60 border border-cream-400/5 rounded-lg px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 bg-surface-card border border-line-subtle rounded-lg px-3 py-2 text-xs text-ink-secondary"
               >
                 <div>
-                  <span className="font-bold text-white">{d.person}:</span>{' '}
+                  <span className="font-bold text-ink-primary">{d.person}:</span>{' '}
                   <span className="text-rose-300 font-semibold">{d.medicationName}</span> ({d.dosage}) given by{' '}
-                  <span className="text-emerald-400 font-semibold">{d.givenBy}</span>
-                  {d.notes && <span className="text-cream-400/60 italic ml-1">"{d.notes}"</span>}
+                  <span className="text-emerald-300 font-semibold">{d.givenBy}</span>
+                  {d.notes && <span className="text-ink-muted italic ml-1">"{d.notes}"</span>}
                 </div>
-                <div className="flex items-center gap-2 text-cream-400/50">
+                <div className="flex items-center gap-2 text-ink-muted flex-shrink-0">
                   <span>{formatDoseTime(d.timestamp)}</span>
                   {isAdm && (
                     <button
                       onClick={() => delDose(d.id)}
-                      className="text-cream-400/40 hover:text-rose-400 transition ml-1"
+                      className="min-h-8 min-w-8 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 transition rounded-lg focus-ring"
                       title="Delete log entry"
+                      aria-label="Delete log entry"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -479,60 +492,60 @@ const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-cream-400/60 text-sm">{upcoming.length} upcoming</span>
-        <button onClick={() => setShowForm(f => !f)} className="flex items-center gap-1 bg-rose-600 hover:bg-rose-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition focus-ring"><Plus className="w-3.5 h-3.5" /> Add Appt</button>
+        <span className="text-ink-muted text-sm">{upcoming.length} upcoming</span>
+        <button onClick={() => setShowForm(f => !f)} className="min-h-9 flex items-center gap-1 bg-rose-500 hover:bg-rose-500/90 text-black font-semibold text-xs px-3 py-1.5 rounded-lg transition focus-ring active:scale-95"><Plus className="w-3.5 h-3.5" /> Add Appt</button>
       </div>
 
       {showForm && (
-        <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3.5 space-y-2.5 shadow-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor={formFieldId1 + '-who-10'} className="text-cream-400/60 text-xs mb-1 block">Who</label>
-              <select id={formFieldId1 + '-who-10'} value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId1 + '-who-10'} className="text-ink-muted text-xs mb-1 block font-medium">Who</label>
+              <select id={formFieldId1 + '-who-10'} value={person} onChange={e => setPerson(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {FAMILY_MEMBERS.map(p => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId1 + '-type-11'} className="text-cream-400/60 text-xs mb-1 block">Type</label>
-              <input id={formFieldId1 + '-type-11'} value={type} onChange={e => setType(e.target.value)} placeholder="Doctor, Dentist..." className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-type-11'} className="text-ink-muted text-xs mb-1 block font-medium">Type</label>
+              <input id={formFieldId1 + '-type-11'} value={type} onChange={e => setType(e.target.value)} placeholder="Doctor, Dentist..." className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
             <div>
-              <label htmlFor={formFieldId1 + '-doctor-provider-12'} className="text-cream-400/60 text-xs mb-1 block">Doctor / Provider</label>
-              <input id={formFieldId1 + '-doctor-provider-12'} value={doctor} onChange={e => setDoctor(e.target.value)} placeholder="Dr. Smith" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-doctor-provider-12'} className="text-ink-muted text-xs mb-1 block font-medium">Doctor / Provider</label>
+              <input id={formFieldId1 + '-doctor-provider-12'} value={doctor} onChange={e => setDoctor(e.target.value)} placeholder="Dr. Smith" className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
             <div>
-              <label htmlFor={formFieldId1 + '-date-13'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input id={formFieldId1 + '-date-13'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-date-13'} className="text-ink-muted text-xs mb-1 block font-medium">Date</label>
+              <input id={formFieldId1 + '-date-13'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]" />
             </div>
             <div className="col-span-2">
-              <label htmlFor={formFieldId1 + '-notes-14'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input id={formFieldId1 + '-notes-14'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId1 + '-notes-14'} className="text-ink-muted text-xs mb-1 block font-medium">Notes</label>
+              <input id={formFieldId1 + '-notes-14'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="text-cream-400/60 text-xs hover:text-white transition focus-ring">Cancel</button>
-            <button onClick={add} className="bg-rose-600 hover:bg-rose-500 text-white text-xs px-3 py-1 rounded transition focus-ring">Save</button>
+            <button onClick={() => setShowForm(false)} className="min-h-9 px-3 py-1 text-ink-muted text-xs hover:text-ink-primary rounded-lg transition focus-ring">Cancel</button>
+            <button onClick={add} className="min-h-9 bg-rose-500 hover:bg-rose-500/90 text-black font-semibold text-xs px-3.5 py-1 rounded-lg transition focus-ring active:scale-95">Save</button>
           </div>
         </div>
       )}
 
-      {active.length === 0 && <div className="text-center text-cream-400/60 py-6 text-sm">No appointments yet. Add one so the household knows what's coming up.</div>}
+      {active.length === 0 && <div className="text-center text-ink-muted py-6 text-sm bg-surface-subtle/50 border border-dashed border-line-subtle rounded-xl">No appointments yet. Add one so the household knows what's coming up.</div>}
 
       <div className="space-y-2">
         {upcoming.map(a => {
           const daysUntil = daysUntilLocal(a.date, now);
           return (
-            <div key={a.id} className="flex items-start gap-3 bg-bark-700/40 border border-cream-400/10 rounded-xl px-3 py-2.5">
-              <div className="w-8 h-8 rounded-lg bg-berry-600/40 border border-berry-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Calendar className="w-4 h-4 text-berry-400" />
+            <div key={a.id} className="flex items-start gap-3 bg-surface-card border border-line-subtle rounded-xl px-3 py-2.5 shadow-sm">
+              <div className="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Calendar className="w-4 h-4 text-violet-300" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-white text-sm font-medium">{a.type}</div>
-                <div className="text-cream-400/60 text-xs">{a.person}{a.doctor ? ` · ${a.doctor}` : ''}</div>
-                <div className="text-cream-400/60 text-xs">{a.date}{a.time ? ` ${a.time}` : ''}{daysUntil === 0 ? ' · Today!' : daysUntil === 1 ? ' · Tomorrow' : daysUntil > 0 ? ` · ${daysUntil}d away` : ''}</div>
-                {a.notes && <div className="text-cream-400/50 text-xs">{a.notes}</div>}
+                <div className="text-ink-primary text-sm font-medium">{a.type}</div>
+                <div className="text-ink-muted text-xs">{a.person}{a.doctor ? ` · ${a.doctor}` : ''}</div>
+                <div className="text-ink-muted text-xs">{a.date}{a.time ? ` ${a.time}` : ''}{daysUntil === 0 ? ' · Today!' : daysUntil === 1 ? ' · Tomorrow' : daysUntil > 0 ? ` · ${daysUntil}d away` : ''}</div>
+                {a.notes && <div className="text-ink-muted text-xs">{a.notes}</div>}
               </div>
-              {isAdm && <button onClick={() => del(a.id)} className="text-cream-400/60 hover:text-rose-400 transition focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}
+              {isAdm && <button onClick={() => del(a.id)} aria-label={`Delete ${a.type} appointment`} className="min-h-9 min-w-9 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 transition rounded-lg focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}
             </div>
           );
         })}
@@ -540,14 +553,14 @@ const ApptTab: React.FC<{ isAdm: boolean; people: string[] }> = ({ isAdm, people
 
       {past.length > 0 && (
         <div className="space-y-2">
-          <div className="text-cream-400/60 text-xs uppercase tracking-wide">Past</div>
+          <div className="text-ink-muted text-xs uppercase tracking-wide font-semibold">Past</div>
           {past.slice(-5).reverse().map(a => (
-            <div key={a.id} className="flex items-center gap-3 bg-bark-800/30 border border-cream-400/10 rounded-xl px-3 py-2 opacity-50">
+            <div key={a.id} className="flex items-center gap-3 bg-surface-subtle/60 border border-line-subtle rounded-xl px-3 py-2 opacity-75">
               <div className="flex-1 min-w-0">
-                <div className="text-cream-400/60 text-sm">{a.person} · {a.type}</div>
-                <div className="text-cream-400/50 text-xs">{a.date}</div>
+                <div className="text-ink-secondary text-sm">{a.person} · {a.type}</div>
+                <div className="text-ink-muted text-xs">{a.date}</div>
               </div>
-              {isAdm && <button onClick={() => del(a.id)} className="text-cream-400/60 hover:text-rose-400 transition focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}
+              {isAdm && <button onClick={() => del(a.id)} aria-label={`Delete ${a.type} appointment`} className="min-h-9 min-w-9 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 transition rounded-lg focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}
             </div>
           ))}
         </div>
@@ -596,60 +609,60 @@ const LucyTab: React.FC<{ isAdm: boolean }> = ({ isAdm }) => {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex gap-3 text-xs">
-          <span className="text-cream-400/60">Last flea: <span className="text-honey-200">{lastFlea?.date || 'Unknown'}</span>{lastFlea?.nextDue ? ` · Next: ${lastFlea.nextDue}` : ''}</span>
+          <span className="text-ink-muted">Last flea: <span className="text-amber-300 font-semibold">{lastFlea?.date || 'Unknown'}</span>{lastFlea?.nextDue ? ` · Next: ${lastFlea.nextDue}` : ''}</span>
         </div>
-        <button onClick={() => setShowForm(f => !f)} className="flex items-center gap-1 bg-rose-600 hover:bg-rose-500 text-white text-xs px-2.5 py-1.5 rounded-lg transition focus-ring"><Plus className="w-3.5 h-3.5" /> Log</button>
+        <button onClick={() => setShowForm(f => !f)} className="min-h-9 flex items-center gap-1 bg-rose-500 hover:bg-rose-500/90 text-black font-semibold text-xs px-3 py-1.5 rounded-lg transition focus-ring active:scale-95"><Plus className="w-3.5 h-3.5" /> Log</button>
       </div>
 
-      <div className="text-xs text-cream-400/60">
-        Last heartworm: <span className="text-honey-200">{lastHeartworm?.date || 'Unknown'}</span>{lastHeartworm?.nextDue ? ` · Next: ${lastHeartworm.nextDue}` : ''}
+      <div className="text-xs text-ink-muted">
+        Last heartworm: <span className="text-amber-300 font-semibold">{lastHeartworm?.date || 'Unknown'}</span>{lastHeartworm?.nextDue ? ` · Next: ${lastHeartworm.nextDue}` : ''}
       </div>
 
       {showForm && (
-        <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3.5 space-y-2.5 shadow-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor={formFieldId2 + '-type-15'} className="text-cream-400/60 text-xs mb-1 block">Type</label>
-              <select id={formFieldId2 + '-type-15'} value={type} onChange={e => setType(e.target.value as LucyEntry['type'])} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring">
+              <label htmlFor={formFieldId2 + '-type-15'} className="text-ink-muted text-xs mb-1 block font-medium">Type</label>
+              <select id={formFieldId2 + '-type-15'} value={type} onChange={e => setType(e.target.value as LucyEntry['type'])} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {LUCY_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId2 + '-date-16'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
-              <input id={formFieldId2 + '-date-16'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-date-16'} className="text-ink-muted text-xs mb-1 block font-medium">Date</label>
+              <input id={formFieldId2 + '-date-16'} type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]" />
             </div>
             <div>
-              <label htmlFor={formFieldId2 + '-next-due-optional-17'} className="text-cream-400/60 text-xs mb-1 block">Next due (optional)</label>
-              <input id={formFieldId2 + '-next-due-optional-17'} type="date" value={nextDue} onChange={e => setNextDue(e.target.value)} className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-next-due-optional-17'} className="text-ink-muted text-xs mb-1 block font-medium">Next due (optional)</label>
+              <input id={formFieldId2 + '-next-due-optional-17'} type="date" value={nextDue} onChange={e => setNextDue(e.target.value)} className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]" />
             </div>
             <div>
-              <label htmlFor={formFieldId2 + '-notes-18'} className="text-cream-400/60 text-xs mb-1 block">Notes</label>
-              <input id={formFieldId2 + '-notes-18'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/50 outline-none focus-ring" />
+              <label htmlFor={formFieldId2 + '-notes-18'} className="text-ink-muted text-xs mb-1 block font-medium">Notes</label>
+              <input id={formFieldId2 + '-notes-18'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className="w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary text-xs placeholder:text-ink-muted outline-none focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="text-cream-400/60 text-xs hover:text-white transition focus-ring">Cancel</button>
-            <button onClick={add} className="bg-rose-600 hover:bg-rose-500 text-white text-xs px-3 py-1 rounded transition focus-ring">Save</button>
+            <button onClick={() => setShowForm(false)} className="min-h-9 px-3 py-1 text-ink-muted text-xs hover:text-ink-primary rounded-lg transition focus-ring">Cancel</button>
+            <button onClick={add} className="min-h-9 bg-rose-500 hover:bg-rose-500/90 text-black font-semibold text-xs px-3.5 py-1 rounded-lg transition focus-ring active:scale-95">Save</button>
           </div>
         </div>
       )}
 
-      {active.length === 0 && <div className="text-center text-cream-400/60 py-6 text-sm">No records yet. Add one to keep a history you can look back on.</div>}
+      {active.length === 0 && <div className="text-center text-ink-muted py-6 text-sm bg-surface-subtle/50 border border-dashed border-line-subtle rounded-xl">No records yet. Add one to keep a history you can look back on.</div>}
 
       <div className="space-y-2">
         {active.map(e => {
           const typeLabel = LUCY_TYPES.find(t => t.id === e.type)?.label || e.type;
           return (
-            <div key={e.id} className="flex items-start gap-3 bg-bark-700/40 border border-cream-400/10 rounded-xl px-3 py-2.5">
-              <div className="w-8 h-8 rounded-lg bg-honey-700/40 border border-honey-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Heart className="w-4 h-4 text-honey-400" />
+            <div key={e.id} className="flex items-start gap-3 bg-surface-card border border-line-subtle rounded-xl px-3 py-2.5 shadow-sm">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Heart className="w-4 h-4 text-amber-300" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-white text-sm">{typeLabel}</div>
-                <div className="text-cream-400/60 text-xs">{e.date}{e.nextDue ? ` · Next: ${e.nextDue}` : ''}</div>
-                {e.notes && <div className="text-cream-400/50 text-xs">{e.notes}</div>}
+                <div className="text-ink-primary text-sm font-medium">{typeLabel}</div>
+                <div className="text-ink-muted text-xs">{e.date}{e.nextDue ? ` · Next: ${e.nextDue}` : ''}</div>
+                {e.notes && <div className="text-ink-muted text-xs">{e.notes}</div>}
               </div>
-              {isAdm && <button onClick={() => del(e.id)} className="text-cream-400/60 hover:text-rose-400 transition focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}
+              {isAdm && <button onClick={() => del(e.id)} aria-label={`Delete ${typeLabel} entry`} className="min-h-9 min-w-9 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 transition rounded-lg focus-ring"><Trash2 className="w-3.5 h-3.5" /></button>}
             </div>
           );
         })}
