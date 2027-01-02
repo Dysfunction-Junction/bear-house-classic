@@ -45,10 +45,10 @@ interface Promise {
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const DUE_TONE: Record<string, string> = {
-  overdue: 'bg-rose-600 text-white',
+  overdue: 'bg-rose-500 text-white',
   today: 'bg-amber-500 text-black', // literal black, not slate-900 — that shade inverts with the theme and this badge always needs dark text on its bright chip
-  soon: 'bg-amber-900/40 text-amber-300 border border-amber-500/30',
-  future: 'bg-slate-700 text-slate-300',
+  soon: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+  future: 'bg-surface-subtle text-ink-secondary border border-line-subtle',
 };
 
 const Promises: React.FC = () => {
@@ -234,24 +234,24 @@ const Promises: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide bg-blue-500/15 text-blue-300 border border-blue-500/30">
-              <Heart className="w-3 h-3 text-pink-400 fill-pink-400" /> Relational Trust
+              <Heart className="w-3 h-3 text-rose-400 fill-rose-400" /> Relational Trust
             </span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Promise <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">Keeper</span>
+          <h2 className="text-2xl sm:text-3xl font-black font-display text-ink-primary tracking-tight">
+            Promise <span className="bg-gradient-to-r from-blue-500 via-indigo-400 to-violet-500 bg-clip-text text-transparent">Keeper</span>
           </h2>
-          <p className="text-sm text-slate-400 mt-0.5">Words you gave. Words you keep. Build unbreakable trust.</p>
+          <p className="text-sm text-ink-muted mt-0.5">Words you gave. Words you keep. Build unbreakable trust.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={overdueReview}
-            className="bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
+            className="min-h-10 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shadow-sm active:scale-95"
           >
-            <AlertTriangle className="w-3.5 h-3.5 text-rose-400" /> Overdue
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-300" /> Overdue
           </button>
           <button
             onClick={weeklyReview}
-            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-500/25 transition-all active:scale-95"
+            className="min-h-10 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition active:scale-95"
           >
             <Heart className="w-3.5 h-3.5" /> Weekly Reflection
           </button>
@@ -265,37 +265,37 @@ const Promises: React.FC = () => {
           return (
             <div
               key={person}
-              className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-2xl p-4 hover:border-blue-500/30 transition-all relative overflow-hidden group shadow-sm"
+              className="bg-surface-card border border-line-subtle rounded-2xl p-4 hover:border-blue-500/35 transition-colors relative overflow-hidden group shadow-sm"
             >
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500/20 to-purple-500/20 border border-blue-400/30 flex items-center justify-center text-xs font-bold text-blue-300">
+                  <div className="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-xs font-bold text-blue-300">
                     {person.charAt(0).toUpperCase()}
                   </div>
-                  <span className="text-sm font-semibold text-white tracking-tight">{person}</span>
+                  <span className="text-sm font-semibold text-ink-primary tracking-tight">{person}</span>
                 </div>
-                <span className="text-xl font-black bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">
+                <span className="text-xl font-black bg-gradient-to-r from-blue-500 to-indigo-400 bg-clip-text text-transparent">
                   {personStat.completion}%
                 </span>
               </div>
 
               {/* Progress bar */}
-              <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden mb-3">
+              <div className="h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden mb-3">
                 <div
                   className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(100, Math.max(0, personStat.completion))}%` }}
                 />
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-xs text-ink-muted">
                 <span>{personStat.open} active</span>
                 {personStat.overdue > 0 ? (
-                  <span className="text-rose-400 font-medium flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                  <span className="text-rose-300 font-medium flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 motion-safe:animate-pulse" />
                     {personStat.overdue} overdue
                   </span>
                 ) : (
-                  <span className="text-emerald-400 font-medium">On track ✨</span>
+                  <span className="text-emerald-300 font-medium">On track ✨</span>
                 )}
               </div>
             </div>
@@ -304,18 +304,18 @@ const Promises: React.FC = () => {
       </div>
 
       {/* Add Promise Box */}
-      <div className="bg-slate-900/70 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div className="bg-surface-card border border-line-subtle rounded-2xl p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row gap-2.5">
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addPromise(text)}
             placeholder='e.g. "I told Mommy I would book the cabin by Friday"'
-            className="flex-1 bg-white/[0.04] border border-white/10 focus:border-blue-500 focus:bg-white/[0.07] rounded-xl px-4 py-3 text-white text-sm outline-none transition-all placeholder:text-slate-500 shadow-inner"
+            className="min-h-11 flex-1 bg-surface-subtle border border-line-strong focus:border-blue-500 rounded-xl px-4 py-3 text-ink-primary text-base sm:text-sm focus-ring transition-colors placeholder:text-ink-muted"
           />
           <button
             onClick={() => addPromise(text)}
-            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold px-5 py-3 rounded-xl flex items-center justify-center gap-2 text-sm shadow-md shadow-blue-500/25 transition-all active:scale-95 shrink-0"
+            className="min-h-11 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white font-semibold px-5 py-3 rounded-xl flex items-center justify-center gap-2 text-sm shadow-md shadow-blue-500/20 transition active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" /> Add Promise
           </button>
@@ -324,21 +324,21 @@ const Promises: React.FC = () => {
         {/* Due date + Recurrence pickers */}
         <div className="mt-3.5 flex items-center gap-2 flex-wrap">
           <label
-            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border transition-all cursor-pointer ${
+            className={`min-h-10 flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border transition-colors cursor-pointer focus-within:ring-2 focus-within:ring-blue-500/50 ${
               dueDateInput
-                ? 'bg-blue-500/20 border-blue-500/40 text-blue-200'
-                : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/20'
+                ? 'bg-blue-500/15 border-blue-500/35 text-blue-300'
+                : 'bg-surface-subtle border-line-strong text-ink-secondary hover:border-blue-500/40'
             }`}
             title="Set a due date"
           >
-            <CalendarIcon className="w-3.5 h-3.5 text-blue-400" />
+            <CalendarIcon className="w-3.5 h-3.5 text-blue-300" />
             <span className="font-medium">Due:</span>
             <input
               type="date"
               value={dueDateInput}
               min={todayStr}
               onChange={(e) => setDueDateInput(e.target.value)}
-              className="bg-transparent border-none outline-none text-xs text-current [color-scheme:dark]"
+              className="bg-transparent border-none outline-none text-base sm:text-xs text-current [color-scheme:light] dark:[color-scheme:dark]"
             />
             {dueDateInput && (
               <button
@@ -347,7 +347,7 @@ const Promises: React.FC = () => {
                   e.preventDefault();
                   setDueDateInput('');
                 }}
-                className="ml-1 text-slate-400 hover:text-rose-400"
+                className="ml-1 p-1.5 rounded text-ink-muted hover:text-rose-300 focus-ring"
                 aria-label="Clear due date"
               >
                 <X className="w-3 h-3" />
@@ -357,28 +357,28 @@ const Promises: React.FC = () => {
 
           <button
             onClick={() => setShowRecur((s) => !s)}
-            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border transition-all ${
+            className={`min-h-10 flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border transition-colors ${
               recurType !== 'none'
-                ? 'bg-blue-500/20 border-blue-500/40 text-blue-200 font-medium'
-                : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/20'
+                ? 'bg-blue-500/15 border-blue-500/35 text-blue-300 font-medium'
+                : 'bg-surface-subtle border-line-strong text-ink-secondary hover:border-blue-500/40'
             }`}
           >
-            <Repeat className="w-3.5 h-3.5 text-indigo-400" />
+            <Repeat className="w-3.5 h-3.5 text-indigo-300" />
             Repeats: {recurLabel}
             <ChevronDown className={`w-3 h-3 transition-transform ${showRecur ? 'rotate-180' : ''}`} />
           </button>
 
           {showRecur && (
-            <div className="w-full bg-slate-900/90 border border-white/10 rounded-xl p-3 space-y-2 mt-1">
+            <div className="w-full bg-surface-elevated border border-line-subtle rounded-xl p-3 space-y-2 mt-1">
               <div className="flex gap-1.5 flex-wrap">
                 {RECURRENCE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
                     onClick={() => setRecurType(opt.id as any)}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                    className={`min-h-9 px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
                       recurType === opt.id
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                        ? 'bg-blue-500 text-white shadow-sm'
+                        : 'bg-surface-card border border-line-subtle text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
                     {opt.label}
@@ -391,8 +391,8 @@ const Promises: React.FC = () => {
                     <button
                       key={i}
                       onClick={() => toggleCustomDay(i)}
-                      className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
-                        customDays.includes(i) ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                      className={`w-10 h-10 rounded-lg text-xs font-bold transition-colors ${
+                        customDays.includes(i) ? 'bg-blue-500 text-white' : 'bg-surface-card border border-line-subtle text-ink-muted hover:text-ink-primary'
                       }`}
                     >
                       {lbl}
@@ -406,13 +406,13 @@ const Promises: React.FC = () => {
 
         {aiBusy && (
           <div className="text-xs text-blue-300 mt-2.5 flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 animate-pulse text-amber-400" /> Auto-detecting person, category & urgency...
+            <Sparkles className="w-3.5 h-3.5 motion-safe:animate-pulse text-amber-300" /> Auto-detecting person, category & urgency...
           </div>
         )}
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 flex-wrap bg-white/[0.02] p-1.5 rounded-2xl border border-white/5">
+      <div className="flex gap-2 flex-wrap bg-surface-subtle/60 p-1.5 rounded-2xl border border-line-subtle">
         {TABS.map((t) => {
           const overdueCount =
             t === 'Recurring'
@@ -424,19 +424,19 @@ const Promises: React.FC = () => {
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all ${
+              className={`min-h-10 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors ${
                 isSelected
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-sm'
+                  : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-elevated'
               }`}
             >
               {t === 'Recurring' && <Repeat className="w-3 h-3" />}
               {t}
               {showCount !== null && (
-                <span className="opacity-75 text-xs bg-black/20 px-1.5 py-0.5 rounded-full">{showCount}</span>
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-black/20 text-white' : 'bg-surface-card border border-line-subtle text-ink-secondary'}`}>{showCount}</span>
               )}
               {overdueCount > 0 && (
-                <span className="bg-rose-500 text-white text-[10px] rounded-full px-1.5 py-0.2">{overdueCount}</span>
+                <span className="bg-rose-500 text-white text-[10px] rounded-full px-1.5 py-0.5">{overdueCount}</span>
               )}
             </button>
           );
@@ -446,12 +446,12 @@ const Promises: React.FC = () => {
       {/* Promise Items List */}
       <div className="space-y-2.5">
         {filtered.length === 0 ? (
-          <div className="bg-white/[0.02] border border-dashed border-white/10 rounded-2xl p-10 text-center text-slate-400">
-            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <Heart className="w-7 h-7 text-blue-400 fill-blue-400/20" />
+          <div className="bg-surface-subtle/50 border border-dashed border-line-strong rounded-2xl p-10 text-center text-ink-muted">
+            <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+              <Heart className="w-7 h-7 text-blue-300 fill-blue-400/20" />
             </div>
-            <p className="font-bold text-white text-base">All promises kept</p>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+            <p className="font-bold text-ink-primary text-base">All promises kept</p>
+            <p className="text-xs text-ink-muted mt-1 max-w-sm mx-auto">
               You are honoring every word you gave. Need to make a new commitment? Add one above!
             </p>
           </div>
@@ -462,35 +462,35 @@ const Promises: React.FC = () => {
             return (
               <div
                 key={p.id}
-                className={`group bg-slate-900/50 backdrop-blur-sm border rounded-2xl p-3.5 sm:p-4 flex items-start gap-3.5 transition-all hover:bg-slate-900/80 hover:border-white/20 ${
-                  overdue ? 'border-rose-500/40 bg-rose-950/15' : 'border-white/10'
+                className={`group border rounded-2xl p-3.5 sm:p-4 flex items-start gap-3.5 transition-colors hover:border-line-strong shadow-sm ${
+                  overdue ? 'border-rose-500/40 bg-rose-500/5' : 'bg-surface-card border-line-subtle'
                 }`}
               >
                 <button
                   onClick={() => completePromise(p.id)}
                   title="Mark promise kept!"
-                  className="mt-0.5 w-7 h-7 rounded-full border border-white/20 hover:border-emerald-400 hover:bg-emerald-500/20 text-slate-400 hover:text-emerald-300 flex items-center justify-center transition-all shrink-0 active:scale-90"
+                  className="mt-0.5 w-8 h-8 rounded-full border border-line-strong hover:border-emerald-500/50 hover:bg-emerald-500/15 text-ink-muted hover:text-emerald-300 flex items-center justify-center transition shrink-0 active:scale-90"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                 </button>
                 <div className="flex-1 min-w-0">
-                  <div className="text-white text-sm font-semibold tracking-tight flex items-center gap-1.5 leading-snug">
+                  <div className="text-ink-primary text-sm font-semibold tracking-tight flex items-center gap-1.5 leading-snug">
                     {p.recurrence && (
-                      <Repeat className="w-3.5 h-3.5 text-blue-400 shrink-0" aria-label="Recurring" />
+                      <Repeat className="w-3.5 h-3.5 text-blue-300 shrink-0" aria-label="Recurring" />
                     )}
                     <span>{p.text}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 border border-blue-500/30 text-blue-300 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 border border-blue-500/30 text-blue-300 px-2 py-0.5 rounded-full">
                       {p.person}
                     </span>
                     <span
                       className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                         p.priority === 'High'
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                          ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
                           : p.priority === 'Medium'
-                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                          : 'bg-white/5 text-slate-300 border border-white/10'
+                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                          : 'bg-surface-subtle text-ink-secondary border border-line-subtle'
                       }`}
                     >
                       {p.priority}
@@ -507,16 +507,16 @@ const Promises: React.FC = () => {
                     ) : (
                       p.dueEstimate &&
                       p.dueEstimate !== 'No Deadline' && (
-                        <span className="text-[10px] uppercase tracking-wide bg-white/5 text-slate-300 px-2 py-0.5 rounded-full border border-white/10">
+                        <span className="text-[10px] uppercase tracking-wide bg-surface-subtle text-ink-secondary px-2 py-0.5 rounded-full border border-line-subtle">
                           {p.dueEstimate}
                         </span>
                       )
                     )}
-                    <span className="text-[10px] uppercase tracking-wide bg-white/5 text-slate-400 px-2 py-0.5 rounded-full border border-white/5">
+                    <span className="text-[10px] uppercase tracking-wide bg-surface-subtle text-ink-muted px-2 py-0.5 rounded-full border border-line-subtle">
                       {p.category}
                     </span>
                     {p.recurrence && (
-                      <span className="text-[10px] font-medium bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <span className="text-[10px] font-medium bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 px-2 py-0.5 rounded-full flex items-center gap-1">
                         <Repeat className="w-2.5 h-2.5" /> {describeRecurrence(p.recurrence)}
                       </span>
                     )}
@@ -525,7 +525,7 @@ const Promises: React.FC = () => {
                         Overdue
                       </span>
                     )}
-                    <span className="text-[10px] text-slate-500 ml-auto hidden sm:inline">
+                    <span className="text-[10px] text-ink-muted ml-auto hidden sm:inline">
                       {formatDate(p.createdAt)}
                     </span>
                   </div>
@@ -533,7 +533,8 @@ const Promises: React.FC = () => {
                 <button
                   onClick={() => deletePromise(p.id)}
                   title="Remove promise"
-                  className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-400 transition-all p-1"
+                  aria-label="Remove promise"
+                  className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-ink-muted hover:text-rose-300 transition-all p-1.5"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

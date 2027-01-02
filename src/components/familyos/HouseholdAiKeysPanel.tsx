@@ -78,38 +78,39 @@ export function HouseholdAiKeysPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-slate-700 overflow-hidden">
-      <div className="flex items-center gap-2 px-4 py-3 bg-slate-900">
-        <Sparkles className="w-4 h-4 text-indigo-400" />
-        <span className="font-semibold text-white text-sm">Household AI Keys</span>
-        <span className="ml-auto text-xs text-slate-500">used by every AI feature, whole family</span>
+    <div className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-3 bg-surface-subtle border-b border-line-subtle">
+        <Sparkles className="w-4 h-4 text-indigo-300" />
+        <span className="font-semibold text-ink-primary text-sm">Household AI Keys</span>
+        <span className="ml-auto text-xs text-ink-muted">used by every AI feature, whole family</span>
       </div>
       <div className="px-4 py-3 space-y-4">
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-ink-muted">
           Bring your own Anthropic or Gemini API key to use your own billing instead of the app's shared keys.
           Applies to Hermes chat, briefings, Gmail suggestions, Walmart scanning, and room scanning — for
           every member of this household, not just this device. Stored encrypted; never shown again after saving.
           If both boxes are empty, the server uses ANTHROPIC_API_KEY and GEMINI_API_KEY.
         </p>
-        {error && <p className="text-rose-400 text-xs">{error}</p>}
+        {error && <p role="alert" className="text-rose-300 text-xs">{error}</p>}
         {loading ? (
-          <p className="text-xs text-slate-500">Loading…</p>
+          <p className="text-xs text-ink-muted">Loading…</p>
         ) : !status ? (
-          <p className="text-xs text-rose-400">Unable to load key status. Try reopening Settings.</p>
+          <p role="alert" className="text-rose-300 text-xs">Unable to load key status. Try reopening Settings.</p>
         ) : (
           PROVIDERS.map(p => {
             const s = status[p.id];
             return (
               <div key={p.id} className="space-y-1.5">
-                <label className="text-xs text-slate-400 block">{p.label}</label>
+                <label htmlFor={`ai-key-${p.id}`} className="text-xs text-ink-muted block font-medium">{p.label}</label>
                 {s.set ? (
-                  <div className="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5">
+                  <div className="flex items-center gap-2 bg-surface-subtle border border-line-subtle rounded-lg px-4 py-2.5">
                     <span className="text-sm text-emerald-300 font-mono flex-1">{s.masked || 'key set'}</span>
                     <button
                       onClick={() => clear(p.id)}
                       disabled={busy === p.id}
+                      aria-label={`Remove ${p.label} key`}
                       title="Remove — fall back to shared key"
-                      className="text-rose-400 hover:text-rose-300 disabled:opacity-40"
+                      className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-rose-300 hover:bg-rose-500/15 disabled:opacity-40 focus-ring"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -118,15 +119,18 @@ export function HouseholdAiKeysPanel() {
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <input
+                        id={`ai-key-${p.id}`}
                         type={show[p.id] ? 'text' : 'password'}
                         value={drafts[p.id]}
                         onChange={e => setDrafts(d => ({ ...d, [p.id]: e.target.value }))}
                         placeholder={p.placeholder}
-                        className={`w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 pr-10 text-white text-sm outline-none ${p.accent}`}
+                        className={`w-full bg-surface-subtle border border-line-strong rounded-lg px-4 py-2.5 pr-10 text-ink-primary placeholder:text-ink-muted text-sm outline-none focus-ring ${p.accent}`}
                       />
                       <button
+                        type="button"
+                        aria-label={show[p.id] ? `Hide ${p.label} key` : `Show ${p.label} key`}
                         onClick={() => setShow(s2 => ({ ...s2, [p.id]: !s2[p.id] }))}
-                        className="absolute right-3 top-3 text-slate-400 hover:text-white"
+                        className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary focus-ring"
                       >
                         {show[p.id] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -134,7 +138,7 @@ export function HouseholdAiKeysPanel() {
                     <button
                       onClick={() => save(p.id)}
                       disabled={busy === p.id || !drafts[p.id].trim()}
-                      className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-sm px-4 py-2.5 rounded-lg transition flex-shrink-0"
+                      className="min-h-10 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-black font-semibold text-sm px-4 py-2.5 rounded-lg transition flex-shrink-0 focus-ring"
                     >
                       {busy === p.id ? 'Saving…' : 'Save'}
                     </button>

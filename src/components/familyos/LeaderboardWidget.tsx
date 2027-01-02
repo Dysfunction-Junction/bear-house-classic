@@ -64,27 +64,27 @@ export const LeaderboardWidget: React.FC<{ compact?: boolean }> = ({ compact = f
   };
 
   const getRankBadge = (rank: number) => {
-    if (rank === 1) return <span className="text-amber-400 font-extrabold flex items-center gap-1">🏆 1st</span>;
-    if (rank === 2) return <span className="text-slate-300 font-bold flex items-center gap-1">🥈 2nd</span>;
-    if (rank === 3) return <span className="text-amber-600 font-bold flex items-center gap-1">🥉 3rd</span>;
-    return <span className="text-slate-500 font-semibold text-xs">{rank}th</span>;
+    if (rank === 1) return <span className="text-amber-300 font-extrabold flex items-center gap-1">🏆 1st</span>;
+    if (rank === 2) return <span className="text-ink-secondary font-bold flex items-center gap-1">🥈 2nd</span>;
+    if (rank === 3) return <span className="text-orange-300 font-bold flex items-center gap-1">🥉 3rd</span>;
+    return <span className="text-ink-muted font-semibold text-xs">{rank}th</span>;
   };
 
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+    <div className="bg-surface-card border border-line-subtle rounded-2xl p-5 shadow-sm space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs uppercase font-bold tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md flex items-center gap-1">
+            <span className="text-xs uppercase font-bold tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md flex items-center gap-1">
               <Trophy className="w-3.5 h-3.5" /> Squad Leaderboard
             </span>
           </div>
-          <h3 className="text-lg font-black text-white mt-1">Streaks & Squad Points</h3>
+          <h3 className="text-lg font-black font-display text-ink-primary mt-1">Streaks & Squad Points</h3>
         </div>
       </div>
 
       {leaderboard.length === 0 ? (
-        <div className="text-center py-6 text-slate-500 text-xs">No household members active yet.</div>
+        <div className="text-center py-6 text-ink-muted text-xs">No household members active yet.</div>
       ) : (
         <div className="space-y-2">
           {leaderboard.map((entry) => {
@@ -92,12 +92,12 @@ export const LeaderboardWidget: React.FC<{ compact?: boolean }> = ({ compact = f
             return (
               <div
                 key={entry.memberId}
-                className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                className={`flex items-center justify-between p-3 rounded-xl border transition-colors ${
                   entry.rank === 1
-                    ? 'bg-amber-500/10 border-amber-500/30 shadow-md shadow-amber-500/5'
+                    ? 'bg-amber-500/10 border-amber-500/30 shadow-sm'
                     : isMe
-                    ? 'bg-slate-800/80 border-slate-700'
-                    : 'bg-slate-950/60 border-slate-800/70'
+                    ? 'bg-surface-elevated border-line-strong'
+                    : 'bg-surface-subtle/50 border-line-subtle'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -105,21 +105,21 @@ export const LeaderboardWidget: React.FC<{ compact?: boolean }> = ({ compact = f
                     {getRankBadge(entry.rank)}
                   </div>
 
-                  <span className={`w-3 h-3 rounded-full ${COLOR_DOT[entry.memberColor] || 'bg-slate-400'} ring-4 ring-white/5 flex-shrink-0`} />
+                  <span className={`w-3 h-3 rounded-full ${COLOR_DOT[entry.memberColor] || 'bg-slate-400'} ring-4 ring-black/5 dark:ring-white/5 flex-shrink-0`} />
 
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-white flex items-center gap-1.5 truncate">
+                    <div className="text-sm font-bold text-ink-primary flex items-center gap-1.5 truncate">
                       <span>{entry.memberName}</span>
                       {isMe && (
-                        <span className="text-[10px] bg-slate-700 text-slate-300 px-1.5 py-0.2 rounded font-normal">
+                        <span className="text-[10px] bg-surface-card border border-line-subtle text-ink-secondary px-1.5 py-0.5 rounded font-normal">
                           You
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-                      <span className="font-semibold text-amber-400">{entry.points} XP</span>
+                    <div className="text-xs text-ink-muted flex items-center gap-2 mt-0.5">
+                      <span className="font-semibold text-amber-300">{entry.points} XP</span>
                       {entry.longestStreak > 0 && (
-                        <span className="text-[11px] text-slate-500 hidden sm:inline">
+                        <span className="text-[11px] text-ink-muted hidden sm:inline">
                           Best: {entry.longestStreak}d
                         </span>
                       )}
@@ -133,8 +133,8 @@ export const LeaderboardWidget: React.FC<{ compact?: boolean }> = ({ compact = f
                     <div
                       className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${
                         entry.activeToday
-                          ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
-                          : 'bg-amber-500/15 text-amber-300 border border-amber-500/20 animate-pulse'
+                          ? 'bg-orange-500/15 text-orange-300 border border-orange-500/30'
+                          : 'bg-amber-500/15 text-amber-300 border border-amber-500/30 motion-safe:animate-pulse'
                       }`}
                       title={
                         entry.activeToday
@@ -151,13 +151,13 @@ export const LeaderboardWidget: React.FC<{ compact?: boolean }> = ({ compact = f
                       )}
                     </div>
                   ) : (
-                    <span className="text-[11px] text-slate-500 px-2 py-0.5">0d</span>
+                    <span className="text-[11px] text-ink-muted px-2 py-0.5">0d</span>
                   )}
 
                   {!isMe && (
                     <button
                       onClick={() => sendCheer(entry.memberName)}
-                      className="text-xs p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition active:scale-95"
+                      className="min-h-9 min-w-9 flex items-center justify-center text-xs p-1.5 rounded-lg bg-surface-card border border-line-subtle hover:bg-surface-elevated text-ink-secondary hover:text-ink-primary transition active:scale-95"
                       title={`Send cheer to ${entry.memberName}`}
                     >
                       <PartyPopper className="w-3.5 h-3.5" />

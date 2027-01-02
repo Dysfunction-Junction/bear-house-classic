@@ -64,7 +64,7 @@ const WeatherWidget: React.FC = () => {
   }, []);
 
   if (loading) {
-    return <div className="bg-slate-800/40 border border-slate-700 rounded-xl p-4 animate-pulse h-24" />;
+    return <div className="bg-surface-card border border-line-subtle rounded-xl p-4 motion-safe:animate-pulse h-24" />;
   }
   if (!weather) return null;
 
@@ -72,34 +72,34 @@ const WeatherWidget: React.FC = () => {
   const rainSoon = weather.today.precipChance >= 40;
 
   return (
-    <div className="bg-slate-800/40 border border-slate-700 rounded-xl p-4 space-y-3">
+    <div className="bg-surface-card border border-line-subtle rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Icon className="w-8 h-8 text-sky-400" />
+          <Icon className="w-8 h-8 text-sky-300" />
           <div>
-            <div className="text-white text-lg font-bold">{weather.current.temp}°{weather.current.unit}</div>
-            <div className="text-slate-400 text-xs">{weather.current.shortForecast}</div>
+            <div className="text-ink-primary text-lg font-bold">{weather.current.temp}°{weather.current.unit}</div>
+            <div className="text-ink-muted text-xs">{weather.current.shortForecast}</div>
           </div>
         </div>
-        <div className="text-right text-xs text-slate-500">
+        <div className="text-right text-xs text-ink-muted">
           <div>H {weather.today.high}° / L {weather.today.low}°</div>
           {rainSoon && (
-            <div className="flex items-center gap-1 text-sky-400 justify-end mt-0.5">
+            <div className="flex items-center gap-1 text-sky-300 justify-end mt-0.5">
               <Umbrella className="w-3 h-3" /> {weather.today.precipChance}% rain
             </div>
           )}
         </div>
       </div>
 
-      <div className="text-slate-300 text-xs border-t border-slate-700 pt-2">
+      <div className="text-ink-secondary text-xs border-t border-line-subtle pt-2">
         {outfitSuggestion(weather.current.temp, weather.today.precipChance)}
       </div>
-      <div className="text-slate-400 text-xs">
+      <div className="text-ink-muted text-xs">
         {activitySuggestion(weather.current.temp, weather.today.precipChance, weather.current.shortForecast)}
       </div>
 
       {weather.alerts?.length > 0 && (
-        <div className="bg-rose-950/30 border border-rose-500/30 rounded-lg p-2 text-rose-200 text-xs space-y-1">
+        <div role="region" aria-label="Weather alerts" className="bg-rose-500/15 border border-rose-500/35 rounded-lg p-2 text-rose-300 text-xs space-y-1">
           {weather.alerts.map((a, i) => <div key={i}>⚠️ {a.headline}</div>)}
         </div>
       )}

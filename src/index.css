@@ -198,6 +198,19 @@
     --rose-800: 254 205 211;
     --rose-900: 255 228 230;
     --rose-950: 255 228 230;
+
+    /* Semantic surface / ink / line tokens (Light mode). Use these for new
+       and migrated UI instead of hardcoded hex or dark-only slate utilities. */
+    --surface-canvas: 248 250 252;
+    --surface-header: 255 255 255;
+    --surface-card: 255 255 255;
+    --surface-elevated: 241 245 249;
+    --surface-subtle: 241 245 249;
+    --ink-primary: 15 23 42;
+    --ink-secondary: 51 65 85;
+    --ink-muted: 100 116 139;
+    --line-subtle: 226 232 240;
+    --line-strong: 203 213 225;
   }
 
   .dark {
@@ -372,6 +385,18 @@
     --rose-800: 159 18 57;
     --rose-900: 136 19 55;
     --rose-950: 76 5 25;
+
+    /* Semantic surface / ink / line tokens (Dark mode). */
+    --surface-canvas: 9 13 22;
+    --surface-header: 9 13 22;
+    --surface-card: 15 23 42;
+    --surface-elevated: 15 23 42;
+    --surface-subtle: 30 41 59;
+    --ink-primary: 248 250 252;
+    --ink-secondary: 203 213 225;
+    --ink-muted: 148 163 184;
+    --line-subtle: 30 41 59;
+    --line-strong: 51 65 85;
   }
 }
 

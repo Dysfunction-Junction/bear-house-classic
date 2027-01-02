@@ -134,27 +134,27 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
   const renderToneBadge = () => {
     if (!draft.trim()) {
       return (
-        <span className="text-xs text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full">
+        <span className="text-xs text-ink-muted bg-surface-subtle px-2.5 py-1 rounded-full border border-line-subtle">
           Ready
         </span>
       );
     }
     if (analysis.score === 'calm') {
       return (
-        <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+        <span className="text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-full flex items-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5" /> Sounds calm
         </span>
       );
     }
     if (analysis.score === 'tense') {
       return (
-        <span className="text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+        <span className="text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-full flex items-center gap-1.5">
           <AlertTriangle className="w-3.5 h-3.5" /> A bit tense
         </span>
       );
     }
     return (
-      <span className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+      <span className="text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/25 px-2.5 py-1 rounded-full flex items-center gap-1.5">
         <AlertTriangle className="w-3.5 h-3.5" /> Runs hot
       </span>
     );
@@ -163,7 +163,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+        <span className="text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5" />
           {variant === 'coparent' ? 'BIFF Co-Parent Helper' : 'Calm Reply'}
         </span>
@@ -172,7 +172,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
 
       {variant !== 'coparent' && (
         <div className="space-y-1.5">
-          <div className="text-xs font-semibold text-slate-300">Who is this for?</div>
+          <div className="text-xs font-semibold text-ink-secondary">Who is this for?</div>
           <div className="flex flex-wrap gap-1.5">
             {RECIPIENT_OPTIONS.map((opt) => {
               const active = recipient === opt.id;
@@ -181,10 +181,10 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => handleRecipientChange(opt.id)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+                  className={`min-h-9 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                     active
-                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                      : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                      : 'bg-surface-subtle/60 border-line-subtle text-ink-secondary hover:text-ink-primary hover:border-line-strong'
                   }`}
                 >
                   {opt.label}
@@ -197,12 +197,12 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
 
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <label htmlFor={draftId} className="text-xs font-semibold text-slate-300">
+          <label htmlFor={draftId} className="text-xs font-semibold text-ink-secondary">
             Paste or write your draft
           </label>
           <div className="flex items-center gap-2">
             {draft.length > 1500 && (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-ink-muted">
                 {draft.length}/{CALM_REPLY_MAX_CHARS}
               </span>
             )}
@@ -210,7 +210,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
               <button
                 type="button"
                 onClick={handleClear}
-                className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1"
+                className="text-[11px] text-ink-muted hover:text-ink-primary flex items-center gap-1"
               >
                 <X className="w-3 h-3" /> Clear
               </button>
@@ -228,23 +228,23 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
           onChange={handleDraftChange}
           maxLength={CALM_REPLY_MAX_CHARS}
           rows={4}
-          className="bg-slate-950 border-slate-800 text-white text-sm focus:border-emerald-400"
+          className="bg-surface-subtle/60 border-line-strong text-ink-primary placeholder:text-ink-muted text-base sm:text-sm focus:border-emerald-500"
         />
       </div>
 
       {analysis.detectedFlags.length > 0 && (
-        <div className="bg-slate-950/80 border border-amber-500/20 rounded-2xl p-3 space-y-1.5">
+        <div className="bg-surface-subtle/60 border border-amber-500/30 rounded-2xl p-3 space-y-1.5">
           <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5" /> Things that may escalate this
           </div>
-          <ul className="text-xs text-slate-300 space-y-0.5 list-disc pl-4">
+          <ul className="text-xs text-ink-secondary space-y-0.5 list-disc pl-4">
             {analysis.detectedFlags.map((flag, idx) => (
               <li key={idx}>{flag}</li>
             ))}
           </ul>
           {analysis.biffTips.length > 0 && (
-            <div className="pt-1.5 border-t border-slate-800/80 text-[11px] text-slate-400">
-              <strong className="text-slate-300">Tip:</strong> {analysis.biffTips[0]}
+            <div className="pt-1.5 border-t border-line-subtle text-[11px] text-ink-muted">
+              <strong className="text-ink-secondary">Tip:</strong> {analysis.biffTips[0]}
             </div>
           )}
         </div>
@@ -255,11 +255,11 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
           type="button"
           onClick={handleRewrite}
           disabled={!draft.trim() || loading}
-          className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs gap-1.5 shadow-md shadow-emerald-500/20"
+          className="min-h-11 bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs gap-1.5 shadow-sm"
         >
           {loading ? (
             <>
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Calming it down...
+              <RefreshCw className="w-3.5 h-3.5 motion-safe:animate-spin" /> Calming it down...
             </>
           ) : (
             <>
@@ -272,19 +272,19 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
       {errorMessage && (
         <div
           role="alert"
-          className="bg-rose-950/40 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-200"
+          className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 text-xs text-rose-300"
         >
           {errorMessage}
         </div>
       )}
 
       {result && !result.rateLimited && (
-        <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold text-emerald-400">
+        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs font-bold text-emerald-300">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4" /> Calm reply
             </span>
-            <span className="text-[11px] px-2 py-0.5 rounded-md border bg-emerald-500/10 border-emerald-500/20 text-emerald-300">
+            <span className="text-[11px] px-2 py-0.5 rounded-md border bg-emerald-500/15 border-emerald-500/25 text-emerald-300">
               {result.toneAfter === 'calm'
                 ? 'Ready to send'
                 : result.toneAfter === 'tense'
@@ -294,13 +294,13 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
             </span>
           </div>
 
-          <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-sm text-slate-100 font-medium whitespace-pre-wrap">
+          <div className="bg-surface-card border border-line-subtle rounded-xl p-3 text-sm text-ink-primary font-medium whitespace-pre-wrap">
             {result.deescalated}
           </div>
 
           {result.changesMade.length > 0 && (
-            <div className="space-y-1 text-xs text-slate-400">
-              <div className="font-semibold text-slate-300">What changed</div>
+            <div className="space-y-1 text-xs text-ink-muted">
+              <div className="font-semibold text-ink-secondary">What changed</div>
               <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
                 {result.changesMade.map((c, idx) => (
                   <li key={idx}>{c}</li>
@@ -315,7 +315,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
               size="sm"
               variant="outline"
               onClick={handleCopy}
-              className="text-xs border-slate-700 hover:bg-slate-800 gap-1.5"
+              className="min-h-11 text-xs border-line-strong bg-surface-card text-ink-primary hover:bg-surface-subtle gap-1.5"
             >
               {copied ? (
                 <>
@@ -333,7 +333,7 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
                 type="button"
                 size="sm"
                 onClick={() => onApplyText(result.deescalated)}
-                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs gap-1.5"
+                className="min-h-11 bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" /> Use this reply
               </Button>
@@ -342,10 +342,10 @@ export const CalmReplyChecker: React.FC<CalmReplyCheckerProps> = ({
         </div>
       )}
 
-      <div className="text-[11px] text-slate-400 space-y-1 pt-1">
+      <div className="text-[11px] text-ink-muted space-y-1 pt-1">
         <p>Uses the BIFF method: Brief, Informative, Friendly, Firm.</p>
         {showPrivacyNotice && (
-          <p className="text-slate-500">Private: nothing you paste is stored or logged.</p>
+          <p className="text-ink-muted">Private: nothing you paste is stored or logged.</p>
         )}
       </div>
     </div>

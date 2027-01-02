@@ -243,6 +243,22 @@ export default {
           900: 'rgb(var(--rose-900) / <alpha-value>)',
           950: 'rgb(var(--rose-950) / <alpha-value>)',
         },
+        surface: {
+          canvas: 'rgb(var(--surface-canvas) / <alpha-value>)',
+          header: 'rgb(var(--surface-header) / <alpha-value>)',
+          card: 'rgb(var(--surface-card) / <alpha-value>)',
+          elevated: 'rgb(var(--surface-elevated) / <alpha-value>)',
+          subtle: 'rgb(var(--surface-subtle) / <alpha-value>)',
+        },
+        ink: {
+          primary: 'rgb(var(--ink-primary) / <alpha-value>)',
+          secondary: 'rgb(var(--ink-secondary) / <alpha-value>)',
+          muted: 'rgb(var(--ink-muted) / <alpha-value>)',
+        },
+        line: {
+          subtle: 'rgb(var(--line-subtle) / <alpha-value>)',
+          strong: 'rgb(var(--line-strong) / <alpha-value>)',
+        },
       },
       fontFamily: {
         mono: ['JetBrains Mono', 'monospace'],

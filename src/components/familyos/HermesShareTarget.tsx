@@ -133,30 +133,30 @@ export default function HermesShareTarget({ incoming, nativePayload, onDone }: P
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 max-w-lg mx-auto space-y-4">
-      <h1 className="text-lg font-semibold">Send to Hermes</h1>
-      <p className="text-sm text-slate-400">
+    <main className="min-h-screen supports-[height:100dvh]:min-h-dvh bg-surface-canvas text-ink-primary p-6 max-w-lg mx-auto space-y-4">
+      <h1 className="text-lg font-semibold font-display">Send to Hermes</h1>
+      <p className="text-sm text-ink-muted">
         A text or a photo of a flyer lands on tomorrow&apos;s morning card. Photos are read and not saved.
         This screen does not use your location.
       </p>
-      {status && <p className="text-sm text-amber-200">{status}</p>}
+      <p role="status" aria-live="polite" className={status ? 'text-sm text-amber-300 font-medium' : 'sr-only'}>{status}</p>
       <label className="block text-sm space-y-1">
         <span>Title</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-lg bg-surface-card border border-line-strong px-3 py-2 text-ink-primary focus-ring" />
       </label>
       <label className="block text-sm space-y-1">
         <span>Note or link</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full rounded bg-slate-900 border border-slate-700 px-3 py-2" />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full rounded-lg bg-surface-card border border-line-strong px-3 py-2 text-ink-primary focus-ring" />
       </label>
       <div className="flex gap-2">
-        <input value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Barcode" className="flex-1 rounded bg-slate-900 border border-slate-700 px-3 py-2" />
-        <button type="button" onClick={() => void onBarcode()} className="px-3 py-2 rounded border border-slate-600 text-sm">Add to pantry</button>
+        <input aria-label="Barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Barcode" className="flex-1 rounded-lg bg-surface-card border border-line-strong px-3 py-2 text-ink-primary placeholder:text-ink-muted focus-ring" />
+        <button type="button" onClick={() => void onBarcode()} className="min-h-10 px-3 py-2 rounded-lg border border-line-strong bg-surface-card hover:bg-surface-subtle text-ink-primary text-sm transition focus-ring">Add to pantry</button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void sendTyped()} className="px-3 py-2 rounded bg-amber-600 text-sm">
+        <button type="button" onClick={() => void sendTyped()} className="min-h-10 px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-sm transition focus-ring">
           Save note
         </button>
-        <label className="px-3 py-2 rounded border border-slate-600 text-sm cursor-pointer">
+        <label className="min-h-10 inline-flex items-center px-3 py-2 rounded-lg border border-line-strong bg-surface-card hover:bg-surface-subtle text-ink-primary text-sm cursor-pointer transition focus-within:ring-2 focus-within:ring-amber-500/50">
           Voice memo
           <input
             type="file"
@@ -165,7 +165,7 @@ export default function HermesShareTarget({ incoming, nativePayload, onDone }: P
             onChange={(e) => void onAudio(e.target.files?.[0])}
           />
         </label>
-        <label className="px-3 py-2 rounded border border-slate-600 text-sm cursor-pointer">
+        <label className="min-h-10 inline-flex items-center px-3 py-2 rounded-lg border border-line-strong bg-surface-card hover:bg-surface-subtle text-ink-primary text-sm cursor-pointer transition focus-within:ring-2 focus-within:ring-amber-500/50">
           Photo of a flyer
           <input
             type="file"
@@ -176,7 +176,7 @@ export default function HermesShareTarget({ incoming, nativePayload, onDone }: P
           />
         </label>
         {onDone && (
-          <button type="button" onClick={onDone} className="px-3 py-2 rounded border border-slate-600 text-sm">
+          <button type="button" onClick={onDone} className="min-h-10 px-3 py-2 rounded-lg border border-line-strong bg-surface-card hover:bg-surface-subtle text-ink-primary text-sm transition focus-ring">
             Back
           </button>
         )}

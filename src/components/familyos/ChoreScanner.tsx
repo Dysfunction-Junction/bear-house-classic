@@ -62,15 +62,15 @@ type ScanMode = 'live' | 'capture';
 type Provider = 'claude' | 'gemini';
 
 const PRIORITY_COLORS = {
-  high: 'border-rose-500/60 bg-rose-900/20',
-  medium: 'border-amber-500/60 bg-amber-900/20',
-  low: 'border-slate-600 bg-slate-800/40',
+  high: 'border-rose-500/40 bg-rose-500/10',
+  medium: 'border-amber-500/40 bg-amber-500/10',
+  low: 'border-line-subtle bg-surface-subtle',
 };
 
 const PRIORITY_DOT = {
   high: 'bg-rose-500',
-  medium: 'bg-amber-400',
-  low: 'bg-slate-500',
+  medium: 'bg-amber-500',
+  low: 'bg-ink-muted',
 };
 
 const SCAN_PROMPT = `You are scanning a room for chores and cleaning needs. Look carefully for: dirty dishes, clutter, laundry, dust, spills, items out of place, trash, pet messes, unmade beds, dirty surfaces, etc.
@@ -370,18 +370,18 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
 
         {/* Top bar */}
         <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/70 to-transparent">
-          <button onClick={onClose} className="text-white/80 hover:text-white">
+          <button onClick={onClose} aria-label="Close scanner" className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-lg text-white/80 hover:text-white focus-ring">
             <X className="w-6 h-6" />
           </button>
           <select
             value={room}
             onChange={e => setRoom(e.target.value)}
-            className="bg-black/40 border border-white/20 rounded-lg text-white text-xs font-semibold px-2 py-1 outline-none"
+            className="bg-black/60 border border-white/25 rounded-lg text-white text-xs font-semibold px-2 py-1 outline-none focus-ring [color-scheme:dark]"
           >
             {ROOMS.map(r => <option key={r} value={r}>{r}</option>)}
           </select>
           {shot ? (
-            <button onClick={() => { setOpenShot(null); setSelected(null); }} className="text-xs font-semibold px-2 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white">
+            <button onClick={() => { setOpenShot(null); setSelected(null); }} className="min-h-8 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white focus-ring">
               Back to camera
             </button>
           ) : <div className="w-6" />}
@@ -400,19 +400,19 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         {/* Analyzing pulse */}
         {analyzing && (
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-            <div className="w-16 h-16 rounded-full border-2 border-green-400 animate-ping opacity-60" />
+            <div className="w-16 h-16 rounded-full border-2 border-green-400 motion-safe:animate-ping opacity-60" />
           </div>
         )}
 
         {/* Status bar */}
         <div className="absolute bottom-0 left-0 right-0 px-4 py-2 bg-gradient-to-t from-black/80 to-transparent">
           <div className="flex items-center gap-2">
-            {scanning && <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse flex-shrink-0" />}
-            <span className="text-white/80 text-xs flex-1">{shot?.tracing && !analyzing ? 'Tracing the outlines…' : status}</span>
+            {scanning && <div className="w-2 h-2 rounded-full bg-green-400 motion-safe:animate-pulse flex-shrink-0" />}
+            <span className="text-white/90 text-xs flex-1">{shot?.tracing && !analyzing ? 'Tracing the outlines…' : status}</span>
             {cameraFailed && (
               <button
                 onClick={retryCamera}
-                className="text-xs px-2 py-1 rounded bg-white/20 hover:bg-white/30 text-white flex-shrink-0"
+                className="min-h-8 text-xs px-2.5 py-1 rounded bg-white/20 hover:bg-white/30 text-white flex-shrink-0 focus-ring"
               >
                 Retry
               </button>
@@ -422,18 +422,19 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
       </div>
 
       {/* Bottom panel */}
-      <div className="flex-1 flex flex-col bg-slate-950 overflow-hidden">
+      <div className="flex-1 flex flex-col bg-surface-card border-t border-line-subtle overflow-hidden">
 
         {/* Mode + Provider toggles */}
-        <div className="px-4 pt-3 pb-2 flex items-center gap-2 border-b border-slate-800">
+        <div className="px-4 pt-3 pb-2 flex items-center gap-2 border-b border-line-subtle">
           {/* Mode */}
-          <div className="flex rounded-lg overflow-hidden border border-slate-700 flex-1">
+          <div className="flex rounded-lg overflow-hidden border border-line-strong bg-surface-subtle p-0.5 flex-1">
             {(['capture', 'live'] as ScanMode[]).map(m => (
               <button
                 key={m}
                 onClick={() => handleModeChange(m)}
-                className={`flex-1 text-xs py-1.5 font-medium transition capitalize ${
-                  mode === m ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-white'
+                aria-pressed={mode === m}
+                className={`flex-1 min-h-8 text-xs py-1.5 rounded-md font-medium transition capitalize focus-ring ${
+                  mode === m ? 'bg-surface-card text-ink-primary font-semibold shadow-sm' : 'text-ink-muted hover:text-ink-primary'
                 }`}
               >
                 {m === 'capture' ? '📷 Capture' : '🔴 Live'}
@@ -443,13 +444,14 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
 
           {/* Provider */}
           <div className="flex flex-col items-end gap-1">
-            <div className="flex rounded-lg overflow-hidden border border-slate-700">
+            <div className="flex rounded-lg overflow-hidden border border-line-strong bg-surface-subtle p-0.5">
               {(['gemini', 'claude'] as Provider[]).map(p => (
                 <button
                   key={p}
                   onClick={() => setProvider(p)}
-                  className={`text-xs px-3 py-1.5 font-medium transition ${
-                    provider === p ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-white'
+                  aria-pressed={provider === p}
+                  className={`min-h-8 text-xs px-3 py-1.5 rounded-md font-medium transition focus-ring ${
+                    provider === p ? 'bg-surface-card text-ink-primary font-semibold shadow-sm' : 'text-ink-muted hover:text-ink-primary'
                   }`}
                 >
                   {p === 'gemini' ? 'Gemini ✦' : 'Claude'}
@@ -457,23 +459,23 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
               ))}
             </div>
             {lastSource && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-ink-muted">
                 {lastSource === 'on-device' ? '⚡ On-device' : '☁️ Cloud'}
               </span>
             )}
             {provider === 'gemini' && (
               <div className="flex items-center gap-2">
                 <span className={`text-xs ${
-                  geminiUsage.count >= geminiUsage.limit ? 'text-rose-400' :
-                  geminiUsage.count >= geminiUsage.warnAt ? 'text-amber-400' :
-                  'text-slate-500'
+                  geminiUsage.count >= geminiUsage.limit ? 'text-rose-300 font-semibold' :
+                  geminiUsage.count >= geminiUsage.warnAt ? 'text-amber-300 font-semibold' :
+                  'text-ink-muted'
                 }`}>
                   {geminiUsage.count}/{geminiUsage.limit} today
                 </span>
                 {geminiUsage.count > 0 && (
                   <button
                     onClick={() => { resetGeminiCount(); setGeminiUsage(getGeminiDailyUsage()); }}
-                    className="text-xs text-slate-600 hover:text-slate-400 underline"
+                    className="min-h-8 px-1 text-xs text-ink-muted hover:text-ink-primary underline focus-ring rounded"
                   >
                     reset
                   </button>
@@ -485,13 +487,13 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
 
         {/* Storage tracking: parents only, and only when the household has a layout */}
         {isParent && storageRooms.length > 0 && (
-          <div className="px-4 py-2 flex items-center gap-2 border-b border-slate-800">
+          <div className="px-4 py-2 flex items-center gap-2 border-b border-line-subtle">
             <Archive className="w-4 h-4 text-teal-300 flex-shrink-0" />
             <select
               aria-label="Track storage in"
               value={storageRoom}
               onChange={(e) => setStorageRoom(e.target.value)}
-              className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg text-slate-200 text-xs px-2 py-1.5 outline-none"
+              className="flex-1 min-w-0 bg-surface-subtle border border-line-strong rounded-lg text-ink-primary text-xs px-2 py-1.5 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
             >
               <option value="">Track storage: off</option>
               {storageRooms.map((r) => <option key={r.name} value={r.name}>Track storage in {r.name}</option>)}
@@ -500,12 +502,12 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         )}
 
         {/* Action buttons */}
-        <div className="px-4 py-3 flex items-center gap-3 border-b border-slate-800">
+        <div className="px-4 py-3 flex items-center gap-3 border-b border-line-subtle">
           {mode === 'capture' ? (
             <button
               onClick={analyzeFrame}
               disabled={analyzing || cameraFailed}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white transition flex-1 justify-center"
+              className="min-h-10 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-black transition flex-1 justify-center focus-ring"
             >
               <Camera className="w-4 h-4" />
               {analyzing ? 'Analyzing…' : 'Capture & Analyze'}
@@ -514,8 +516,8 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
             <button
               onClick={toggleLiveScan}
               disabled={cameraFailed}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition flex-1 justify-center disabled:opacity-50 ${
-                scanning ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-green-600 hover:bg-green-500 text-white'
+              className={`min-h-10 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition flex-1 justify-center disabled:opacity-50 focus-ring ${
+                scanning ? 'bg-rose-500 hover:bg-rose-500/90 text-black' : 'bg-emerald-500 hover:bg-emerald-400 text-black'
               }`}
             >
               {scanning ? <><StopCircle className="w-4 h-4" /> Stop</> : <><ScanLine className="w-4 h-4" /> Start Live Scan</>}
@@ -525,7 +527,7 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
           {chores.length > 0 && (
             <button
               onClick={() => { onSave(chores, room); onClose(); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white transition"
+              className="min-h-10 flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-500 hover:bg-blue-400 text-black transition focus-ring"
             >
               <Plus className="w-4 h-4" /> Save All
             </button>
@@ -535,31 +537,31 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
         {/* Chore list */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
           {unmarked && !analyzing && (
-            <button onClick={() => { void outlineUnmarked(); }} className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium bg-teal-700 hover:bg-teal-600 text-white transition">
+            <button onClick={() => { void outlineUnmarked(); }} className="min-h-10 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 transition focus-ring">
               <Sparkles className="w-4 h-4" /> {unmarked.storage ? 'Check storage and outline items' : 'Outline these items'} (sends this and future photos to {provider === 'gemini' ? 'Gemini' : 'Claude'})
             </button>
           )}
           {cloudOutlines && (
-            <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+            <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
               <span>Photos go to {provider === 'gemini' ? 'Gemini' : 'Claude'}, not to the AI on this phone.</span>
-              <button onClick={() => { localStorage.removeItem(OUTLINE_KEY); setCloudOutlines(false); }} className="underline hover:text-white flex-shrink-0">Turn off</button>
+              <button onClick={() => { localStorage.removeItem(OUTLINE_KEY); setCloudOutlines(false); }} className="min-h-8 px-1 underline hover:text-ink-primary flex-shrink-0 focus-ring rounded">Turn off</button>
             </div>
           )}
           {recorded.length > 0 && (
-            <div className="border border-teal-700/50 bg-teal-900/20 rounded-xl px-3 py-2 text-xs text-teal-200">
+            <div className="border border-teal-500/35 bg-teal-500/10 rounded-xl px-3 py-2 text-xs text-teal-300">
               <div className="font-semibold">Storage updated</div>
               {recorded.map((line, i) => <div key={i} className="mt-0.5">{line}</div>)}
             </div>
           )}
           {chores.length === 0 ? (
-            <div className="text-center text-slate-600 text-sm pt-6">
+            <div className="text-center text-ink-muted text-sm pt-6">
               {mode === 'capture' ? 'Point camera at a room and tap Capture' : 'Detected chores will appear here'}
             </div>
           ) : (
             chores.map(c => (
               <div
                 key={c.id}
-                className={`flex items-start gap-3 border rounded-xl px-3 py-2.5 ${PRIORITY_COLORS[c.priority]} ${selected === c.number ? 'ring-2 ring-white/70' : ''}`}
+                className={`flex items-start gap-3 border rounded-xl px-3 py-2.5 ${PRIORITY_COLORS[c.priority]} ${selected === c.number ? 'ring-2 ring-ink-primary' : ''}`}
               >
                 <div
                   className="min-w-6 h-6 px-1 rounded-full text-xs leading-6 font-bold text-center text-black flex-shrink-0"
@@ -567,15 +569,15 @@ const ChoreScanner: React.FC<Props> = ({ onClose, onSave }) => {
                 >
                   {c.number}
                 </div>
-                <button type="button" onClick={() => showChore(c.number)} disabled={!marked.has(c.number)} className="flex-1 min-w-0 text-left">
-                  <div className="text-white text-sm font-medium flex items-center gap-2">
+                <button type="button" onClick={() => showChore(c.number)} disabled={!marked.has(c.number)} className="flex-1 min-w-0 text-left focus-ring rounded">
+                  <div className="text-ink-primary text-sm font-medium flex items-center gap-2">
                     {c.chore}
                     <span className={`w-2 h-2 rounded-full flex-shrink-0 ${PRIORITY_DOT[c.priority]}`} />
                   </div>
-                  <div className="text-slate-400 text-xs mt-0.5">{c.detail}</div>
+                  <div className="text-ink-muted text-xs mt-0.5">{c.detail}</div>
                   {c.properStorage && <div className="text-teal-300 text-xs mt-0.5">Goes in {c.properStorage}</div>}
                 </button>
-                <button onClick={() => removeChore(c.id)} aria-label={`Remove item ${c.number}`} className="text-slate-600 hover:text-slate-400 flex-shrink-0">
+                <button onClick={() => removeChore(c.id)} aria-label={`Remove item ${c.number}`} className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-rose-300 flex-shrink-0 focus-ring">
                   <CheckCircle2 className="w-4 h-4" />
                 </button>
               </div>

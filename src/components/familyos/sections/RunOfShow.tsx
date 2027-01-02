@@ -57,31 +57,31 @@ export default function RunOfShow() {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <CalendarDays className="w-5 h-5 text-indigo-400" />
+        <h2 className="text-xl font-bold font-display text-ink-primary flex items-center gap-2">
+          <CalendarDays className="w-5 h-5 text-indigo-300" />
           Run of Show
         </h2>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Today's Logistics & Appointments */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2">
-            <Car className="w-4 h-4 text-emerald-400" />
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-ink-secondary mb-4 flex items-center gap-2">
+            <Car className="w-4 h-4 text-emerald-300" />
             Schedule & Driving
           </h3>
           <div className="space-y-3">
             {upcomingAppointments.length === 0 ? (
-              <p className="text-sm text-slate-500">No upcoming events seeded from GCal.</p>
+              <p className="text-sm text-ink-muted">No upcoming events seeded from GCal.</p>
             ) : (
               upcomingAppointments.map((appt, i) => (
-                <div key={i} className="flex flex-col p-3 bg-slate-800/50 rounded-lg">
-                  <span className="text-white font-medium text-sm">{appt.title || appt.type}</span>
-                  <div className="flex items-center gap-2 mt-1 text-xs text-slate-400">
-                    <span className="px-1.5 py-0.5 bg-slate-800 rounded text-emerald-300">{appt.person}</span>
+                <div key={i} className="flex flex-col p-3 bg-surface-subtle/60 border border-line-subtle rounded-lg">
+                  <span className="text-ink-primary font-medium text-sm">{appt.title || appt.type}</span>
+                  <div className="flex items-center gap-2 mt-1 text-xs text-ink-muted">
+                    <span className="px-1.5 py-0.5 bg-emerald-500/15 border border-emerald-500/30 rounded text-emerald-300 font-medium">{appt.person}</span>
                     <span>{formatHouseholdDate(appt.date) || 'Date not set'}{appt.time ? ` ${appt.time}` : ''}</span>
                   </div>
-                  {appt.doctor && <span className="text-xs text-slate-500 mt-1">Location: {appt.doctor}</span>}
+                  {appt.doctor && <span className="text-xs text-ink-muted mt-1">Location: {appt.doctor}</span>}
                 </div>
               ))
             )}
@@ -89,20 +89,20 @@ export default function RunOfShow() {
         </div>
 
         {/* Admin & Deadlines */}
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-orange-400" />
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-ink-secondary mb-4 flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-orange-300" />
             Admin & Money Deadlines
           </h3>
           <div className="space-y-3">
             {unpaidBills.length === 0 ? (
-              <p className="text-sm text-slate-500">No unpaid bills or active deadlines.</p>
+              <p className="text-sm text-ink-muted">No unpaid bills or active deadlines.</p>
             ) : (
               unpaidBills.map((bill, i) => (
-                <div key={i} className="flex justify-between items-center p-3 bg-slate-800/50 rounded-lg border-l-2 border-orange-500">
+                <div key={i} className="flex justify-between items-center p-3 bg-surface-subtle/60 rounded-lg border border-line-subtle border-l-2 border-l-orange-500">
                   <div className="flex flex-col">
-                    <span className="text-white font-medium text-sm">{bill.name}</span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-ink-primary font-medium text-sm">{bill.name}</span>
+                    <span className="text-xs text-ink-muted">
                       Due: {formatHouseholdDate(bill.dueDate) || 'N/A'}
                     </span>
                   </div>
@@ -115,9 +115,9 @@ export default function RunOfShow() {
       </div>
 
       {/* Spoken Logistics Capture */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-blue-400" />
+      <div className="bg-surface-card border border-line-subtle rounded-xl p-4 shadow-sm">
+        <h3 className="text-sm font-semibold text-ink-secondary mb-4 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-blue-300" />
           Tribal Knowledge (Spoken Logistics)
         </h3>
         
@@ -128,33 +128,41 @@ export default function RunOfShow() {
             value={newLogistic}
             onChange={(e) => setNewLogistic(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addLogistic()}
-            className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 transition"
+            className="min-h-11 flex-1 bg-surface-subtle/60 border border-line-strong rounded-lg px-3 py-2 text-base sm:text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-blue-500 transition-colors"
           />
-          <button onClick={addLogistic} className="bg-blue-600 hover:bg-blue-500 text-white p-2 rounded-lg transition">
+          <button
+            onClick={addLogistic}
+            aria-label="Add logistic note"
+            className="min-h-11 min-w-11 flex items-center justify-center bg-blue-500 hover:bg-blue-400 text-white p-2 rounded-lg transition-colors"
+          >
             <Plus className="w-5 h-5" />
           </button>
         </div>
 
         <div className="space-y-2">
           {logistics.filter(l => !l.completed).length === 0 ? (
-            <p className="text-sm text-slate-500">No active tribal knowledge recorded.</p>
+            <p className="text-sm text-ink-muted">No active tribal knowledge recorded.</p>
           ) : (
              logistics.map(log => {
               if (log.completed) return null;
               return (
-              <div key={log.id} className="flex items-center justify-between p-3 bg-slate-800/30 rounded-lg border border-slate-800">
+              <div key={log.id} className="flex items-center justify-between p-3 bg-surface-subtle/40 rounded-lg border border-line-subtle">
                 <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
                     checked={log.completed}
                     onChange={() => toggleLogistic(log.id)}
-                    className="w-4 h-4 rounded border-slate-600 text-blue-500 focus:ring-blue-500 focus:ring-offset-slate-900 bg-slate-700"
+                    className="w-4 h-4 rounded border-line-strong text-blue-500 focus:ring-blue-500 bg-surface-subtle"
                   />
-                  <span className={log.completed ? 'line-through text-slate-500 text-sm' : 'text-slate-200 text-sm'}>
+                  <span className={log.completed ? 'line-through text-ink-muted text-sm' : 'text-ink-primary text-sm'}>
                     {log.text}
                   </span>
                 </div>
-                <button onClick={() => removeLogistic(log.id)} className="text-slate-500 hover:text-red-400 transition">
+                <button
+                  onClick={() => removeLogistic(log.id)}
+                  aria-label="Remove logistic note"
+                  className="text-ink-muted hover:text-rose-300 transition-colors"
+                >
                   <AlertCircle className="w-4 h-4" />
                 </button>
               </div>

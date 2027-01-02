@@ -62,15 +62,15 @@ export const TransactionReviewInbox: React.FC<Props> = ({
   if (totalCount === 0) {
     if (!hasAnyExpenses) return null;
     return (
-      <div className="bg-sage-950/20 border border-sage-500/30 rounded-2xl p-4 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-sage-500/20 text-sage-400 flex items-center justify-center flex-shrink-0">
-          <CheckCircle2 className="w-5 h-5 text-sage-400" />
+      <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center flex-shrink-0">
+          <CheckCircle2 className="w-5 h-5 text-emerald-300" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-white text-sm font-semibold flex items-center gap-1.5">
+          <div className="text-ink-primary text-sm font-semibold flex items-center gap-1.5">
             All Caught Up! 🎉
           </div>
-          <p className="text-cream-400/70 text-xs">
+          <p className="text-ink-muted text-xs">
             Every transaction is categorized and your merchant memory is compounding.
           </p>
         </div>
@@ -79,32 +79,32 @@ export const TransactionReviewInbox: React.FC<Props> = ({
   }
 
   return (
-    <div className="bg-bark-800/70 border border-honey-500/30 rounded-2xl p-4 space-y-3 shadow-lg">
+    <div className="bg-surface-card border border-amber-500/30 rounded-2xl p-4 space-y-3 shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-honey-500/20 text-honey-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-white text-sm font-semibold">Review Queue</span>
-              <span className="bg-honey-500/20 border border-honey-500/40 text-honey-300 text-xs font-semibold px-2 py-0.5 rounded-full">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-ink-primary text-sm font-semibold">Review Queue</span>
+              <span className="bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-semibold px-2 py-0.5 rounded-full">
                 {totalCount} {totalCount === 1 ? 'item' : 'items'}
               </span>
             </div>
-            <p className="text-cream-400/60 text-[11px]">
+            <p className="text-ink-muted text-[11px]">
               1-tap confirm or fix. When you fix a merchant once, Bear House remembers it forever.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onConfirmBatch && confirmableBatch.length > 0 && (
             <button
               onClick={handleConfirmSuggested}
               disabled={isBusy}
-              className="hidden sm:inline-flex items-center gap-1 bg-honey-500/20 hover:bg-honey-500/30 border border-honey-500/40 text-honey-200 text-xs px-2.5 py-1.5 rounded-lg transition disabled:opacity-50 focus-ring font-medium"
+              className="hidden sm:inline-flex items-center gap-1 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50 focus-ring font-medium"
             >
               <Check className="w-3.5 h-3.5" />
               {bulkProcessing ? 'Confirming…' : `Confirm Suggested (${confirmableBatch.length})`}
@@ -112,7 +112,7 @@ export const TransactionReviewInbox: React.FC<Props> = ({
           )}
           <button
             onClick={() => setExpanded(!expanded)}
-            className="text-cream-400/60 hover:text-white p-1 rounded-lg transition focus-ring"
+            className="text-ink-muted hover:text-ink-primary p-1.5 rounded-lg hover:bg-surface-subtle transition-colors focus-ring"
             aria-label={expanded ? 'Collapse review queue' : 'Expand review queue'}
           >
             {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -123,13 +123,13 @@ export const TransactionReviewInbox: React.FC<Props> = ({
       {expanded && (
         <div className="space-y-2.5 pt-1">
           {totalCount > BATCH_SIZE && (
-            <div className="text-[11px] text-honey-300/80 bg-honey-950/30 border border-honey-500/20 rounded-lg px-2.5 py-1 flex items-center justify-between">
+            <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1 flex items-center justify-between gap-2">
               <span>Showing {BATCH_SIZE} of {totalCount} uncertain transactions</span>
               {onConfirmBatch && confirmableBatch.length > 0 && (
                 <button
                   onClick={handleConfirmSuggested}
                   disabled={isBusy}
-                  className="sm:hidden text-honey-300 hover:text-white font-medium underline"
+                  className="sm:hidden min-h-10 text-amber-300 font-medium underline shrink-0 focus-ring rounded px-1"
                 >
                   Confirm Suggested ({confirmableBatch.length})
                 </button>
@@ -145,24 +145,24 @@ export const TransactionReviewInbox: React.FC<Props> = ({
             return (
               <div
                 key={expense.id}
-                className="bg-bark-700/50 border border-cream-400/10 rounded-xl p-3 space-y-2.5 transition"
+                className="bg-surface-subtle/60 border border-line-subtle rounded-xl p-3 space-y-2.5 transition-colors"
               >
                 {/* Top Row: Merchant + Amount */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-white text-sm font-medium truncate">
+                    <div className="text-ink-primary text-sm font-medium truncate">
                       {expense.notes || 'Unnamed Merchant'}
                     </div>
-                    <div className="text-cream-400/60 text-xs flex items-center gap-2 mt-0.5">
+                    <div className="text-ink-muted text-xs flex items-center gap-2 mt-0.5 flex-wrap">
                       <span>{expense.date}</span>
                       {expense.paidBy && <span>· {expense.paidBy}</span>}
                       {expense.source === 'simplefin' && (
-                        <span className="flex items-center gap-0.5 text-honey-400/80 text-[10px]">
+                        <span className="flex items-center gap-0.5 text-amber-300 text-[10px]">
                           <Landmark className="w-2.5 h-2.5" /> {expense.institutionName || 'Bank'}
                         </span>
                       )}
                       {normalized && normalized !== expense.notes && (
-                        <span className="text-[10px] text-cream-400/40 hidden md:inline">
+                        <span className="text-[10px] text-ink-muted hidden md:inline">
                           ({normalized})
                         </span>
                       )}
@@ -170,10 +170,10 @@ export const TransactionReviewInbox: React.FC<Props> = ({
                   </div>
 
                   <div className="text-right flex-shrink-0">
-                    <div className="text-white font-bold text-sm">
+                    <div className="text-ink-primary font-bold text-sm">
                       ${expense.amount.toFixed(2)}
                     </div>
-                    <div className="text-[10px] text-amber-400/90 font-medium">
+                    <div className="text-[10px] text-amber-300 font-medium">
                       {isOther ? 'Needs Category' : 'Verify Category'}
                     </div>
                   </div>
@@ -181,18 +181,18 @@ export const TransactionReviewInbox: React.FC<Props> = ({
 
                 {/* Quick Confirm & Category Choice */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-cream-400/60">
+                  <div className="flex items-center justify-between text-[11px] text-ink-muted gap-2 flex-wrap">
                     <span className="flex items-center gap-1">
-                      <Tag className="w-3 h-3 text-honey-400" />
-                      Current: <strong className="text-honey-300">{currentCat}</strong>
+                      <Tag className="w-3 h-3 text-amber-300" />
+                      Current: <strong className="text-amber-300">{currentCat}</strong>
                     </span>
                     {!isOther && (
                       <button
                         onClick={() => handleConfirmSingle(expense, currentCat)}
                         disabled={isBusy}
-                        className="flex items-center gap-1 bg-sage-600/30 hover:bg-sage-600/50 border border-sage-500/40 text-sage-200 text-xs px-2.5 py-1 rounded-lg transition disabled:opacity-50 focus-ring font-medium"
+                        className="min-h-10 flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 focus-ring font-medium"
                       >
-                        <Check className="w-3 h-3 text-sage-300" />
+                        <Check className="w-3 h-3 text-emerald-300" />
                         Confirm {currentCat}
                       </button>
                     )}
@@ -207,10 +207,10 @@ export const TransactionReviewInbox: React.FC<Props> = ({
                           key={cat}
                           onClick={() => handleConfirmSingle(expense, cat)}
                           disabled={isBusy}
-                          className={`text-xs px-2.5 py-1 rounded-lg border transition focus-ring ${
+                          className={`min-h-10 text-xs px-3 py-1.5 rounded-lg border transition-colors focus-ring ${
                             isSelected
-                              ? 'bg-honey-500 border-honey-400 text-white font-semibold'
-                              : 'bg-bark-800/80 hover:bg-bark-700 border-cream-400/10 text-cream-400/80 hover:text-white'
+                              ? 'bg-amber-500 border-amber-400 text-black font-semibold'
+                              : 'bg-surface-card hover:bg-surface-elevated border-line-subtle text-ink-secondary hover:text-ink-primary'
                           } disabled:opacity-50`}
                         >
                           {cat}

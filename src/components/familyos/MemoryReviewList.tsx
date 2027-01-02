@@ -47,23 +47,23 @@ export function MemoryReviewList() {
   };
 
   return (
-    <section className="rounded-xl border border-slate-700 overflow-hidden" aria-label="Hermes memory review">
-      <header className="px-4 py-3 bg-slate-900">
-        <h3 className="font-semibold text-white text-sm">Hermes is unsure about these — keep or drop</h3>
-        <p className="mt-1 text-xs text-slate-400">Inferred patterns wait here until an admin reviews them.</p>
+    <section className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden" aria-label="Hermes memory review">
+      <header className="px-4 py-3 bg-surface-subtle border-b border-line-subtle">
+        <h3 className="font-semibold text-ink-primary text-sm">Hermes is unsure about these — keep or drop</h3>
+        <p className="mt-1 text-xs text-ink-muted">Inferred patterns wait here until an admin reviews them.</p>
       </header>
       <div className="p-4 space-y-3">
-        {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
-        {!notes.length && !error && <p className="text-xs text-slate-400">Nothing needs review.</p>}
+        {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+        {!notes.length && !error && <p className="text-xs text-ink-muted">Nothing needs review.</p>}
         {notes.map((note) => (
-          <article key={note.id} className="rounded-lg border border-slate-700 bg-slate-950 p-3">
-            <p className="text-sm text-slate-200">{note.text}</p>
-            <p className="mt-1 text-xs text-slate-500">{note.kind}{note.subject_member_id ? ' · member-specific' : ''}</p>
+          <article key={note.id} className="rounded-lg border border-line-subtle bg-surface-subtle p-3">
+            <p className="text-sm text-ink-primary">{note.text}</p>
+            <p className="mt-1 text-xs text-ink-muted">{note.kind}{note.subject_member_id ? ' · member-specific' : ''}</p>
             <div className="mt-3 flex gap-2">
-              <button disabled={busyId === note.id} onClick={() => void setStatus(note, 'active')} className="inline-flex items-center gap-1 rounded bg-emerald-900/60 px-3 py-1.5 text-xs text-emerald-200 disabled:opacity-50">
-                {busyId === note.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Keep
+              <button disabled={busyId === note.id} onClick={() => void setStatus(note, 'active')} className="min-h-9 inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 px-3 py-1.5 text-xs text-emerald-300 font-medium disabled:opacity-50 transition focus-ring">
+                {busyId === note.id ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : <Check className="h-3 w-3" />} Keep
               </button>
-              <button disabled={busyId === note.id} onClick={() => void setStatus(note, 'archived')} className="inline-flex items-center gap-1 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-300 disabled:opacity-50">
+              <button disabled={busyId === note.id} onClick={() => void setStatus(note, 'archived')} className="min-h-9 inline-flex items-center gap-1 rounded-lg bg-surface-card hover:bg-surface-elevated border border-line-strong px-3 py-1.5 text-xs text-ink-secondary hover:text-ink-primary disabled:opacity-50 transition focus-ring">
                 <X className="h-3 w-3" /> Drop
               </button>
             </div>

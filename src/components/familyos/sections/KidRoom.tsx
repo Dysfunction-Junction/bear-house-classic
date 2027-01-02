@@ -102,9 +102,9 @@ const KidRoom: React.FC = () => {
 
   if (!profile || roster.length === 0) {
     return (
-      <div className="rounded-2xl border border-bark-600 bg-bark-800 p-6 text-cream-100">
-        <h3 className="text-lg font-bold">No kid rooms yet</h3>
-        <p className="mt-2 text-sm text-cream-300">Add a household member with the child role. Their room shows up here.</p>
+      <div className="rounded-2xl border border-line-subtle bg-surface-card p-6 text-ink-primary">
+        <h3 className="text-lg font-bold font-display">No kid rooms yet</h3>
+        <p className="mt-2 text-sm text-ink-muted">Add a household member with the child role. Their room shows up here.</p>
       </div>
     );
   }

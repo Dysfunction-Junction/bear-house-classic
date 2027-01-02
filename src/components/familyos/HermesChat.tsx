@@ -510,10 +510,12 @@ const HermesChat: React.FC = () => {
       {/* Floating button */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="fixed bottom-24 right-20 z-40 w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-500 shadow-xl shadow-amber-500/30 flex items-center justify-center transition-all active:scale-95 border border-amber-400/40 group focus-ring"
+        aria-label={unread > 0 ? `Ask Hermes, ${unread} unread` : 'Ask Hermes'}
+        aria-expanded={open}
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-6 z-40 w-14 h-14 rounded-2xl bg-amber-500 hover:bg-amber-400 shadow-xl shadow-amber-500/25 flex items-center justify-center transition active:scale-95 border border-amber-400/50 group focus-ring"
         title="Ask Hermes"
       >
-        <Bot className="w-6 h-6 text-white group-hover:scale-110 transition-transform" />
+        <Bot className="w-6 h-6 text-black group-hover:scale-110 transition-transform" />
         {unread > 0 && (
           <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 rounded-full text-[10px] text-white flex items-center justify-center font-bold shadow-md">
             {unread}
@@ -524,30 +526,32 @@ const HermesChat: React.FC = () => {
       {/* Panel */}
       {open && (
         <div
-          className="fixed bottom-24 right-4 z-50 w-full max-w-sm sm:max-w-md flex flex-col bg-slate-900/95 backdrop-blur-xl border border-amber-500/30 rounded-3xl shadow-2xl shadow-black/80 overflow-hidden"
-          style={{ height: '540px' }}
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 right-3 sm:left-auto sm:right-6 sm:w-full sm:max-w-md z-50 h-[min(540px,calc(100vh-6.5rem))] supports-[height:100dvh]:h-[min(540px,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] flex flex-col bg-surface-card backdrop-blur-xl border border-line-strong rounded-2xl shadow-2xl overflow-hidden"
         >
           {/* Header */}
-          <div className="flex items-center gap-3 px-4 py-3.5 bg-white/[0.03] border-b border-white/10 flex-shrink-0">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center flex-shrink-0 shadow-md shadow-amber-500/25 ring-2 ring-amber-400/30">
-              <Bot className="w-5 h-5 text-white" />
+          <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-3 bg-surface-header/90 border-b border-line-subtle flex-shrink-0">
+            <div className="w-9 h-9 rounded-2xl bg-amber-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+              <Bot className="w-5 h-5 text-black" />
             </div>
-            <div className="flex-1">
-              <div className="text-sm font-bold text-white flex items-center gap-1.5 tracking-tight">
+            <div className="flex-1 min-w-[7rem]">
+              <div className="text-sm font-bold text-ink-primary flex items-center gap-1.5 tracking-tight">
                 Hermes Copilot
-                <Zap className="w-3 h-3 text-amber-400 fill-amber-400" />
+                <Zap className="w-3 h-3 text-amber-300 fill-amber-400" />
               </div>
-              <div className="text-[10px] font-semibold text-amber-300/90 flex items-center gap-1">
-                <Brain className="w-2.5 h-2.5 text-amber-400" />
+              <div className="text-[10px] font-semibold text-amber-300 flex items-center gap-1">
+                <Brain className="w-2.5 h-2.5 text-amber-300" />
                 {memoryCount > 0 ? `${memoryCount} memories learned` : 'Active & learning…'}
                 {isAdult && memoryCount > 0 && (
-                  <button onClick={clearMemory} className="ml-1 underline text-slate-500 hover:text-rose-400" title="Forget everything Hermes has learned about the household">
+                  <button onClick={clearMemory} className="ml-1 underline text-ink-muted hover:text-rose-300" title="Forget everything Hermes has learned about the household">
                     forget
                   </button>
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <button onClick={() => setOpen(false)} aria-label="Close Hermes chat" className="min-h-9 min-w-9 flex items-center justify-center rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface-subtle/60 p-1.5 transition-colors flex-shrink-0">
+              <ChevronDown className="w-5 h-5" />
+            </button>
+            <div className="flex w-full flex-wrap items-center gap-1.5 pt-1 border-t border-line-subtle/60">
               {isAdult && (
                 <button
                   onClick={() => {
@@ -555,7 +559,7 @@ const HermesChat: React.FC = () => {
                     setCalmReplyOpen(true);
                   }}
                   title="Open Calm Reply"
-                  className="text-[10px] font-bold px-2 py-1 rounded-lg transition-all border bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20"
+                  className="text-[10px] font-bold px-2 py-1 rounded-lg transition-colors border bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20"
                 >
                   🕊️ Calm Reply
                 </button>
@@ -564,10 +568,10 @@ const HermesChat: React.FC = () => {
                 <button
                   onClick={() => setNeutralMode((n) => !n)}
                   title={effectiveNeutralMode ? 'Neutral Co-Parent Mode Active' : 'Enable Neutral Co-Parent Mode'}
-                  className={`text-[10px] font-bold px-2 py-1 rounded-lg transition-all border ${
+                  className={`text-[10px] font-bold px-2 py-1 rounded-lg transition-colors border ${
                     effectiveNeutralMode
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                      : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                      : 'bg-surface-subtle/60 border-line-subtle text-ink-muted hover:text-ink-primary'
                   }`}
                 >
                   🌿 Neutral
@@ -576,50 +580,49 @@ const HermesChat: React.FC = () => {
               {messages.length > 0 && (
                 <button
                   onClick={clearChat}
-                  className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg transition-colors"
+                  className="text-xs text-ink-muted hover:text-ink-primary px-2 py-1 rounded-lg transition-colors"
                 >
                   clear chat
                 </button>
               )}
-              <button
-                onClick={toggleActivity}
-                title="Recent Hermes activity"
-                aria-label="Recent Hermes activity"
-                className={`p-1.5 rounded-xl transition-all ${activityOpen ? 'text-amber-400 bg-amber-400/15' : 'text-slate-400 hover:text-white'}`}
-              >
-                <History className="w-4 h-4" />
-              </button>
-              <button
-                onClick={toggleVoiceOutput}
-                title={voiceOutput ? 'Voice replies on' : 'Voice replies off'}
-                className={`p-1.5 rounded-xl transition-all ${voiceOutput ? 'text-amber-400 bg-amber-400/15' : 'text-slate-400 hover:text-white'}`}
-              >
-                {voiceOutput ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-              {!voiceUnlocked && (
+              <div className="ml-auto flex items-center gap-1">
                 <button
-                  onClick={() => setUnlockOpen(o => !o)}
-                  title="Unlock premium voice"
-                  className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 px-2 py-1 rounded-lg transition-all"
+                  onClick={toggleActivity}
+                  title="Recent Hermes activity"
+                  aria-label="Recent Hermes activity"
+                  className={`p-1.5 rounded-xl transition-colors ${activityOpen ? 'text-amber-300 bg-amber-500/15' : 'text-ink-muted hover:text-ink-primary'}`}
                 >
-                  upgrade
+                  <History className="w-4 h-4" />
                 </button>
-              )}
-              <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-white p-1.5 transition-colors">
-                <ChevronDown className="w-5 h-5" />
-              </button>
+                <button
+                  onClick={toggleVoiceOutput}
+                  title={voiceOutput ? 'Voice replies on' : 'Voice replies off'}
+                  className={`p-1.5 rounded-xl transition-colors ${voiceOutput ? 'text-amber-300 bg-amber-500/15' : 'text-ink-muted hover:text-ink-primary'}`}
+                >
+                  {voiceOutput ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+                {!voiceUnlocked && (
+                  <button
+                    onClick={() => setUnlockOpen(o => !o)}
+                    title="Unlock premium voice"
+                    className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 px-2 py-1 rounded-lg transition-colors"
+                  >
+                    upgrade
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
           {/* Neutral mode active banner */}
           {effectiveNeutralMode && (
-            <div className="bg-emerald-950/60 border-b border-emerald-500/20 px-4 py-1.5 flex items-center justify-between text-[11px] text-emerald-300 flex-shrink-0">
+            <div className="bg-emerald-500/10 border-b border-emerald-500/25 px-4 py-1.5 flex items-center justify-between text-[11px] text-emerald-300 flex-shrink-0">
               <span className="flex items-center gap-1.5 font-medium">
                 <span>🌿 BIFF Neutral Mode Active</span>
               </span>
               <button
                 onClick={() => setToneCheckOpen(true)}
-                className="underline hover:text-white font-semibold text-[10px]"
+                className="underline hover:text-ink-primary font-semibold text-[10px]"
               >
                 Tone Check Draft
               </button>
@@ -628,21 +631,21 @@ const HermesChat: React.FC = () => {
 
           {/* Voice unlock */}
           {unlockOpen && !voiceUnlocked && (
-            <div className="px-4 py-2.5 border-b border-white/10 flex-shrink-0 flex items-center gap-2 bg-amber-950/20">
+            <div className="px-4 py-2.5 border-b border-line-subtle flex-shrink-0 flex items-center gap-2 bg-amber-500/10">
               <input
                 value={unlockCode}
                 onChange={e => { setUnlockCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setUnlockStatus('idle'); }}
                 placeholder="6-digit code"
                 inputMode="numeric"
                 maxLength={6}
-                className={`flex-1 bg-white/[0.04] border rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none transition-all ${
-                  unlockStatus === 'error' ? 'border-rose-500' : 'border-white/10 focus:border-amber-500'
+                className={`min-h-11 flex-1 bg-surface-subtle/60 border rounded-xl px-3 py-1.5 text-base sm:text-xs text-ink-primary placeholder:text-ink-muted outline-none transition-colors ${
+                  unlockStatus === 'error' ? 'border-rose-500' : 'border-line-strong focus:border-amber-500'
                 }`}
               />
               <button
                 onClick={redeemVoiceCode}
                 disabled={unlockStatus === 'checking' || unlockCode.length !== 6}
-                className="text-xs font-semibold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 text-white px-3.5 py-1.5 rounded-xl transition-all shadow-sm"
+                className="min-h-11 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black px-3.5 py-1.5 rounded-xl transition-colors shadow-sm"
               >
                 {unlockStatus === 'checking' ? '...' : 'Unlock'}
               </button>
@@ -652,20 +655,20 @@ const HermesChat: React.FC = () => {
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
             {activityOpen && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
+              <div className="rounded-xl border border-line-subtle bg-surface-subtle/60 p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-200">Recent Hermes activity</span>
+                  <span className="text-xs font-semibold text-ink-primary">Recent Hermes activity</span>
                   <button
                     type="button"
                     onClick={() => setActivityOpen(false)}
-                    className="text-[11px] text-slate-400 hover:text-white"
+                    className="text-[11px] text-ink-muted hover:text-ink-primary"
                   >
                     Hide
                   </button>
                 </div>
                 {activityError && <p role="alert" className="text-xs text-rose-300">{activityError}</p>}
                 {chatRuns.length === 0 ? (
-                  <p className="text-xs text-slate-400">No recent chat actions yet.</p>
+                  <p className="text-xs text-ink-muted">No recent chat actions yet.</p>
                 ) : (
                   <HermesChatActivityList
                     runs={chatRuns}
@@ -679,10 +682,10 @@ const HermesChat: React.FC = () => {
             <HermesPrivateCard memberId={currentUser?.id} />
             {messages.length === 0 && (
               <div className="text-center py-6">
-                <div className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-                  <Bot className="w-6 h-6 text-amber-400" />
+                <div className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center">
+                  <Bot className="w-6 h-6 text-amber-300" />
                 </div>
-                <p className="text-xs text-slate-300 font-medium max-w-xs mx-auto">
+                <p className="text-xs text-ink-secondary font-medium max-w-xs mx-auto">
                   I coordinate tasks, meals, shopping, and home devices. Ask or tell me anything!
                 </p>
               </div>
@@ -693,7 +696,7 @@ const HermesChat: React.FC = () => {
                   <button
                     key={s}
                     onClick={() => send(s)}
-                    className="text-left text-xs bg-white/[0.03] hover:bg-amber-500/15 border border-white/5 hover:border-amber-500/30 rounded-2xl px-3.5 py-2.5 text-slate-200 transition-all leading-snug font-medium shadow-sm active:scale-95"
+                    className="min-h-11 text-left text-xs bg-surface-subtle/60 hover:bg-amber-500/15 border border-line-subtle hover:border-amber-500/35 rounded-2xl px-3.5 py-2.5 text-ink-secondary hover:text-ink-primary transition-colors leading-snug font-medium shadow-sm active:scale-95"
                   >
                     {s}
                   </button>
@@ -706,8 +709,8 @@ const HermesChat: React.FC = () => {
                 <div
                   className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-br-xs shadow-md shadow-amber-500/20 font-medium'
-                      : 'bg-white/[0.05] border border-white/10 text-slate-100 rounded-bl-xs backdrop-blur-sm'
+                      ? 'bg-amber-500 text-black rounded-br-xs shadow-sm font-medium'
+                      : 'bg-surface-subtle/70 border border-line-subtle text-ink-primary rounded-bl-xs'
                   }`}
                 >
                   {m.text}
@@ -721,14 +724,14 @@ const HermesChat: React.FC = () => {
                         key={ai}
                         className={`flex items-center gap-2 text-xs px-3 py-1.5 rounded-xl border font-medium ${
                           a.ok
-                            ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300'
-                            : 'bg-rose-950/40 border-rose-500/30 text-rose-300'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                            : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                         }`}
                       >
                         {a.ok ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-400" />
+                          <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-300" />
                         ) : (
-                          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-rose-400" />
+                          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-rose-300" />
                         )}
                         <span>{ACTION_ICONS[a.type] || '⚡'} {a.result}</span>
                       </div>
@@ -744,7 +747,7 @@ const HermesChat: React.FC = () => {
                       setCalmReplyDraft(m.offerCalmReply?.draft || '');
                       setCalmReplyOpen(true);
                     }}
-                    className="text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 rounded-xl px-3 py-1.5 transition-all active:scale-95"
+                    className="text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 rounded-xl px-3 py-1.5 transition-colors active:scale-95"
                   >
                     🕊️ Open Calm Reply
                   </button>
@@ -757,7 +760,7 @@ const HermesChat: React.FC = () => {
                       <button
                         key={p}
                         onClick={() => send(p)}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/30 rounded-full px-3 py-1 text-slate-300 hover:text-amber-200 transition-all active:scale-95"
+                        className="text-[11px] font-medium bg-surface-subtle/60 hover:bg-amber-500/15 border border-line-subtle hover:border-amber-500/35 rounded-full px-3 py-1 text-ink-secondary hover:text-amber-300 transition-colors active:scale-95"
                       >
                         {p}
                       </button>
@@ -769,9 +772,9 @@ const HermesChat: React.FC = () => {
 
             {loading && (
               <div className="flex items-start gap-2">
-                <div className="bg-white/[0.05] border border-white/10 rounded-2xl rounded-bl-xs px-4 py-2.5 flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                  <span className="text-xs text-slate-400">Hermes is thinking…</span>
+                <div className="bg-surface-subtle/70 border border-line-subtle rounded-2xl rounded-bl-xs px-4 py-2.5 flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin text-amber-300" />
+                  <span className="text-xs text-ink-muted">Hermes is thinking…</span>
                 </div>
               </div>
             )}
@@ -779,23 +782,23 @@ const HermesChat: React.FC = () => {
           </div>
 
           {/* Input */}
-          <div className="px-3 py-3 border-t border-white/10 flex gap-2 flex-shrink-0 bg-slate-950/40">
+          <div className="px-3 py-3 border-t border-line-subtle flex items-center gap-2 flex-shrink-0 bg-surface-header/90">
             <input
               ref={inputRef}
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKey}
               placeholder={listening ? 'Listening…' : 'Ask or tell Hermes anything…'}
-              className="flex-1 bg-white/[0.04] border border-white/10 focus:border-amber-500 focus:bg-white/[0.07] rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all shadow-inner"
+              className="min-h-11 flex-1 min-w-0 bg-surface-subtle/60 border border-line-strong focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-4 py-2.5 text-base sm:text-sm text-ink-primary placeholder:text-ink-muted outline-none transition-colors"
             />
             {voice.supported && (
               <button
                 onClick={toggleListening}
                 title={listening ? 'Stop listening' : 'Speak to Hermes'}
-                className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-all ${
+                className={`min-h-11 min-w-11 w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
                   listening
                     ? 'bg-rose-500 hover:bg-rose-400 text-white shadow-md shadow-rose-500/30'
-                    : 'bg-white/5 border border-white/10 hover:border-amber-500/40 text-slate-300 hover:text-amber-300'
+                    : 'bg-surface-subtle/60 border border-line-strong hover:border-amber-500/40 text-ink-secondary hover:text-amber-300'
                 }`}
               >
                 {listening ? <MicOff className="w-4 h-4 text-white" /> : <Mic className="w-4 h-4" />}
@@ -804,9 +807,10 @@ const HermesChat: React.FC = () => {
             <button
               onClick={() => send()}
               disabled={!input.trim() || loading}
-              className="w-10 h-10 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 flex items-center justify-center flex-shrink-0 transition-all shadow-md shadow-amber-500/25 active:scale-95"
+              aria-label="Send message"
+              className="min-h-11 min-w-11 w-11 h-11 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 flex items-center justify-center flex-shrink-0 transition shadow-sm active:scale-95"
             >
-              <Send className="w-4 h-4 text-white" />
+              <Send className="w-4 h-4 text-black" />
             </button>
           </div>
         </div>

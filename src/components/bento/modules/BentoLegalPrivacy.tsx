@@ -14,22 +14,22 @@ export const BentoLegalPrivacyPreview: React.FC = () => {
         </span>
       </div>
 
-      <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-1">
-        <div className="text-xs text-slate-200 font-semibold">
+      <div className="p-3 rounded-2xl bg-surface-subtle/60 border border-line-subtle space-y-1">
+        <div className="text-xs text-ink-primary font-semibold">
           Household Data Perimeter
         </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
+        <p className="text-[11px] text-ink-muted leading-relaxed">
           Your family routines, messages, and schedules belong solely to you. Zero sale of data, zero third-party advertising tracking.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-300">
-        <div className="flex items-center gap-1.5 p-1.5 rounded-xl bg-white/[0.02] border border-white/5">
-          <Lock className="w-3 h-3 text-amber-400" />
+      <div className="grid grid-cols-2 gap-2 text-[10px] text-ink-secondary">
+        <div className="flex items-center gap-1.5 p-1.5 rounded-xl bg-surface-subtle/60 border border-line-subtle">
+          <Lock className="w-3 h-3 text-amber-300" />
           <span>Local-First Sync</span>
         </div>
-        <div className="flex items-center gap-1.5 p-1.5 rounded-xl bg-white/[0.02] border border-white/5">
-          <EyeOff className="w-3 h-3 text-sky-400" />
+        <div className="flex items-center gap-1.5 p-1.5 rounded-xl bg-surface-subtle/60 border border-line-subtle">
+          <EyeOff className="w-3 h-3 text-sky-300" />
           <span>No Ad Tracking</span>
         </div>
       </div>
@@ -39,33 +39,33 @@ export const BentoLegalPrivacyPreview: React.FC = () => {
 
 export const BentoLegalPrivacyExpanded: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto space-y-6 text-slate-200">
-      <div className="border-b border-white/10 pb-5">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold mb-3">
+    <div className="max-w-4xl mx-auto space-y-6 text-ink-secondary">
+      <div className="border-b border-line-subtle pb-5">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-3">
           <ShieldCheck className="w-3.5 h-3.5" /> Official Policy
         </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-black text-ink-primary tracking-tight">
           Privacy Policy
         </h1>
-        <p className="text-xs text-slate-400 mt-1">
+        <p className="text-xs text-ink-muted mt-1">
           Effective Date: September 16, 2026 &bull; HotMessExpress / FamilyOS &bull; Engineered by Dysfunction Junction
         </p>
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <span className="text-amber-400">1.</span> Overview &amp; Our Core Stance
+        <h2 className="text-lg font-bold text-ink-primary flex items-center gap-2">
+          <span className="text-amber-300">1.</span> Overview &amp; Our Core Stance
         </h2>
-        <p className="text-sm text-slate-300 leading-relaxed">
+        <p className="text-sm text-ink-secondary leading-relaxed">
           HotMessExpress (&ldquo;FamilyOS&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) is committed to safeguarding the privacy and security of your family and household data. We build tools for neurodivergent, ADHD, and chaotic households where focus and executive function are precious. We believe your private family dynamics, schedules, and purchases belong strictly to you.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <span className="text-amber-400">2.</span> What Information We Collect
+        <h2 className="text-lg font-bold text-ink-primary flex items-center gap-2">
+          <span className="text-amber-300">2.</span> What Information We Collect
         </h2>
-        <ul className="text-sm text-slate-300 space-y-2 list-disc list-inside">
+        <ul className="text-sm text-ink-secondary space-y-2 list-disc list-inside">
           <li><strong>Household Roster &amp; Profiles:</strong> Member names, display avatars, assigned colors, and roles.</li>
           <li><strong>Tasks, Chores &amp; Commitments:</strong> Task descriptions, recurrence schedules, due dates, and completion status.</li>
           <li><strong>Family Logistics:</strong> Run of Show timelines, school calendars, meal plans, and grocery items.</li>
@@ -74,19 +74,19 @@ export const BentoLegalPrivacyExpanded: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <span className="text-amber-400">3.</span> Bulletproof Data Segregation &amp; Security
+        <h2 className="text-lg font-bold text-ink-primary flex items-center gap-2">
+          <span className="text-amber-300">3.</span> Bulletproof Data Segregation &amp; Security
         </h2>
-        <p className="text-sm text-slate-300 leading-relaxed">
+        <p className="text-sm text-ink-secondary leading-relaxed">
           All client-side cache and conversation buffers are isolated by Triad structural scope parameters (household ID and member ID). Cross-tenant queries are blocked by strict database Row Level Security (RLS) policies.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <span className="text-amber-400">4.</span> Your Rights &amp; Zero-Friction Deletion
+        <h2 className="text-lg font-bold text-ink-primary flex items-center gap-2">
+          <span className="text-amber-300">4.</span> Your Rights &amp; Zero-Friction Deletion
         </h2>
-        <p className="text-sm text-slate-300 leading-relaxed">
+        <p className="text-sm text-ink-secondary leading-relaxed">
           You maintain full ownership of your household data. You may export or purge your household records at any time directly through the app settings or by contacting our team.
         </p>
       </section>

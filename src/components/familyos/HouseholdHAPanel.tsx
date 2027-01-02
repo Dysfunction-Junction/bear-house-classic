@@ -72,33 +72,34 @@ export function HouseholdHAPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-slate-700 overflow-hidden">
-      <div className="flex items-center gap-2 px-4 py-3 bg-slate-900">
-        <Home className="w-4 h-4 text-rose-400" />
-        <span className="font-semibold text-white text-sm">Your Home Assistant</span>
-        <span className="ml-auto text-xs text-slate-500">device control, cameras, health checks</span>
+    <div className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-3 bg-surface-subtle border-b border-line-subtle">
+        <Home className="w-4 h-4 text-rose-300" />
+        <span className="font-semibold text-ink-primary text-sm">Your Home Assistant</span>
+        <span className="ml-auto text-xs text-ink-muted">device control, cameras, health checks</span>
       </div>
       <div className="px-4 py-3 space-y-3">
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-ink-muted">
           Connect your own Home Assistant instance (self-hosted or a Nabu Casa remote URL) so this
           household's device control, camera view, and health checks talk to your house — not a
           shared instance. Requires a long-lived access token from your HA profile (Settings → your
           profile → Security → Long-Lived Access Tokens). We test the connection before saving; the
           token is stored encrypted and never shown again.
         </p>
-        {error && <p className="text-rose-400 text-xs">{error}</p>}
+        {error && <p role="alert" className="text-rose-300 text-xs">{error}</p>}
         {loading ? (
-          <p className="text-xs text-slate-500">Loading…</p>
+          <p className="text-xs text-ink-muted">Loading…</p>
         ) : !status ? (
-          <p className="text-xs text-rose-400">Unable to load connection status. Try reopening Settings.</p>
+          <p role="alert" className="text-rose-300 text-xs">Unable to load connection status. Try reopening Settings.</p>
         ) : status.set ? (
-          <div className="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5">
+          <div className="flex items-center gap-2 bg-surface-subtle border border-line-subtle rounded-lg px-4 py-2.5">
             <span className="text-sm text-emerald-300 font-mono flex-1 truncate">{status.url}</span>
             <button
               onClick={clear}
               disabled={busy}
+              aria-label="Disconnect Home Assistant"
               title="Disconnect — fall back to the app's shared instance, if any"
-              className="text-rose-400 hover:text-rose-300 disabled:opacity-40 flex-shrink-0"
+              className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-rose-300 hover:bg-rose-500/15 disabled:opacity-40 flex-shrink-0 focus-ring"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -106,22 +107,26 @@ export function HouseholdHAPanel() {
         ) : (
           <div className="space-y-2">
             <input
+              aria-label="Home Assistant URL"
               value={url}
               onChange={e => setUrl(e.target.value)}
               placeholder="https://your-instance.ui.nabu.casa"
-              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 text-white text-sm outline-none focus:border-rose-500"
+              className="w-full bg-surface-subtle border border-line-strong rounded-lg px-4 py-2.5 text-ink-primary placeholder:text-ink-muted text-sm outline-none focus:border-rose-500 focus-ring"
             />
             <div className="relative">
               <input
+                aria-label="Home Assistant long-lived access token"
                 type={show ? 'text' : 'password'}
                 value={token}
                 onChange={e => setToken(e.target.value)}
                 placeholder="Long-lived access token"
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 pr-10 text-white text-sm outline-none focus:border-rose-500"
+                className="w-full bg-surface-subtle border border-line-strong rounded-lg px-4 py-2.5 pr-10 text-ink-primary placeholder:text-ink-muted text-sm outline-none focus:border-rose-500 focus-ring"
               />
               <button
+                type="button"
+                aria-label={show ? 'Hide token' : 'Show token'}
                 onClick={() => setShow(s => !s)}
-                className="absolute right-3 top-3 text-slate-400 hover:text-white"
+                className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary focus-ring"
               >
                 {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -129,7 +134,7 @@ export function HouseholdHAPanel() {
             <button
               onClick={save}
               disabled={busy || !url.trim() || !token.trim()}
-              className="w-full bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-sm px-4 py-2.5 rounded-lg transition"
+              className="min-h-10 w-full bg-rose-500 hover:bg-rose-500/90 disabled:opacity-40 text-black font-semibold text-sm px-4 py-2.5 rounded-lg transition focus-ring"
             >
               {busy ? 'Connecting…' : 'Connect'}
             </button>

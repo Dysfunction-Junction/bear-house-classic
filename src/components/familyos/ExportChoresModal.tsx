@@ -130,28 +130,29 @@ const ExportChoresModal: React.FC<Props> = ({ tasks, defaultTab, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700">
-          <h3 className="text-white font-semibold">Export Chore List</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+    <div role="dialog" aria-modal="true" aria-label="Export Chore List" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-sm p-4">
+      <div className="bg-surface-card border border-line-strong rounded-2xl w-full max-w-2xl max-h-[85vh] supports-[height:100dvh]:max-h-[85dvh] flex flex-col shadow-2xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line-subtle">
+          <h3 className="text-ink-primary font-display font-semibold">Export Chore List</h3>
+          <button onClick={onClose} aria-label="Close export dialog" className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink-primary transition focus-ring">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-4 py-3 border-b border-slate-700 flex items-center gap-2 flex-wrap">
+        <div className="px-4 py-3 border-b border-line-subtle flex items-center gap-2 flex-wrap">
           {(['tab', 'open', 'all'] as const).map((s) => (
             <button
               key={s}
               onClick={() => setScope(s)}
-              className={`text-xs px-2.5 py-1.5 rounded-md border transition ${
-                scope === s ? 'bg-orange-600 border-orange-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'
+              aria-pressed={scope === s}
+              className={`min-h-8 text-xs px-2.5 py-1.5 rounded-md border transition focus-ring ${
+                scope === s ? 'bg-orange-500 border-orange-500 text-black font-semibold' : 'bg-surface-subtle border-line-subtle text-ink-secondary hover:text-ink-primary'
               }`}
             >
               {s === 'tab' ? `Current tab (${defaultTab})` : s === 'open' ? 'All open tasks' : 'All tasks incl. done'}
             </button>
           ))}
-          <button onClick={toggleAll} className="ml-auto text-xs px-2.5 py-1.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 flex items-center gap-1.5">
+          <button onClick={toggleAll} className="min-h-8 ml-auto text-xs px-2.5 py-1.5 rounded-md border border-line-strong bg-surface-subtle text-ink-secondary hover:text-ink-primary flex items-center gap-1.5 transition focus-ring">
             {selected.size === scoped.length ? <CheckSquare className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
             {selected.size === scoped.length ? 'Deselect all' : 'Select all'}
           </button>
@@ -159,11 +160,11 @@ const ExportChoresModal: React.FC<Props> = ({ tasks, defaultTab, onClose }) => {
 
         <div className="flex-1 overflow-y-auto px-4 py-2">
           {scoped.length === 0 ? (
-            <div className="text-center text-slate-500 text-sm py-8">No tasks in this scope.</div>
+            <div className="text-center text-ink-muted text-sm py-8">No tasks in this scope.</div>
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-slate-400 text-xs uppercase tracking-wide">
+                <tr className="text-ink-muted text-xs uppercase tracking-wide">
                   <th className="text-left py-2 w-8"></th>
                   <th className="text-left py-2 w-10">Done</th>
                   <th className="text-left py-2">Room</th>
@@ -174,15 +175,15 @@ const ExportChoresModal: React.FC<Props> = ({ tasks, defaultTab, onClose }) => {
               </thead>
               <tbody>
                 {scoped.map((t) => (
-                  <tr key={t.id} className="border-t border-slate-800">
+                  <tr key={t.id} className="border-t border-line-subtle">
                     <td className="py-2">
-                      <input type="checkbox" checked={selected.has(t.id)} onChange={() => toggle(t.id)} className="w-4 h-4 accent-orange-600" />
+                      <input type="checkbox" aria-label={`Select ${t.text}`} checked={selected.has(t.id)} onChange={() => toggle(t.id)} className="w-4 h-4 accent-orange-500 focus-ring" />
                     </td>
-                    <td className="py-2 text-slate-400">{t.completed ? '✓' : ''}</td>
+                    <td className="py-2 text-ink-muted">{t.completed ? '✓' : ''}</td>
                     <td className="py-2 text-teal-300">{t.room || '—'}</td>
-                    <td className="py-2 text-white">{t.text}</td>
-                    <td className="py-2 text-slate-300">{formatMinutes(t.estimatedMinutes) || t.dueEstimate || '—'}</td>
-                    <td className="py-2 text-slate-300">{t.person}</td>
+                    <td className="py-2 text-ink-primary">{t.text}</td>
+                    <td className="py-2 text-ink-secondary">{formatMinutes(t.estimatedMinutes) || t.dueEstimate || '—'}</td>
+                    <td className="py-2 text-ink-secondary">{t.person}</td>
                   </tr>
                 ))}
               </tbody>
@@ -190,20 +191,20 @@ const ExportChoresModal: React.FC<Props> = ({ tasks, defaultTab, onClose }) => {
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-slate-700 flex items-center justify-between gap-2">
-          <span className="text-xs text-slate-500">{rows.length} of {scoped.length} selected</span>
+        <div className="px-4 py-3 border-t border-line-subtle flex items-center justify-between gap-2">
+          <span className="text-xs text-ink-muted">{rows.length} of {scoped.length} selected</span>
           <div className="flex gap-2">
             <button
               onClick={exportCSV}
               disabled={rows.length === 0}
-              className="flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-sm px-3 py-2 rounded-lg"
+              className="min-h-10 flex items-center gap-1.5 bg-surface-subtle hover:bg-surface-elevated border border-line-strong disabled:opacity-40 text-ink-primary text-sm px-3 py-2 rounded-lg transition focus-ring"
             >
               <Download className="w-4 h-4" /> CSV
             </button>
             <button
               onClick={printPDF}
               disabled={rows.length === 0}
-              className="flex items-center gap-1.5 bg-orange-600 hover:bg-orange-500 disabled:opacity-40 text-white text-sm px-3 py-2 rounded-lg"
+              className="min-h-10 flex items-center gap-1.5 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 text-black font-bold text-sm px-3 py-2 rounded-lg transition focus-ring"
             >
               <Printer className="w-4 h-4" /> Print / PDF
             </button>

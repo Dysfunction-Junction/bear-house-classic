@@ -80,48 +80,50 @@ export default function Setup({ onHouseholdCreated }: SetupProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-6 px-4">
-      <div className="text-3xl font-bold text-white">🐻 Welcome to Bear House</div>
-      <p className="text-slate-400 text-sm text-center max-w-sm">
+    <div className="min-h-screen bg-surface-canvas text-ink-primary flex flex-col items-center justify-center gap-6 px-4">
+      <div className="text-3xl font-bold font-display text-ink-primary">🐻 Welcome to Bear House</div>
+      <p className="text-ink-muted text-sm text-center max-w-sm">
         Let's set up your household. You'll be the superadmin — you can add the rest of your family afterward.
       </p>
 
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 bg-surface-card border border-line-subtle rounded-2xl p-6 shadow-sm">
         <div className="space-y-2">
-          <Label htmlFor="householdName">Household name</Label>
+          <Label htmlFor="householdName" className="text-ink-secondary">Household name</Label>
           <Input
             id="householdName"
             placeholder="The Hebert House"
             value={householdName}
             onChange={(e) => setHouseholdName(e.target.value)}
             disabled={submitting}
+            className="bg-surface-subtle border-line-strong text-ink-primary placeholder:text-ink-muted focus-ring"
           />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="memberName">Your name</Label>
+          <Label htmlFor="memberName" className="text-ink-secondary">Your name</Label>
           <Input
             id="memberName"
             placeholder="Daddy"
             value={memberName}
             onChange={(e) => setMemberName(e.target.value)}
             disabled={submitting}
+            className="bg-surface-subtle border-line-strong text-ink-primary placeholder:text-ink-muted focus-ring"
           />
         </div>
 
         {cancelledNotice && (
-          <p className="text-amber-400 text-sm">Checkout was cancelled — you can try again below.</p>
+          <p role="status" className="text-amber-300 text-sm">Checkout was cancelled — you can try again below.</p>
         )}
-        {error && <p className="text-rose-400 text-sm">{error}</p>}
+        {error && <p role="alert" className="text-rose-300 text-sm">{error}</p>}
 
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" className="w-full min-h-10 bg-amber-500 hover:bg-amber-400 text-black font-semibold focus-ring" disabled={submitting}>
           {submitting ? 'Creating…' : 'Create household'}
         </Button>
 
         <button
           type="button"
           onClick={() => signOut()}
-          className="w-full text-slate-500 hover:text-slate-300 text-xs text-center"
+          className="min-h-9 w-full text-ink-muted hover:text-ink-primary text-xs text-center rounded-lg focus-ring transition"
         >
           Sign out
         </button>

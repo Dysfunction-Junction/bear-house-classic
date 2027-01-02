@@ -289,8 +289,8 @@ const App = () => {
 
   if (authState === 'loading' || !syncReady) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-400 text-sm animate-pulse">Loading Family OS…</div>
+      <div className="min-h-screen bg-surface-canvas flex items-center justify-center">
+        <div className="text-ink-muted text-sm motion-safe:animate-pulse">Loading Family OS…</div>
       </div>
     );
   }

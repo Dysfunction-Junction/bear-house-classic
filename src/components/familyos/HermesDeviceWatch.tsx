@@ -33,7 +33,7 @@ export function HermesDeviceWatch() {
 
   if (!hits.length) return null;
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-md rounded-lg border border-amber-700 bg-slate-950 px-4 py-3 text-sm text-amber-100 shadow-lg">
+    <div role="status" className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-md rounded-xl border border-amber-500/40 bg-surface-card px-4 py-3 text-sm text-ink-primary shadow-xl">
       {hits.map((hit) => (
         <p key={hit.id}><strong>{hit.label}.</strong> {hit.note}</p>
       ))}

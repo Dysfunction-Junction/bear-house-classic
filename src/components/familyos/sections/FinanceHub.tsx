@@ -185,28 +185,28 @@ const FinanceHub: React.FC = () => {
   if (!isAdm) {
     return (
       <div className="text-center py-16">
-        <DollarSign className="w-12 h-12 text-cream-400/60 mx-auto mb-3" />
-        <div className="text-cream-400/60 text-lg font-medium">Finance is parents only</div>
-        <div className="text-cream-400/60 text-sm mt-1">Ask an admin in your household.</div>
+        <DollarSign className="w-12 h-12 text-ink-muted mx-auto mb-3" />
+        <div className="text-ink-primary text-lg font-medium">Finance is parents only</div>
+        <div className="text-ink-muted text-sm mt-1">Ask an admin in your household.</div>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-white">Finance Hub</h2>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="text-xl font-bold font-display text-ink-primary">Finance Hub</h2>
         {tab !== 'bills' && (
-          <div className="flex items-center gap-1 bg-bark-700/60 border border-cream-400/10 rounded-lg p-0.5">
+          <div className="flex items-center gap-1 bg-surface-subtle border border-line-subtle rounded-lg p-0.5">
             <button
               onClick={() => setViewMode('mine')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition focus-ring ${viewMode === 'mine' ? 'bg-honey-500 text-white' : 'text-cream-400/60 hover:text-white'}`}
+              className={`min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold transition-colors focus-ring ${viewMode === 'mine' ? 'bg-amber-500 text-black' : 'text-ink-secondary hover:text-ink-primary'}`}
             >
               <User className="w-3 h-3" /> Mine
             </button>
             <button
               onClick={() => setViewMode('combined')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition focus-ring ${viewMode === 'combined' ? 'bg-honey-500 text-white' : 'text-cream-400/60 hover:text-white'}`}
+              className={`min-h-9 flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold transition-colors focus-ring ${viewMode === 'combined' ? 'bg-amber-500 text-black' : 'text-ink-secondary hover:text-ink-primary'}`}
             >
               <Users className="w-3 h-3" /> Combined
             </button>
@@ -214,7 +214,7 @@ const FinanceHub: React.FC = () => {
         )}
       </div>
 
-      <div className="flex gap-1">
+      <div className="flex gap-1.5 flex-wrap">
         {([
           { id: 'expenses' as const, label: 'Expenses', icon: DollarSign },
           { id: 'budget'   as const, label: 'Budget',   icon: TrendingUp  },
@@ -223,7 +223,7 @@ const FinanceHub: React.FC = () => {
           const Icon = t.icon;
           return (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap transition focus-ring ${tab === t.id ? 'bg-honey-500 text-white' : 'bg-bark-700 text-cream-400/60 hover:text-white'}`}>
+              className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors focus-ring ${tab === t.id ? 'bg-amber-500 text-black' : 'bg-surface-subtle border border-line-subtle text-ink-secondary hover:text-ink-primary'}`}>
               <Icon className="w-3.5 h-3.5" /> {t.label}
             </button>
           );
@@ -295,23 +295,23 @@ const SimpleFinPanel: React.FC<{ currentUser: any; onSync: (t: Expense[], b: any
   };
 
   return (
-    <div className="bg-bark-700/40 border border-cream-400/10 rounded-2xl p-4 space-y-3">
+    <div className="bg-surface-card border border-line-subtle rounded-2xl p-4 space-y-3 shadow-sm">
       <div className="flex items-center gap-2">
-        <Landmark className="w-4 h-4 text-sage-500" />
-        <span className="text-white text-sm font-semibold">Your Linked Bank Accounts</span>
-        {accounts.length > 0 && <span className="bg-sage-600/50 border border-sage-600/30 text-sage-200 text-xs px-1.5 py-0.5 rounded-full">{accounts.length}</span>}
+        <Landmark className="w-4 h-4 text-emerald-300" />
+        <span className="text-ink-primary text-sm font-semibold">Your Linked Bank Accounts</span>
+        {accounts.length > 0 && <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold px-1.5 py-0.5 rounded-full">{accounts.length}</span>}
       </div>
-      <p className="text-cream-400/60 text-[11px] -mt-1">
+      <p className="text-ink-muted text-[11px] -mt-1">
         Each parent links their own accounts. Only you (and a household superadmin) can see this connection and the transactions it syncs.
       </p>
-      {msg && <div className={`text-xs px-3 py-2 rounded-lg ${msgType === 'err' ? 'bg-rose-950/40 text-rose-300' : 'bg-sage-600/40 text-sage-200'}`}>{msg}</div>}
+      {msg && <div className={`text-xs px-3 py-2 rounded-lg border ${msgType === 'err' ? 'bg-rose-500/15 border-rose-500/30 text-rose-300' : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'}`}>{msg}</div>}
       {accounts.length > 0 ? (
         <div className="space-y-2">{accounts.map(a => (
-          <div key={a.itemId} className="flex items-center gap-3 bg-bark-800/50 border border-cream-400/10 rounded-xl px-3 py-2.5">
-            <Building2 className="w-4 h-4 text-cream-400/60" />
-            <div className="flex-1 min-w-0"><div className="text-white text-sm truncate">{a.institutionName}</div>
-            <div className="text-cream-400/60 text-xs">{a.person} · {new Date(a.connectedAt).toLocaleDateString()}</div></div>
-            <span className="text-sage-500 text-xs">Active</span>
+          <div key={a.itemId} className="flex items-center gap-3 bg-surface-subtle/60 border border-line-subtle rounded-xl px-3 py-2.5">
+            <Building2 className="w-4 h-4 text-ink-muted" />
+            <div className="flex-1 min-w-0"><div className="text-ink-primary text-sm font-medium truncate">{a.institutionName}</div>
+            <div className="text-ink-muted text-xs">{a.person} · {new Date(a.connectedAt).toLocaleDateString()}</div></div>
+            <span className="text-emerald-300 text-xs font-semibold">Active</span>
           </div>))}
         </div>
       ) : (
@@ -320,10 +320,10 @@ const SimpleFinPanel: React.FC<{ currentUser: any; onSync: (t: Expense[], b: any
       <div className="flex gap-2">
         {accounts.length > 0 && (
           <>
-            <button onClick={sync} disabled={syncing} className="flex items-center gap-1.5 bg-honey-500 hover:bg-honey-400 disabled:opacity-60 text-white text-xs px-3 py-2 rounded-lg focus-ring">
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} /> {syncing ? 'Syncing…' : 'Sync 30 days'}
+            <button onClick={sync} disabled={syncing} className="min-h-10 flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-black font-semibold text-xs px-3 py-2 rounded-lg transition-colors focus-ring">
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'motion-safe:animate-spin' : ''}`} /> {syncing ? 'Syncing…' : 'Sync 30 days'}
             </button>
-            <button onClick={disconnect} disabled={disconnecting} className="flex items-center gap-1.5 bg-bark-700 hover:bg-rose-950/60 border border-cream-400/10 hover:border-rose-800 disabled:opacity-60 text-cream-400/60 hover:text-rose-300 text-xs px-3 py-2 rounded-lg focus-ring">
+            <button onClick={disconnect} disabled={disconnecting} className="min-h-10 flex items-center gap-1.5 bg-surface-subtle hover:bg-rose-500/15 border border-line-strong hover:border-rose-500/35 disabled:opacity-60 text-ink-secondary hover:text-rose-300 text-xs px-3 py-2 rounded-lg transition-colors focus-ring">
               <Trash2 className="w-3.5 h-3.5" /> {disconnecting ? 'Disconnecting…' : 'Disconnect'}
             </button>
           </>
@@ -432,20 +432,20 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
       )}
 
       {/* Month + total + add */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <input
             type="month" value={filterMonth} onChange={e => setFilterMonth(e.target.value)}
-            className="bg-bark-700 border border-cream-400/10 rounded-lg px-2 py-1 text-white text-xs outline-none"
+            className="min-h-10 bg-surface-subtle border border-line-strong rounded-lg px-2 py-1 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]"
           />
-          <span className="text-cream-400/60 text-sm">
+          <span className="text-ink-muted text-sm">
             {viewMode === 'mine' ? `${myName}: ` : ''}
-            <span className="text-white font-semibold">${total.toFixed(2)}</span>
+            <span className="text-ink-primary font-semibold">${total.toFixed(2)}</span>
           </span>
         </div>
         <button
           onClick={() => setShowForm(f => !f)}
-          className="flex items-center gap-1 bg-honey-500 hover:bg-honey-400 text-white text-xs px-2.5 py-1.5 rounded-lg transition focus-ring"
+          className="min-h-10 flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs px-3 py-1.5 rounded-lg transition-colors focus-ring"
         >
           <Plus className="w-3.5 h-3.5" /> Add
         </button>
@@ -455,9 +455,9 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
       {viewMode === 'combined' && byPerson.length > 0 && (
         <div className="flex gap-2">
           {byPerson.map(p => (
-            <div key={p.name} className="flex-1 bg-bark-700/40 border border-cream-400/10 rounded-lg p-2 text-center">
-              <div className="text-cream-400/60 text-xs">{p.name}</div>
-              <div className="text-white text-sm font-semibold">${p.total.toFixed(0)}</div>
+            <div key={p.name} className="flex-1 bg-surface-card border border-line-subtle rounded-lg p-2 text-center shadow-sm">
+              <div className="text-ink-muted text-xs">{p.name}</div>
+              <div className="text-ink-primary text-sm font-semibold">${p.total.toFixed(0)}</div>
             </div>
           ))}
         </div>
@@ -465,50 +465,50 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
 
       {/* Manual add form */}
       {showForm && (
-        <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3 space-y-2 shadow-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor={formFieldId + '-amount-1'} className="text-cream-400/60 text-xs mb-1 block">Amount ($)</label>
+              <label htmlFor={formFieldId + '-amount-1'} className="text-ink-muted text-xs mb-1 block">Amount ($)</label>
               <input id={formFieldId + '-amount-1'} type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" />
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs placeholder:text-ink-muted focus-ring" />
             </div>
             <div>
-              <label htmlFor={formFieldId + '-category-2'} className="text-cream-400/60 text-xs mb-1 block">Category</label>
+              <label htmlFor={formFieldId + '-category-2'} className="text-ink-muted text-xs mb-1 block">Category</label>
               <select id={formFieldId + '-category-2'} value={category} onChange={e => setCategory(e.target.value)}
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none">
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {BUDGET_CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId + '-paid-by-3'} className="text-cream-400/60 text-xs mb-1 block">Paid by</label>
+              <label htmlFor={formFieldId + '-paid-by-3'} className="text-ink-muted text-xs mb-1 block">Paid by</label>
               <select id={formFieldId + '-paid-by-3'} value={paidBy} onChange={e => setPaidBy(e.target.value)}
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none">
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {expensePayers.map(p => <option key={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId + '-date-4'} className="text-cream-400/60 text-xs mb-1 block">Date</label>
+              <label htmlFor={formFieldId + '-date-4'} className="text-ink-muted text-xs mb-1 block">Date</label>
               <input id={formFieldId + '-date-4'} type="date" value={date} onChange={e => setDate(e.target.value)}
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none" />
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]" />
             </div>
             <div className="col-span-2">
-              <label htmlFor={formFieldId + '-notes-merchant-5'} className="text-cream-400/60 text-xs mb-1 block">Notes / Merchant</label>
+              <label htmlFor={formFieldId + '-notes-merchant-5'} className="text-ink-muted text-xs mb-1 block">Notes / Merchant</label>
               <input id={formFieldId + '-notes-merchant-5'} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" />
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs placeholder:text-ink-muted focus-ring" />
             </div>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="text-cream-400/60 text-xs hover:text-white transition focus-ring">Cancel</button>
-            <button onClick={add} className="bg-honey-500 hover:bg-honey-400 text-white text-xs px-3 py-1 rounded transition focus-ring">Save</button>
+            <button onClick={() => setShowForm(false)} className="min-h-9 text-ink-muted text-xs hover:text-ink-primary px-2 transition-colors focus-ring">Cancel</button>
+            <button onClick={add} className="min-h-9 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs px-3 py-1 rounded transition-colors focus-ring">Save</button>
           </div>
         </div>
       )}
 
       {sorted.length === 0 && (
-        <div className="text-center text-cream-400/60 py-8 text-sm">
+        <div className="text-center text-ink-muted py-8 text-sm">
           No expenses for this period.
           {active.length === 0 && expenses.filter(e => !e.deletedAt).length > 0 && (
-            <div className="text-cream-400/60 text-xs mt-1">Try changing the month filter.</div>
+            <div className="text-ink-muted text-xs mt-1">Try changing the month filter.</div>
           )}
         </div>
       )}
@@ -516,29 +516,29 @@ const ExpensesTab: React.FC<ExpensesTabProps> = ({ viewMode, currentUser, financ
       {/* Expense list */}
       <div className="space-y-2">
         {sorted.map(e => (
-          <div key={e.id} className="flex items-center gap-3 bg-bark-700/40 border border-cream-400/10 rounded-xl px-4 py-3">
+          <div key={e.id} className="flex items-center gap-3 bg-surface-card border border-line-subtle rounded-xl px-4 py-3 shadow-sm">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-white text-sm">{e.category}</span>
+                <span className="text-ink-primary text-sm font-medium">{e.category}</span>
                 {isReviewEnabled && isUncertainTransaction(e) && (
-                  <span className="flex items-center gap-0.5 bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-full font-medium">
+                  <span className="flex items-center gap-0.5 bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-full font-medium">
                     Needs Review
                   </span>
                 )}
-                {viewMode === 'combined' && <span className="text-cream-400/60 text-xs">{e.paidBy}</span>}
+                {viewMode === 'combined' && <span className="text-ink-muted text-xs">{e.paidBy}</span>}
                 {e.source === 'simplefin' && (
-                  <span className="flex items-center gap-0.5 bg-honey-700/40 border border-honey-500/30 text-honey-200 text-[10px] px-1.5 py-0.5 rounded-full">
+                  <span className="flex items-center gap-0.5 bg-surface-subtle border border-line-subtle text-ink-secondary text-[10px] px-1.5 py-0.5 rounded-full">
                     <Landmark className="w-2.5 h-2.5" /> {e.institutionName || 'Bank'}
                   </span>
                 )}
               </div>
-              <div className="text-cream-400/60 text-xs">
+              <div className="text-ink-muted text-xs">
                 {e.date}{e.notes ? ` · ${e.notes}` : ''}
               </div>
             </div>
-            <span className="text-white font-semibold whitespace-nowrap">${e.amount.toFixed(2)}</span>
+            <span className="text-ink-primary font-semibold whitespace-nowrap">${e.amount.toFixed(2)}</span>
             {e.source !== 'simplefin' && (
-              <button onClick={() => del(e.id)} className="text-cream-400/60 hover:text-rose-400 transition flex-shrink-0 focus-ring">
+              <button onClick={() => del(e.id)} aria-label="Delete expense" className="min-h-10 min-w-10 flex items-center justify-center rounded-lg text-ink-muted hover:text-rose-300 hover:bg-rose-500/10 transition-colors flex-shrink-0 focus-ring">
                 <Trash2 className="w-4 h-4" />
               </button>
             )}
@@ -713,48 +713,48 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
   return (
     <div className="space-y-4">
       {viewMode === 'mine' && (
-        <div className="bg-bark-700/30 border border-cream-400/10 rounded-xl px-3 py-2 text-xs text-cream-400/60">
+        <div className="bg-surface-subtle border border-line-subtle rounded-xl px-3 py-2 text-xs text-ink-muted">
           Showing {myName}'s expenses only
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <div className="bg-bark-700/40 border border-cream-400/10 rounded-xl p-3 text-center">
-          <div className="text-cream-400/60 text-xs">Budgeted</div>
-          <div className="text-white text-xl font-bold">${totalBudgeted.toFixed(0)}</div>
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3 text-center shadow-sm">
+          <div className="text-ink-muted text-xs">Budgeted</div>
+          <div className="text-ink-primary text-xl font-bold">${totalBudgeted.toFixed(0)}</div>
         </div>
-        <div className="bg-bark-700/40 border border-cream-400/10 rounded-xl p-3 text-center">
-          <div className="text-cream-400/60 text-xs">Spent</div>
-          <div className={`text-xl font-bold ${totalSpent > totalBudgeted ? 'text-rose-400' : 'text-emerald-400'}`}>
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3 text-center shadow-sm">
+          <div className="text-ink-muted text-xs">Spent</div>
+          <div className={`text-xl font-bold ${totalSpent > totalBudgeted ? 'text-rose-300' : 'text-emerald-300'}`}>
             ${totalSpent.toFixed(0)}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <span className="text-cream-400/60 text-sm">{formatYearMonth(month, { month: 'long', year: 'numeric' })}</span>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <span className="text-ink-secondary text-sm font-medium">{formatYearMonth(month, { month: 'long', year: 'numeric' })}</span>
         <div className="flex gap-2">
           <button onClick={autoBuildBudget} disabled={building}
-            className="flex items-center gap-1 bg-bark-700 hover:bg-bark-600 border border-honey-500/30 disabled:opacity-60 text-honey-300 text-xs px-2.5 py-1.5 rounded-lg transition focus-ring">
-            <Sparkles className={`w-3.5 h-3.5 ${building ? 'animate-pulse' : ''}`} /> {building ? 'Building…' : 'Build with AI'}
+            className="min-h-10 flex items-center gap-1 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 disabled:opacity-60 text-amber-300 font-semibold text-xs px-2.5 py-1.5 rounded-lg transition-colors focus-ring">
+            <Sparkles className={`w-3.5 h-3.5 ${building ? 'motion-safe:animate-pulse' : ''}`} /> {building ? 'Building…' : 'Build with AI'}
           </button>
-          <button onClick={() => setShowForm(f => !f)} className="flex items-center gap-1 bg-honey-500 hover:bg-honey-400 text-white text-xs px-2.5 py-1.5 rounded-lg transition focus-ring">
+          <button onClick={() => setShowForm(f => !f)} className="min-h-10 flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs px-2.5 py-1.5 rounded-lg transition-colors focus-ring">
             <Plus className="w-3.5 h-3.5" /> Set Budget
           </button>
         </div>
       </div>
 
       {suggestion && (
-        <div className="bg-bark-700/60 border border-honey-500/30 rounded-xl p-3 space-y-2.5">
+        <div className="bg-surface-card border border-amber-500/30 rounded-xl p-3 space-y-2.5 shadow-sm">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-white text-sm font-semibold">
-              <Sparkles className="w-3.5 h-3.5 text-honey-400 flex-shrink-0" />
+            <div className="flex items-center gap-1.5 text-ink-primary text-sm font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
               <span>Suggested budget</span>
             </div>
-            <button onClick={() => { setSuggestion(null); setSuggestionSource(null); }} className="text-cream-400/60 hover:text-white text-xs focus-ring flex-shrink-0">
+            <button onClick={() => { setSuggestion(null); setSuggestionSource(null); }} className="text-ink-muted hover:text-ink-primary text-xs focus-ring flex-shrink-0">
               Dismiss
             </button>
           </div>
-          <p className="text-cream-400/60 text-[11px] -mt-1.5">
+          <p className="text-ink-muted text-[11px] -mt-1.5">
             {suggestionSource === 'on-device'
               ? 'Built on-device (Gemini Nano) from your last 3 months of bank-synced spending — nothing left your phone.'
               : 'On-device AI wasn’t available, so this is a plain 3-month average of your bank-synced spending instead.'}
@@ -762,19 +762,19 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
           </p>
           <div className="grid grid-cols-2 gap-2">
             {BUDGET_CATEGORIES.map(c => (
-              <div key={c} className="flex items-center justify-between gap-2 bg-bark-800/50 border border-cream-400/10 rounded-lg px-2 py-1.5">
-                <span className="text-cream-200 text-xs truncate">{c}</span>
+              <div key={c} className="flex items-center justify-between gap-2 bg-surface-subtle/60 border border-line-subtle rounded-lg px-2 py-1.5">
+                <span className="text-ink-secondary text-xs truncate">{c}</span>
                 <input
                   type="number"
                   value={suggestionEdits[c] ?? '0'}
                   onChange={e => setSuggestionEdits(prev => ({ ...prev, [c]: e.target.value }))}
-                  className="w-16 bg-bark-800 border border-cream-400/10 rounded px-1.5 py-1 text-white text-xs text-right outline-none"
+                  className="w-16 bg-surface-card border border-line-strong rounded px-1.5 py-1 text-ink-primary text-xs text-right outline-none"
                 />
               </div>
             ))}
           </div>
           <div className="flex justify-end">
-            <button onClick={applySuggestion} className="bg-honey-500 hover:bg-honey-400 text-white text-xs px-3 py-1.5 rounded-lg transition focus-ring">
+            <button onClick={applySuggestion} className="min-h-9 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs px-3 py-1.5 rounded-lg transition-colors focus-ring">
               Apply to {formatYearMonth(month, { month: 'long' })}
             </button>
           </div>
@@ -782,36 +782,36 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
       )}
 
       {showForm && (
-        <div className="bg-bark-700/60 border border-cream-400/10 rounded-xl p-3 space-y-2">
+        <div className="bg-surface-card border border-line-subtle rounded-xl p-3 space-y-2 shadow-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor={formFieldId1 + '-category-6'} className="text-cream-400/60 text-xs mb-1 block">Category</label>
+              <label htmlFor={formFieldId1 + '-category-6'} className="text-ink-muted text-xs mb-1 block">Category</label>
               <select id={formFieldId1 + '-category-6'} value={name} onChange={e => setName(e.target.value)}
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none">
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]">
                 {BUDGET_CATEGORIES.map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor={formFieldId1 + '-budget-7'} className="text-cream-400/60 text-xs mb-1 block">Budget ($)</label>
+              <label htmlFor={formFieldId1 + '-budget-7'} className="text-ink-muted text-xs mb-1 block">Budget ($)</label>
               <input id={formFieldId1 + '-budget-7'} type="number" value={budgeted} onChange={e => setBudgeted(e.target.value)} placeholder="0.00"
-                className="w-full bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs placeholder-cream-400/60 outline-none" />
+                className="min-h-10 w-full bg-surface-subtle border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs placeholder:text-ink-muted focus-ring" />
             </div>
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={() => setBudgeted(String(suggestBudget(name)))}
-              className="text-xs text-sage-500 hover:text-sage-200 whitespace-nowrap focus-ring">
+              className="text-xs text-emerald-300 hover:underline whitespace-nowrap focus-ring">
               Suggest ({`$${suggestBudget(name)}`})
             </button>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="text-cream-400/60 text-xs hover:text-white transition focus-ring">Cancel</button>
-            <button onClick={add} className="bg-honey-500 hover:bg-honey-400 text-white text-xs px-3 py-1 rounded transition focus-ring">Save</button>
+            <button onClick={() => setShowForm(false)} className="min-h-9 text-ink-muted text-xs hover:text-ink-primary px-2 transition-colors focus-ring">Cancel</button>
+            <button onClick={add} className="min-h-9 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs px-3 py-1 rounded transition-colors focus-ring">Save</button>
           </div>
         </div>
       )}
 
       {monthCats.length === 0 && (
-        <div className="text-center text-cream-400/60 py-6 text-sm">No budget categories set for this month. Add one to start tracking spending.</div>
+        <div className="text-center text-ink-muted py-6 text-sm">No budget categories set for this month. Add one to start tracking spending.</div>
       )}
 
       <div className="space-y-2">
@@ -820,19 +820,19 @@ const BudgetTab: React.FC<BudgetTabProps> = ({ viewMode, currentUser, expenses }
           const pct   = cat.budgeted > 0 ? Math.min((spent / cat.budgeted) * 100, 100) : 0;
           const over  = spent > cat.budgeted;
           return (
-            <div key={cat.id} className="bg-bark-700/40 border border-cream-400/10 rounded-xl px-4 py-3">
+            <div key={cat.id} className="bg-surface-card border border-line-subtle rounded-xl px-4 py-3 shadow-sm">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-white text-sm font-medium">{cat.name}</span>
+                <span className="text-ink-primary text-sm font-medium">{cat.name}</span>
                 <div className="flex items-center gap-3">
-                  <span className={`text-sm ${over ? 'text-rose-400' : 'text-cream-200'}`}>
+                  <span className={`text-sm ${over ? 'text-rose-300 font-semibold' : 'text-ink-secondary'}`}>
                     ${spent.toFixed(0)} / ${cat.budgeted.toFixed(0)}
                   </span>
-                  <button onClick={() => del(cat.id)} className="text-cream-400/60 hover:text-rose-400 transition focus-ring">
+                  <button onClick={() => del(cat.id)} className="text-ink-muted hover:text-rose-300 transition-colors focus-ring">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-              <div className="h-1.5 bg-bark-700 rounded-full overflow-hidden">
+              <div className="h-1.5 bg-surface-subtle rounded-full overflow-hidden">
                 <div className={`h-full rounded-full transition-all ${over ? 'bg-rose-500' : pct > 80 ? 'bg-amber-500' : 'bg-emerald-500'}`}
                   style={{ width: `${pct}%` }} />
               </div>

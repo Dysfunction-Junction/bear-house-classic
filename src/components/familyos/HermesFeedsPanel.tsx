@@ -60,39 +60,39 @@ export function HermesFeedsPanel() {
   };
 
   return (
-    <div className="rounded-xl border border-slate-700 overflow-hidden">
-      <div className="flex items-center gap-2 px-4 py-3 bg-slate-900">
-        <CalendarDays className="w-4 h-4 text-amber-400" />
-        <span className="font-semibold text-white text-sm">Calendars, closures, and alerts</span>
+    <div className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-3 bg-surface-subtle border-b border-line-subtle">
+        <CalendarDays className="w-4 h-4 text-amber-300" />
+        <span className="font-semibold text-ink-primary text-sm">Calendars, closures, and alerts</span>
       </div>
-      <div className="p-4 space-y-3 text-sm text-slate-300">
+      <div className="p-4 space-y-3 text-sm text-ink-secondary">
         <p>Paste a public https calendar or school-closure link. Hermes checks it overnight. Google and Outlook are read-only.</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="px-3 py-1 rounded border border-slate-600 text-xs" onClick={() => void connect('google_calendar')}>Connect Google</button>
-          <button type="button" className="px-3 py-1 rounded border border-slate-600 text-xs" onClick={() => void connect('outlook_calendar')}>Connect Outlook</button>
+          <button type="button" className="min-h-9 px-3 py-1.5 rounded-lg border border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary text-xs transition focus-ring" onClick={() => void connect('google_calendar')}>Connect Google</button>
+          <button type="button" className="min-h-9 px-3 py-1.5 rounded-lg border border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary text-xs transition focus-ring" onClick={() => void connect('outlook_calendar')}>Connect Outlook</button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="rounded bg-slate-900 border border-slate-700 px-2 py-1">
+          <select aria-label="Feed type" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="rounded-lg bg-surface-subtle border border-line-strong px-2.5 py-1.5 text-ink-primary text-xs focus-ring [color-scheme:light] dark:[color-scheme:dark]">
             <option value="ics">Calendar (ICS)</option>
             <option value="trash_ics">Trash calendar (ICS)</option>
             <option value="closure">School closures (RSS)</option>
           </select>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="TEST league" className="rounded bg-slate-900 border border-slate-700 px-2 py-1" />
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." className="flex-1 min-w-[12rem] rounded bg-slate-900 border border-slate-700 px-2 py-1" />
-          <button type="button" onClick={() => void addFeed()} className="px-3 py-1 rounded bg-amber-600 text-white text-xs">Add</button>
+          <input aria-label="Feed label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="TEST league" className="rounded-lg bg-surface-subtle border border-line-strong px-2.5 py-1.5 text-ink-primary placeholder:text-ink-muted text-xs focus-ring" />
+          <input aria-label="Feed URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." className="flex-1 min-w-[12rem] rounded-lg bg-surface-subtle border border-line-strong px-2.5 py-1.5 text-ink-primary placeholder:text-ink-muted text-xs focus-ring" />
+          <button type="button" onClick={() => void addFeed()} className="min-h-9 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition focus-ring">Add</button>
         </div>
         <ul className="space-y-1 text-xs">
           {feeds.map((feed) => (
-            <li key={feed.id} className="flex justify-between gap-2">
-              <span>{feed.label} · {feed.kind}</span>
-              <button type="button" className="underline" onClick={() => void authedFetch('/api/hermes-feeds', { method: 'POST', body: JSON.stringify({ action: 'removeFeed', id: feed.id }) }).then(load)}>Remove</button>
+            <li key={feed.id} className="flex items-center justify-between gap-2">
+              <span className="text-ink-primary">{feed.label} · {feed.kind}</span>
+              <button type="button" aria-label={`Remove ${feed.label}`} className="min-h-8 underline text-ink-muted hover:text-rose-300 focus-ring rounded" onClick={() => void authedFetch('/api/hermes-feeds', { method: 'POST', body: JSON.stringify({ action: 'removeFeed', id: feed.id }) }).then(load)}>Remove</button>
             </li>
           ))}
         </ul>
         <p>Trash day is a weekday reminder. It is not your phone's location.</p>
         <button
           type="button"
-          className="px-3 py-1 rounded border border-slate-600 text-xs"
+          className="min-h-9 px-3 py-1.5 rounded-lg border border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary text-xs transition focus-ring"
           onClick={() => void authedFetch('/api/hermes-feeds', {
             method: 'POST',
             body: JSON.stringify({
@@ -106,10 +106,10 @@ export function HermesFeedsPanel() {
         >
           Remind me on today's weekday
         </button>
-        <ul className="text-xs">
+        <ul className="text-xs text-ink-muted">
           {schedules.map((row) => <li key={row.id}>{row.title} · {WEEKDAYS[row.weekday]}</li>)}
         </ul>
-        {error && <p className="text-rose-300">{error}</p>}
+        {error && <p role="alert" className="text-rose-300">{error}</p>}
       </div>
     </div>
   );

@@ -30,7 +30,7 @@ interface AddressResponse {
 }
 
 const inputCls =
-  'w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50';
+  'w-full bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-xs text-ink-primary placeholder:text-ink-muted focus-ring disabled:opacity-50';
 
 /** Own address/phone form plus, in co-parent mode, the other home's. */
 export function CoParentAddressForm({ isCoparent, onSaved }: { isCoparent: boolean; onSaved?: () => void }) {
@@ -98,67 +98,67 @@ export function CoParentAddressForm({ isCoparent, onSaved }: { isCoparent: boole
   const statute = data?.statute;
 
   return (
-    <div className="space-y-2 pt-1 border-t border-slate-800">
-      <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
+    <div className="space-y-2 pt-2 border-t border-line-subtle">
+      <div className="flex items-center gap-2 text-xs text-ink-muted font-medium">
         <MapPin className="w-3.5 h-3.5" /> Your household address &amp; phone
       </div>
       {!isCoparent && (
-        <div className="text-xs text-slate-500">Required before you can enable co-parenting, so the other parent can reach you.</div>
+        <div className="text-xs text-ink-muted">Required before you can enable co-parenting, so the other parent can reach you.</div>
       )}
 
-      <input className={inputCls} placeholder="Street address" value={street} onChange={(e) => setStreet(e.target.value)} disabled={saving} maxLength={200} />
+      <input aria-label="Street address" className={inputCls} placeholder="Street address" value={street} onChange={(e) => setStreet(e.target.value)} disabled={saving} maxLength={200} />
       <div className="grid grid-cols-6 gap-2">
-        <input className={`${inputCls} col-span-3`} placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} disabled={saving} maxLength={100} />
-        <input className={`${inputCls} col-span-1 uppercase`} placeholder="ST" value={state} onChange={(e) => setState(e.target.value.toUpperCase().slice(0, 2))} disabled={saving} />
-        <input className={`${inputCls} col-span-2`} placeholder="ZIP" value={zip} onChange={(e) => setZip(e.target.value)} disabled={saving} maxLength={10} />
+        <input aria-label="City" className={`${inputCls} col-span-3`} placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} disabled={saving} maxLength={100} />
+        <input aria-label="State" className={`${inputCls} col-span-1 uppercase`} placeholder="ST" value={state} onChange={(e) => setState(e.target.value.toUpperCase().slice(0, 2))} disabled={saving} />
+        <input aria-label="ZIP code" className={`${inputCls} col-span-2`} placeholder="ZIP" value={zip} onChange={(e) => setZip(e.target.value)} disabled={saving} maxLength={10} />
       </div>
-      <input className={inputCls} placeholder="Contact phone" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={saving} maxLength={20} />
+      <input aria-label="Contact phone" className={inputCls} placeholder="Contact phone" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={saving} maxLength={20} />
 
-      <label htmlFor={confidentialityId} aria-label="Keep my address confidential" className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
-        <input id={confidentialityId} aria-describedby={confidentialityId + '-hint'} type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} disabled={saving} className="mt-0.5" />
+      <label htmlFor={confidentialityId} aria-label="Keep my address confidential" className="flex items-start gap-2 text-xs text-ink-secondary cursor-pointer">
+        <input id={confidentialityId} aria-describedby={confidentialityId + '-hint'} type="checkbox" checked={confidential} onChange={(e) => setConfidential(e.target.checked)} disabled={saving} className="mt-0.5 accent-blue-500 focus-ring" />
         <span>
-          <span className="flex items-center gap-1"><Lock className="w-3 h-3" aria-hidden="true" /> Keep my address confidential</span>
-          <span id={confidentialityId + '-hint'} className="text-slate-500">
+          <span className="flex items-center gap-1 font-medium text-ink-primary"><Lock className="w-3 h-3" aria-hidden="true" /> Keep my address confidential</span>
+          <span id={confidentialityId + '-hint'} className="text-ink-muted">
             Use this if a protective order or similar requires it. The other parent will not see your address or phone. Address fields become optional.
           </span>
         </span>
       </label>
 
-      {error && <div className="text-xs text-red-400 bg-red-950/50 rounded px-3 py-2">{error}</div>}
+      {error && <div role="alert" className="text-xs text-rose-300 bg-rose-500/15 border border-rose-500/35 rounded-lg px-3 py-2">{error}</div>}
       <button
         onClick={save}
         disabled={saving}
-        className="w-full text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded px-3 py-1.5 disabled:opacity-50 flex items-center justify-center gap-2"
+        className="min-h-9 w-full text-xs bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary font-medium rounded-lg px-3 py-1.5 disabled:opacity-50 flex items-center justify-center gap-2 transition focus-ring"
       >
-        {saving ? <Loader className="w-3.5 h-3.5 animate-spin" /> : saved ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : null}
+        {saving ? <Loader className="w-3.5 h-3.5 motion-safe:animate-spin" /> : saved ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : null}
         {saving ? 'Saving…' : saved ? 'Saved' : 'Save address'}
       </button>
 
       {isCoparent && other && (
-        <div className="text-xs bg-slate-950 border border-slate-800 rounded px-3 py-2 space-y-0.5">
-          <div className="text-slate-400 font-medium">Other household</div>
+        <div className="text-xs bg-surface-subtle border border-line-subtle rounded-lg px-3 py-2 space-y-0.5">
+          <div className="text-ink-muted font-medium">Other household</div>
           {other.confidential ? (
-            <div className="text-slate-500">Address withheld.</div>
+            <div className="text-ink-muted">Address withheld.</div>
           ) : other.complete ? (
             <>
-              <div className="text-slate-200">{other.addressStreet}</div>
-              <div className="text-slate-200">{other.addressCity}, {other.addressState} {other.addressZip}</div>
-              <div className="text-slate-200">{other.contactPhone}</div>
+              <div className="text-ink-primary">{other.addressStreet}</div>
+              <div className="text-ink-primary">{other.addressCity}, {other.addressState} {other.addressZip}</div>
+              <div className="text-ink-primary">{other.contactPhone}</div>
             </>
           ) : (
-            <div className="text-slate-500">They haven't entered an address yet.</div>
+            <div className="text-ink-muted">They haven't entered an address yet.</div>
           )}
         </div>
       )}
 
       {statute && statute.citation && (
-        <div className="text-xs text-slate-400 space-y-1">
+        <div className="text-xs text-ink-muted space-y-1">
           <div>
             {statute.stateName}: {statute.citation}
-            {statute.confidence !== 'unreviewed' && <span className="text-amber-400"> ({statute.confidence})</span>}
+            {statute.confidence !== 'unreviewed' && <span className="text-amber-300"> ({statute.confidence})</span>}
           </div>
-          {statute.summary && <div className="text-slate-500 line-clamp-3">{statute.summary}</div>}
-          <div className="text-amber-400/80">{data?.statuteDisclaimer}</div>
+          {statute.summary && <div className="text-ink-muted line-clamp-3">{statute.summary}</div>}
+          <div className="text-amber-300">{data?.statuteDisclaimer}</div>
         </div>
       )}
     </div>

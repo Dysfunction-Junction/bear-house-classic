@@ -58,16 +58,16 @@ function CopyButton({ text }: { text: string }) {
     }).catch(() => setCopied(false));
   };
   return (
-    <button onClick={copy} className="ml-2 p-1 rounded text-slate-400 hover:text-white transition flex-shrink-0">
-      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+    <button onClick={copy} aria-label="Copy to clipboard" className="min-h-8 min-w-8 inline-flex items-center justify-center ml-2 p-1 rounded-lg text-ink-muted hover:text-ink-primary transition flex-shrink-0 focus-ring">
+      {copied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
     </button>
   );
 }
 
 function CodeRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between bg-slate-950 rounded px-3 py-2 gap-2">
-      <span className="text-xs text-slate-400 flex-shrink-0 w-28">{label}</span>
+    <div className="flex items-center justify-between bg-surface-subtle border border-line-subtle rounded px-3 py-2 gap-2">
+      <span className="text-xs text-ink-muted flex-shrink-0 w-28">{label}</span>
       <span className="text-xs text-emerald-300 font-mono truncate flex-1">{value}</span>
       <CopyButton text={value} />
     </div>
@@ -77,9 +77,9 @@ function CodeRow({ label, value }: { label: string; value: string }) {
 function EnvRow({ name, value, placeholder }: { name: string; value?: string; placeholder?: string }) {
   const val = value || `YOUR_${name}_HERE`;
   return (
-    <div className="flex items-center gap-2 bg-slate-950 rounded px-3 py-2">
+    <div className="flex items-center gap-2 bg-surface-subtle border border-line-subtle rounded px-3 py-2">
       <span className="text-xs text-amber-300 font-mono flex-shrink-0">{name}</span>
-      <span className="text-xs text-slate-500 truncate flex-1">{placeholder || val}</span>
+      <span className="text-xs text-ink-muted truncate flex-1">{placeholder || val}</span>
       <CopyButton text={`npx vercel env add ${name}`} />
     </div>
   );
@@ -198,20 +198,22 @@ function InviteMemberForm({ onInvited }: { onInvited: () => void }) {
   };
 
   return (
-    <div className="bg-slate-900 rounded-lg p-4 space-y-2 mt-3">
-      <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Invite a member</div>
+    <div className="bg-surface-card border border-line-subtle rounded-xl p-4 space-y-2 mt-3">
+      <div className="text-xs text-ink-muted uppercase tracking-wide font-medium mb-1">Invite a member</div>
       <div className="grid grid-cols-2 gap-2">
         <input
+          aria-label="Member name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Name"
-          className="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-white placeholder-slate-500 outline-none"
+          className="bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted outline-none focus-ring"
           disabled={submitting}
         />
         <select
+          aria-label="Member role"
           value={role}
           onChange={(e) => setRole(e.target.value as 'admin' | 'child')}
-          className="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-white outline-none"
+          className="bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-sm text-ink-primary outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
           disabled={submitting}
         >
           <option value="child">Child</option>
@@ -219,53 +221,54 @@ function InviteMemberForm({ onInvited }: { onInvited: () => void }) {
         </select>
       </div>
       <input
+        aria-label="Member email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Email"
         type="email"
-        className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-white placeholder-slate-500 outline-none"
+        className="w-full bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted outline-none focus-ring"
         disabled={submitting}
       />
       {role === 'child' && (
-        <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 text-[11px] text-slate-400 space-y-2">
-          <div className="font-semibold text-slate-300 flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-amber-400" />
+        <div className="bg-surface-subtle border border-line-subtle rounded-lg p-3 text-[11px] text-ink-muted space-y-2">
+          <div className="font-semibold text-ink-primary flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-amber-300" />
             Parental Consent & Privacy Notice
           </div>
           <p>
             Hot Mess Express is designed with the Children's Online Privacy Protection Act (COPPA) in mind. We collect minimal child data, never sell personal information, and restrict account permissions by default.
           </p>
-          <label className="flex items-start gap-2 cursor-pointer select-none text-slate-300 font-medium pt-1">
+          <label className="flex items-start gap-2 cursor-pointer select-none text-ink-secondary font-medium pt-1">
             <input
               type="checkbox"
               checked={coppaConfirmed}
               onChange={(e) => setCoppaConfirmed(e.target.checked)}
-              className="mt-0.5 rounded border-slate-700 bg-slate-900 text-amber-500 focus:ring-amber-500"
+              className="mt-0.5 rounded border-line-strong accent-amber-500 focus-ring"
             />
             <span>
               I affirm that I am the parent or legal guardian of this child ({name.trim() || 'child'}) and consent to their account creation under the COPPA Child Privacy Policy.
             </span>
           </label>
           {consentSessionId ? (
-            <p className="text-emerald-400 text-xs mt-2">Card verified. You can send the invite.</p>
+            <p role="status" className="text-emerald-300 text-xs mt-2">Card verified. You can send the invite.</p>
           ) : (
             <button
               type="button"
               onClick={startVerification}
               disabled={submitting || !coppaConfirmed}
-              className="mt-2 text-xs bg-amber-600/80 hover:bg-amber-500 disabled:opacity-50 text-white rounded-lg px-3 py-2 transition"
+              className="min-h-9 mt-2 text-xs bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-semibold rounded-lg px-3 py-2 transition focus-ring"
             >
               Verify with your card (temporary $0.50 hold, never charged)
             </button>
           )}
         </div>
       )}
-      {error && <p className="text-rose-400 text-xs">{error}</p>}
-      {notice && <p className="text-emerald-400 text-xs">{notice}</p>}
+      {error && <p role="alert" className="text-rose-300 text-xs">{error}</p>}
+      {notice && <p role="status" className="text-emerald-300 text-xs">{notice}</p>}
       <button
         onClick={invite}
         disabled={submitting || (role === 'child' && (!coppaConfirmed || !consentSessionId))}
-        className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition"
+        className="min-h-10 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-black font-semibold text-sm px-4 py-2 rounded-lg transition focus-ring"
       >
         {submitting ? 'Sending…' : 'Send invite'}
       </button>
@@ -433,26 +436,26 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
       <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
-      <div className="relative bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full mx-auto my-8 shadow-2xl" role="dialog" aria-label="Settings">
+      <div className="relative bg-surface-card border border-line-strong rounded-2xl max-w-2xl w-full mx-auto my-8 shadow-2xl overflow-hidden" role="dialog" aria-label="Settings">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-700 sticky top-0 bg-slate-800 rounded-t-2xl z-10">
-          <h2 className="text-2xl font-bold text-white">Settings</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-white"><X className="w-5 h-5" /></button>
+        <div className="flex items-center justify-between p-5 sm:p-6 border-b border-line-subtle sticky top-0 bg-surface-header/95 backdrop-blur-md z-10">
+          <h2 className="text-2xl font-bold font-display text-ink-primary">Settings</h2>
+          <button onClick={onClose} aria-label="Close" className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface-subtle/60 transition-colors"><X className="w-5 h-5" /></button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-slate-700 px-6">
+        <div className="flex border-b border-line-subtle px-4 sm:px-6 overflow-x-auto scrollbar-none">
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`px-4 py-3 text-sm font-medium border-b-2 transition -mb-px ${
+              className={`min-h-11 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap -mb-px ${
                 tab === t.id
-                  ? 'border-indigo-500 text-white'
-                  : 'border-transparent text-slate-400 hover:text-white'
+                  ? 'border-sky-500 text-ink-primary font-semibold'
+                  : 'border-transparent text-ink-muted hover:text-ink-primary'
               }`}
             >
               {t.label}
@@ -473,15 +476,15 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                   direct calls (e.g. MealPlanner's barcode scanner) — NOT the
                   same as the household-wide server-side keys below. */}
               {isAdmin && (
-                <div className="rounded-xl border border-slate-700 overflow-hidden">
-                  <div className="flex items-center gap-2 px-4 py-3 bg-slate-900">
-                    <Key className="w-4 h-4 text-amber-400" />
-                    <span className="font-semibold text-white text-sm">Device API Keys</span>
-                    <span className="ml-auto text-xs text-slate-500">stored on this device only</span>
+                <div className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden">
+                  <div className="flex items-center gap-2 px-4 py-3 bg-surface-header/80 border-b border-line-subtle">
+                    <Key className="w-4 h-4 text-amber-300" />
+                    <span className="font-semibold text-ink-primary text-sm">Device API Keys</span>
+                    <span className="ml-auto text-xs text-ink-muted">stored on this device only</span>
                   </div>
-                  <div className="divide-y divide-slate-700/50">
+                  <div className="divide-y divide-line-subtle">
                     <KeyRow label="Claude" placeholder="sk-ant-..." value={apiKey} onChange={setApiKey} show={showKey} onToggleShow={() => setShowKey(!showKey)} accentClass="focus:border-amber-500" />
-                    <p className="px-4 py-2 text-xs text-slate-500">
+                    <p className="px-4 py-2 text-xs text-ink-muted">
                       This device key is not used by Hermes. Hermes uses the household keys below, or the server keys.
                     </p>
                   </div>
@@ -502,12 +505,12 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
               {isAdmin && <GoogleHomeCard />}
 
               {/* AI toggle — big and obvious */}
-              <label htmlFor={formFieldId + '-div-div-classname-text-1'} aria-label="AI Features" className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition ${settings.aiEnabled ? 'border-indigo-500/50 bg-indigo-950/30' : 'border-slate-700 bg-slate-900'}`}>
+              <label htmlFor={formFieldId + '-div-div-classname-text-1'} aria-label="AI Features" className={`flex items-center justify-between rounded-xl border px-5 py-4 cursor-pointer transition-colors ${settings.aiEnabled ? 'border-indigo-500/40 bg-indigo-500/10' : 'border-line-subtle bg-surface-subtle/60'}`}>
                 <span>
-                  <span className="block text-white font-medium">AI Features</span>
-                  <span className="block text-xs text-slate-400 mt-0.5">{settings.aiEnabled ? `On — ${aiProviderLabel(hermesModelTier)} is active` : 'Off — no AI calls'}</span>
+                  <span className="block text-ink-primary font-medium">AI Features</span>
+                  <span className="block text-xs text-ink-muted mt-0.5">{settings.aiEnabled ? `On — ${aiProviderLabel(hermesModelTier)} is active` : 'Off — no AI calls'}</span>
                 </span>
-                <div className={`w-12 h-6 rounded-full relative transition-colors ${settings.aiEnabled ? 'bg-indigo-600' : 'bg-slate-700'}`}>
+                <div className={`w-12 h-6 rounded-full relative transition-colors ${settings.aiEnabled ? 'bg-indigo-500' : 'bg-line-strong'}`}>
                   <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${settings.aiEnabled ? 'left-7' : 'left-1'}`} />
                   <input id={formFieldId + '-div-div-classname-text-1'} type="checkbox" checked={settings.aiEnabled} onChange={(e) => setSettings({ ...settings, aiEnabled: e.target.checked })} className="sr-only" />
                 </div>
@@ -515,16 +518,16 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
               {/* My Navigation — per-user core module picker */}
               {currentUser && (
-                <div className="rounded-xl border border-cream-400/10 overflow-hidden">
-                  <div className="flex items-center gap-2 px-4 py-3 bg-bark-700">
-                    <Grid2x2Icon className="w-4 h-4 text-honey-400" />
-                    <span className="font-semibold text-white text-sm">My Navigation</span>
-                    <span className="ml-auto text-xs text-cream-400/50">pick 3</span>
+                <div className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden">
+                  <div className="flex items-center gap-2 px-4 py-3 bg-surface-header/80 border-b border-line-subtle">
+                    <Grid2x2Icon className="w-4 h-4 text-amber-300" />
+                    <span className="font-semibold text-ink-primary text-sm">My Navigation</span>
+                    <span className="ml-auto text-xs text-ink-muted">pick 3</span>
                   </div>
                   <div className="p-4 space-y-2">
-                    <label htmlFor={formFieldId + '-span-classname-text-sm-2'} className="flex items-center justify-between px-3 py-2 rounded-lg bg-bark-800 opacity-60 cursor-not-allowed">
-                      <span className="text-sm text-white">Dashboard</span>
-                      <span className="text-xs text-cream-400/50">always on</span>
+                    <label htmlFor={formFieldId + '-span-classname-text-sm-2'} className="flex items-center justify-between px-3 py-2 rounded-lg bg-surface-subtle/60 opacity-60 cursor-not-allowed">
+                      <span className="text-sm text-ink-primary">Dashboard</span>
+                      <span className="text-xs text-ink-muted">always on</span>
                     </label>
                     {getVisibleModulesFor(currentRole!).filter((m) => m.id !== 'dashboard').map((m) => {
                       const selected = coreNav.includes(m.id);
@@ -532,9 +535,9 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                       return (
                         <label
                           key={m.id}
-                          className={`flex items-center justify-between px-3 py-2 rounded-lg transition ${disabled ? 'bg-bark-800 opacity-40 cursor-not-allowed' : 'bg-bark-800 cursor-pointer hover:bg-bark-700'}`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-lg transition-colors ${disabled ? 'bg-surface-subtle/40 opacity-40 cursor-not-allowed' : 'bg-surface-subtle/60 cursor-pointer hover:bg-surface-subtle'}`}
                         >
-                          <span className="text-sm text-white">{m.label}</span>
+                          <span className="text-sm text-ink-primary">{m.label}</span>
                           <input id={formFieldId + '-span-classname-text-sm-2'}
                             type="checkbox"
                             checked={selected}
@@ -551,35 +554,35 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
               {/* Two simple numbers */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
-                  <label htmlFor={formFieldId + '-overdue-after-days-3'} className="text-xs text-slate-400 block mb-2">Overdue after (days)</label>
+                <div className="bg-surface-subtle/60 border border-line-subtle rounded-xl px-4 py-3">
+                  <label htmlFor={formFieldId + '-overdue-after-days-3'} className="text-xs text-ink-muted block mb-2">Overdue after (days)</label>
                   <input id={formFieldId + '-overdue-after-days-3'} type="number" value={settings.overdueThreshold}
                     onChange={(e) => setSettings({ ...settings, overdueThreshold: Number.parseInt(e.target.value) || 3 })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-lg font-bold text-center" />
+                    className="min-h-11 w-full bg-surface-card border border-line-strong rounded-lg px-3 py-2 text-ink-primary text-lg font-bold text-center" />
                 </div>
-                <div className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
-                  <label htmlFor={formFieldId + '-reminder-before-event-min-4'} className="text-xs text-slate-400 block mb-2">Reminder before event (min)</label>
+                <div className="bg-surface-subtle/60 border border-line-subtle rounded-xl px-4 py-3">
+                  <label htmlFor={formFieldId + '-reminder-before-event-min-4'} className="text-xs text-ink-muted block mb-2">Reminder before event (min)</label>
                   <input id={formFieldId + '-reminder-before-event-min-4'} type="number" value={settings.preActivityReminder}
                     onChange={(e) => setSettings({ ...settings, preActivityReminder: Number.parseInt(e.target.value) || 30 })}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-lg font-bold text-center" />
+                    className="min-h-11 w-full bg-surface-card border border-line-strong rounded-lg px-3 py-2 text-ink-primary text-lg font-bold text-center" />
                 </div>
               </div>
 
               {/* Presence Zones — collapsible */}
-              <details className="rounded-xl border border-slate-700 overflow-hidden group">
-                <summary className="flex items-center gap-2 px-4 py-3 bg-slate-900 cursor-pointer list-none select-none">
-                  <Clock className="w-4 h-4 text-orange-400" />
-                  <span className="font-semibold text-white text-sm">Presence Zones</span>
-                  <span className="ml-auto text-xs text-slate-500">{zones.length} configured</span>
+              <details className="rounded-xl border border-line-subtle bg-surface-card overflow-hidden group">
+                <summary className="flex items-center gap-2 px-4 py-3 bg-surface-header/80 cursor-pointer list-none select-none">
+                  <Clock className="w-4 h-4 text-amber-300" />
+                  <span className="font-semibold text-ink-primary text-sm">Presence Zones</span>
+                  <span className="ml-auto text-xs text-ink-muted">{zones.length} configured</span>
                 </summary>
                 <div className="px-4 py-3 space-y-2">
                   {zones.map((z) => (
-                    <div key={z.id} className="flex items-center justify-between bg-slate-900 rounded-lg px-3 py-2">
+                    <div key={z.id} className="flex items-center justify-between bg-surface-subtle/60 border border-line-subtle rounded-lg px-3 py-2">
                       <div>
-                        <div className="text-white text-sm">{z.name}</div>
-                        <div className="text-xs text-slate-400">{z.startHour}:00–{z.endHour}:00 · Days {z.days.join(', ')}</div>
+                        <div className="text-ink-primary text-sm">{z.name}</div>
+                        <div className="text-xs text-ink-muted">{z.startHour}:00–{z.endHour}:00 · Days {z.days.join(', ')}</div>
                       </div>
-                      <button onClick={() => setZones(zones.filter((x) => x.id !== z.id))} className="text-rose-400 hover:text-rose-300 p-1">
+                      <button onClick={() => setZones(zones.filter((x) => x.id !== z.id))} className="text-rose-300 hover:text-rose-400 p-1">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -587,26 +590,26 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                   <div className="pt-1 space-y-2">
                     <input placeholder="Zone name" value={newZone.name}
                       onChange={(e) => setNewZone({ ...newZone, name: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm" />
+                      className="min-h-11 w-full bg-surface-subtle/60 border border-line-strong rounded-lg px-3 py-2 text-ink-primary placeholder:text-ink-muted text-base sm:text-sm" />
                     <div className="grid grid-cols-3 gap-2">
                       {(['startHour', 'endHour'] as const).map((f) => (
                         <input key={f} type="number" placeholder={f === 'startHour' ? 'Start hr' : 'End hr'}
                           value={newZone[f]}
                           onChange={(e) => setNewZone({ ...newZone, [f]: Number.parseInt(e.target.value) || 0 })}
-                          className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm" />
+                          className="min-h-11 bg-surface-subtle/60 border border-line-strong rounded-lg px-3 py-2 text-ink-primary placeholder:text-ink-muted text-base sm:text-sm" />
                       ))}
                       <input placeholder="Days (0-6)" value={newZone.days}
                         onChange={(e) => setNewZone({ ...newZone, days: e.target.value })}
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm" />
+                        className="min-h-11 bg-surface-subtle/60 border border-line-strong rounded-lg px-3 py-2 text-ink-primary placeholder:text-ink-muted text-base sm:text-sm" />
                     </div>
-                    <button onClick={addZone} className="w-full bg-orange-600 hover:bg-orange-500 text-white rounded-lg py-2 text-sm flex items-center justify-center gap-2">
+                    <button onClick={addZone} className="min-h-11 w-full bg-amber-500 hover:bg-amber-400 text-black font-semibold rounded-lg py-2 text-sm flex items-center justify-center gap-2 transition-colors">
                       <Plus className="w-4 h-4" /> Add Zone
                     </button>
                   </div>
                 </div>
               </details>
 
-              <button onClick={exportData} className="w-full bg-slate-700 hover:bg-slate-600 text-white rounded-xl py-3 flex items-center justify-center gap-2 text-sm font-medium border border-slate-600">
+              <button onClick={exportData} className="min-h-11 w-full bg-surface-subtle hover:bg-surface-elevated text-ink-primary rounded-xl py-3 flex items-center justify-center gap-2 text-sm font-medium border border-line-strong transition-colors">
                 <Download className="w-4 h-4" /> Export All Data (JSON)
               </button>
 
@@ -616,14 +619,14 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
           {/* ── INTEGRATIONS TAB ── */}
           {tab === 'integrations' && isAdmin && (
             <div className="space-y-3">
-              <p className="text-xs text-slate-400">
-                Server-side env vars are set via terminal (<code className="bg-slate-900 px-1 rounded">npx vercel env add NAME</code>) from your project folder.
+              <p className="text-xs text-ink-muted">
+                Server-side env vars are set via terminal (<code className="bg-surface-subtle px-1 rounded">npx vercel env add NAME</code>) from your project folder.
                 Client-side settings are saved here and used in-app.
               </p>
 
               {/* Weather */}
               <IntegrationCard
-                icon={<MapPin className="w-4 h-4 text-sky-400" />}
+                icon={<MapPin className="w-4 h-4 text-sky-300" />}
                 title="Weather"
                 badge="Live"
                 badgeColor="emerald"
@@ -631,37 +634,37 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 expanded={expandedIntegration === 'weather'}
                 onToggle={() => toggleIntegration('weather')}
               >
-                <p className="text-xs text-slate-400 mb-3">These are saved locally and sent to the weather endpoint as query params.</p>
+                <p className="text-xs text-ink-muted mb-3">These are saved locally and sent to the weather endpoint as query params.</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor={formFieldId + '-latitude-5'} className="text-xs text-slate-400 block mb-1">Latitude</label>
+                    <label htmlFor={formFieldId + '-latitude-5'} className="text-xs text-ink-muted block mb-1">Latitude</label>
                     <input id={formFieldId + '-latitude-5'} value={homeLat} onChange={(e) => setHomeLat(e.target.value)}
                       placeholder="30.45"
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-white text-sm font-mono" />
+                      className="min-h-11 w-full bg-surface-subtle/60 border border-line-strong rounded px-3 py-2 text-ink-primary text-sm font-mono" />
                   </div>
                   <div>
-                    <label htmlFor={formFieldId + '-longitude-6'} className="text-xs text-slate-400 block mb-1">Longitude</label>
+                    <label htmlFor={formFieldId + '-longitude-6'} className="text-xs text-ink-muted block mb-1">Longitude</label>
                     <input id={formFieldId + '-longitude-6'} value={homeLon} onChange={(e) => setHomeLon(e.target.value)}
                       placeholder="-91.15"
-                      className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-white text-sm font-mono" />
+                      className="min-h-11 w-full bg-surface-subtle/60 border border-line-strong rounded px-3 py-2 text-ink-primary text-sm font-mono" />
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={useMyLocation}
                   disabled={locating}
-                  className="mt-2 flex items-center gap-1.5 text-xs bg-sky-950/50 hover:bg-sky-900/60 border border-sky-700/40 text-sky-300 px-3 py-1.5 rounded-lg transition disabled:opacity-50"
+                  className="mt-2 flex items-center gap-1.5 text-xs bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
                 >
                   <MapPin className="w-3.5 h-3.5" />
                   {locating ? 'Locating…' : 'Use my current location'}
                 </button>
-                {locateError && <p className="text-xs text-rose-400 mt-1.5">{locateError}</p>}
-                <p className="text-xs text-slate-500 mt-2">Default is Baton Rouge, LA. Find your coords at <a href="https://www.latlong.net" target="_blank" className="text-sky-400 underline">latlong.net</a>.</p>
+                {locateError && <p className="text-xs text-rose-300 mt-1.5">{locateError}</p>}
+                <p className="text-xs text-ink-muted mt-2">Default is Baton Rouge, LA. Find your coords at <a href="https://www.latlong.net" target="_blank" className="text-sky-300 underline">latlong.net</a>.</p>
               </IntegrationCard>
 
               {/* SimpleFIN */}
               <IntegrationCard
-                icon={<CreditCard className="w-4 h-4 text-violet-400" />}
+                icon={<CreditCard className="w-4 h-4 text-violet-300" />}
                 title="SimpleFIN — Bank Sync"
                 badge="Needs Setup"
                 badgeColor="amber"
@@ -670,10 +673,10 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 onToggle={() => toggleIntegration('simplefin')}
               >
                 <div className="space-y-2">
-                  <p className="text-xs text-slate-400">1. Sign up and connect your bank at <a href="https://beta-bridge.simplefin.org" target="_blank" className="text-violet-400 underline inline-flex items-center gap-1">beta-bridge.simplefin.org <ExternalLink className="w-3 h-3" /></a></p>
-                  <p className="text-xs text-slate-400">2. Generate a <strong>setup token</strong> (a long Base64 string).</p>
-                  <p className="text-xs text-slate-400">3. Open Finance Hub → Expenses → the "Linked Bank Accounts (SimpleFIN)" panel, paste the token, and click <strong>Connect</strong>.</p>
-                  <p className="text-xs text-slate-400">4. Hit <strong>Sync</strong> to import transactions. A daily cron keeps them fresh automatically.</p>
+                  <p className="text-xs text-ink-muted">1. Sign up and connect your bank at <a href="https://beta-bridge.simplefin.org" target="_blank" className="text-violet-300 underline inline-flex items-center gap-1">beta-bridge.simplefin.org <ExternalLink className="w-3 h-3" /></a></p>
+                  <p className="text-xs text-ink-muted">2. Generate a <strong className="text-ink-primary">setup token</strong> (a long Base64 string).</p>
+                  <p className="text-xs text-ink-muted">3. Open Finance Hub → Expenses → the "Linked Bank Accounts (SimpleFIN)" panel, paste the token, and click <strong className="text-ink-primary">Connect</strong>.</p>
+                  <p className="text-xs text-ink-muted">4. Hit <strong className="text-ink-primary">Sync</strong> to import transactions. A daily cron keeps them fresh automatically.</p>
                 </div>
               </IntegrationCard>
 
@@ -685,7 +688,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
               {/* Webhooks — HA, Secretary, NFC */}
               <IntegrationCard
-                icon={<Webhook className="w-4 h-4 text-orange-400" />}
+                icon={<Webhook className="w-4 h-4 text-amber-300" />}
                 title="Webhook Endpoints"
                 badge="Live"
                 badgeColor="emerald"
@@ -693,10 +696,10 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 expanded={expandedIntegration === 'webhooks'}
                 onToggle={() => toggleIntegration('webhooks')}
               >
-                <p className="text-xs text-slate-400 mb-3">All endpoints require <code className="bg-slate-950 px-1 rounded">x-webhook-token</code> header containing your household webhook token.</p>
+                <p className="text-xs text-ink-muted mb-3">All endpoints require <code className="bg-surface-subtle px-1 rounded">x-webhook-token</code> header containing your household webhook token.</p>
                 {isAdmin && <WebhookTokenControl />}
                 <div className="space-y-2">
-                  <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-1">Endpoint URLs</p>
+                  <p className="text-xs text-ink-muted uppercase tracking-wide font-medium mb-1">Endpoint URLs</p>
                   <CodeRow label="General webhook" value={`${BASE_URL}/api/webhook`} />
                   <CodeRow label="Home Assistant" value={`${BASE_URL}/api/ha-webhook`} />
                   <CodeRow label="Hermes secretary" value={`${BASE_URL}/api/secretary`} />
@@ -708,8 +711,8 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                   <CodeRow label="Weather" value={`${BASE_URL}/api/weather`} />
                 </div>
                 <div className="mt-3 space-y-1">
-                  <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-1">Example cURL (tasks)</p>
-                  <div className="bg-slate-950 rounded px-3 py-2 flex items-start gap-2">
+                  <p className="text-xs text-ink-muted uppercase tracking-wide font-medium mb-1">Example cURL (tasks)</p>
+                  <div className="bg-surface-subtle rounded px-3 py-2 flex items-start gap-2">
                     <pre className="text-xs text-emerald-300 font-mono whitespace-pre-wrap flex-1">{`curl -X POST ${BASE_URL}/api/webhook \\
   -H "x-webhook-token: YOUR_TOKEN" \\
   -H "Content-Type: application/json" \\
@@ -721,7 +724,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
               {/* NFC / Tasker */}
               <IntegrationCard
-                icon={<Tag className="w-4 h-4 text-teal-400" />}
+                icon={<Tag className="w-4 h-4 text-emerald-300" />}
                 title="NFC Tags / Tasker"
                 badge="Live"
                 badgeColor="emerald"
@@ -729,23 +732,23 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 expanded={expandedIntegration === 'nfc'}
                 onToggle={() => toggleIntegration('nfc')}
               >
-                <p className="text-xs text-slate-400 mb-3">
-                  In Tasker, POST to <code className="bg-slate-950 px-1 rounded font-mono text-teal-300">/api/webhook</code> with <code className="bg-slate-950 px-1 rounded font-mono text-teal-300">{`{"type":"nfc","tagName":"kitchen_sink","person":"Daddy"}`}</code>
+                <p className="text-xs text-ink-muted mb-3">
+                  In Tasker, POST to <code className="bg-surface-subtle px-1 rounded font-mono text-emerald-300">/api/webhook</code> with <code className="bg-surface-subtle px-1 rounded font-mono text-emerald-300">{`{"type":"nfc","tagName":"kitchen_sink","person":"Daddy"}`}</code>
                 </p>
                 <div className="space-y-2 mb-3">
                   {Object.entries(nfcTags).map(([key, val]) => (
-                    <div key={key} className="flex items-center gap-2 bg-slate-950 rounded px-3 py-2">
-                      <span className="text-xs text-teal-300 font-mono w-32 flex-shrink-0">{key}</span>
+                    <div key={key} className="flex items-center gap-2 bg-surface-subtle/60 border border-line-subtle rounded px-3 py-2">
+                      <span className="text-xs text-emerald-300 font-mono w-32 flex-shrink-0">{key}</span>
                       <input
                         value={val}
                         onChange={(e) => setNfcTags({ ...nfcTags, [key]: e.target.value })}
-                        className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white text-xs"
+                        className="flex-1 bg-surface-card border border-line-strong rounded px-2 py-1 text-ink-primary text-xs"
                       />
                       <button onClick={() => {
                         const t = { ...nfcTags };
                         delete t[key];
                         setNfcTags(t);
-                      }} className="text-rose-400 hover:text-rose-300 flex-shrink-0">
+                      }} className="text-rose-300 hover:text-rose-400 flex-shrink-0">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -753,15 +756,15 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 </div>
                 <div className="flex gap-2">
                   <input value={newTagKey} onChange={(e) => setNewTagKey(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
-                    placeholder="tag_name" className="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-teal-300 font-mono text-xs w-36" />
+                    placeholder="tag_name" className="bg-surface-subtle/60 border border-line-strong rounded px-3 py-1.5 text-emerald-300 font-mono text-xs w-36" />
                   <input value={newTagVal} onChange={(e) => setNewTagVal(e.target.value)}
                     placeholder="Task description"
-                    className="flex-1 bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-white text-xs" />
+                    className="flex-1 bg-surface-subtle/60 border border-line-strong rounded px-3 py-1.5 text-ink-primary text-xs" />
                   <button onClick={() => {
                     if (!newTagKey || !newTagVal) return;
                     setNfcTags({ ...nfcTags, [newTagKey]: newTagVal });
                     setNewTagKey(''); setNewTagVal('');
-                  }} className="bg-teal-700 hover:bg-teal-600 text-white rounded px-3 py-1.5 text-xs">
+                  }} className="bg-emerald-500 hover:bg-emerald-400 text-black font-semibold rounded px-3 py-1.5 text-xs">
                     Add
                   </button>
                 </div>
@@ -769,7 +772,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
               {/* Home Assistant */}
               <IntegrationCard
-                icon={<Home className="w-4 h-4 text-rose-400" />}
+                icon={<Home className="w-4 h-4 text-rose-300" />}
                 title="Home Assistant"
                 badge="Live"
                 badgeColor="emerald"
@@ -780,15 +783,15 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 <div className="space-y-4">
                   <HouseholdHAPanel />
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-500 uppercase tracking-wide font-medium">Inbound webhook (HA → app)</p>
+                    <p className="text-xs text-ink-muted uppercase tracking-wide font-medium">Inbound webhook (HA → app)</p>
                     <CodeRow label="Endpoint" value={`${BASE_URL}/api/ha-webhook`} />
-                    <p className="text-xs text-slate-400 mt-2">Supported events:</p>
+                    <p className="text-xs text-ink-muted mt-2">Supported events:</p>
                     <div className="grid grid-cols-2 gap-1">
                       {['person_arrived', 'person_left', 'package_delivered', 'door_left_open', 'low_battery', 'motion_detected', 'wyze_alert', 'custom'].map((e) => (
-                        <span key={e} className="text-xs bg-slate-950 text-rose-300 font-mono rounded px-2 py-1">{e}</span>
+                        <span key={e} className="text-xs bg-surface-subtle text-rose-300 font-mono rounded px-2 py-1">{e}</span>
                       ))}
                     </div>
-                    <p className="text-xs text-slate-400 mt-2">In HA, use a REST command with <code className="bg-slate-950 px-1 rounded">x-webhook-token</code> set to your household's webhook token.</p>
+                    <p className="text-xs text-ink-muted mt-2">In HA, use a REST command with <code className="bg-surface-subtle px-1 rounded">x-webhook-token</code> set to your household's webhook token.</p>
                   </div>
                 </div>
               </IntegrationCard>
@@ -798,7 +801,7 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
 
               {/* Walmart */}
               <IntegrationCard
-                icon={<ShoppingCart className="w-4 h-4 text-yellow-400" />}
+                icon={<ShoppingCart className="w-4 h-4 text-amber-300" />}
                 title="Walmart / Shopping Scanner"
                 badge="Auto via OAuth"
                 badgeColor="sky"
@@ -806,10 +809,10 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
                 expanded={expandedIntegration === 'walmart'}
                 onToggle={() => toggleIntegration('walmart')}
               >
-                <p className="text-xs text-slate-400 mb-2">Uses your Gmail access token from Google sign-in. No extra setup needed.</p>
+                <p className="text-xs text-ink-muted mb-2">Uses your Gmail access token from Google sign-in. No extra setup needed.</p>
                 <CodeRow label="Scan endpoint" value={`${BASE_URL}/api/walmart`} />
-                <p className="text-xs text-slate-400 mt-2">Voice assistant add-to-list also works:</p>
-                <div className="bg-slate-950 rounded px-3 py-2 mt-1">
+                <p className="text-xs text-ink-muted mt-2">Voice assistant add-to-list also works:</p>
+                <div className="bg-surface-subtle rounded px-3 py-2 mt-1">
                   <pre className="text-xs text-emerald-300 font-mono whitespace-pre-wrap">{`{"action":"add","items":["milk","eggs"],"person":"Mommy"}`}</pre>
                 </div>
               </IntegrationCard>
@@ -826,28 +829,28 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
           {tab === 'family' && (
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <Users className="w-4 h-4 text-pink-400" />
-                <h3 className="font-semibold text-white">Family Members</h3>
+                <Users className="w-4 h-4 text-rose-300" />
+                <h3 className="font-semibold text-ink-primary">Family Members</h3>
               </div>
-              <div className="bg-slate-900 rounded-lg p-4 text-sm text-slate-300 space-y-2">
+              <div className="bg-surface-subtle/60 border border-line-subtle rounded-lg p-4 text-sm text-ink-secondary space-y-2">
                 {householdMembers.length === 0 ? (
-                  <div className="text-slate-500 text-xs">No household members yet.</div>
+                  <div className="text-ink-muted text-xs">No household members yet.</div>
                 ) : (
                   householdMembers.map((m) => {
                     const devicesOn = deviceOverrides[m.id] ?? m.canControlDevices;
                     return (
                       <div key={m.id} className="flex items-center justify-between">
                         <span className={`font-medium text-${m.color || 'slate'}-400`}>{m.name}</span>
-                        <span className="text-slate-500 text-xs flex items-center gap-2">
+                        <span className="text-ink-muted text-xs flex items-center gap-2">
                           {pendingIds.has(m.id) && (
-                            <span className="bg-amber-900/40 text-amber-300 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide">Pending</span>
+                            <span className="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide">Pending</span>
                           )}
                           {m.role}
                           {isAdmin && (m.role === 'child' || m.role === 'pet') && (
                             <button
                               onClick={() => toggleDevicePermission(m.id, devicesOn)}
                               className={`ml-2 px-2 py-0.5 rounded text-[10px] uppercase tracking-wide ${
-                                devicesOn ? 'bg-emerald-900/40 text-emerald-300' : 'bg-slate-800 text-slate-500'
+                                devicesOn ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-surface-card text-ink-muted border border-line-subtle'
                               }`}
                               title="Allow this account to control devices (locks, lights, etc.)"
                             >
@@ -864,23 +867,23 @@ const SettingsModal: React.FC<Props> = ({ open, onClose, initialTab, initialInte
             </section>
           )}
 
-          <section className="pt-4 border-t border-slate-700/50">
-            <h3 className="text-sm font-semibold text-white mb-1">Delete my account</h3>
-            <p className="text-xs text-slate-400 mb-2">
+          <section className="pt-4 border-t border-line-subtle">
+            <h3 className="text-sm font-semibold text-ink-primary mb-1">Delete my account</h3>
+            <p className="text-xs text-ink-muted mb-2">
               Request deletion of your account and household data. We delete it within 30 days.{' '}
-              <a href="/delete-account" className="text-indigo-400 underline">Learn more</a>
+              <a href="/delete-account" className="text-indigo-300 underline">Learn more</a>
             </p>
             <a
               href="mailto:michael@hotmessexpress.lol?subject=Delete%20my%20HotMessExpress%20account&body=Please%20delete%20my%20account%20and%20household%20data.%20I%20am%20writing%20from%20the%20email%20address%20on%20the%20account."
-              className="inline-block text-xs bg-red-600/20 text-red-300 hover:bg-red-600/30 rounded-lg px-3 py-2 transition"
+              className="inline-block text-xs bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 rounded-lg px-3 py-2 transition-colors"
             >
               Request account deletion
             </a>
           </section>
         </div>
 
-        <div className="p-6 border-t border-slate-700 sticky bottom-0 bg-slate-800 rounded-b-2xl">
-          <button onClick={saveAll} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg py-3 font-semibold transition">
+        <div className="p-5 sm:p-6 border-t border-line-subtle sticky bottom-0 bg-surface-header/95 backdrop-blur-md">
+          <button onClick={saveAll} className="min-h-11 w-full bg-indigo-500 hover:bg-indigo-400 text-white rounded-lg py-3 font-semibold transition-colors">
             Save Settings
           </button>
         </div>
@@ -897,14 +900,14 @@ interface KeyRowProps {
 function KeyRow({ label, placeholder, value, onChange, show, onToggleShow, accentClass, note }: KeyRowProps) {
   return (
     <div className="px-4 py-3">
-      <label className="text-xs text-slate-400 block mb-1.5">
-        {label}{note && <span className="text-emerald-400 ml-2">— {note}</span>}
+      <label className="text-xs text-ink-muted block mb-1.5">
+        {label}{note && <span className="text-emerald-300 ml-2">— {note}</span>}
       </label>
       <div className="relative">
         <input type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 pr-10 text-white text-sm outline-none ${accentClass}`} />
-        <button onClick={onToggleShow} className="absolute right-3 top-3 text-slate-400 hover:text-white">
+          className={`min-h-11 w-full bg-surface-subtle/60 border border-line-strong rounded-lg px-4 py-2.5 pr-10 text-ink-primary placeholder:text-ink-muted text-base sm:text-sm outline-none ${accentClass}`} />
+        <button onClick={onToggleShow} aria-label={show ? 'Hide key' : 'Show key'} className="absolute right-2 top-1.5 min-h-8 min-w-8 flex items-center justify-center text-ink-muted hover:text-ink-primary">
           {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
       </div>
@@ -925,28 +928,28 @@ interface CardProps {
 }
 
 const BADGE_COLORS: Record<string, string> = {
-  emerald: 'bg-emerald-900/50 text-emerald-300',
-  amber: 'bg-amber-900/50 text-amber-300',
-  sky: 'bg-sky-900/50 text-sky-300',
-  rose: 'bg-rose-900/50 text-rose-300',
+  emerald: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+  amber: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+  sky: 'bg-sky-500/15 text-sky-300 border border-sky-500/30',
+  rose: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
 };
 
 function IntegrationCard({ icon, title, badge, badgeColor, description, expanded, onToggle, children }: CardProps) {
   return (
-    <div className="bg-slate-900 rounded-xl border border-slate-700 overflow-hidden">
-      <button onClick={onToggle} className="w-full flex items-center gap-3 p-4 text-left hover:bg-slate-800/50 transition">
+    <div className="bg-surface-card rounded-xl border border-line-subtle overflow-hidden">
+      <button onClick={onToggle} className="w-full flex items-center gap-3 p-4 text-left hover:bg-surface-subtle/50 transition-colors">
         <span className="flex-shrink-0">{icon}</span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium text-white">{title}</span>
+            <span className="text-sm font-medium text-ink-primary">{title}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${BADGE_COLORS[badgeColor]}`}>{badge}</span>
           </div>
-          <p className="text-xs text-slate-400 mt-0.5 truncate">{description}</p>
+          <p className="text-xs text-ink-muted mt-0.5 truncate">{description}</p>
         </div>
-        <Plug className={`w-4 h-4 flex-shrink-0 transition-transform ${expanded ? 'rotate-90 text-indigo-400' : 'text-slate-500'}`} />
+        <Plug className={`w-4 h-4 flex-shrink-0 transition-transform ${expanded ? 'rotate-90 text-indigo-300' : 'text-ink-muted'}`} />
       </button>
       {expanded && (
-        <div className="px-4 pb-4 border-t border-slate-700/50 pt-4">
+        <div className="px-4 pb-4 border-t border-line-subtle pt-4">
           {children}
         </div>
       )}

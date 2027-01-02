@@ -213,11 +213,11 @@ export function CoParentingPanel() {
 
   if (!status) {
     return (
-      <div className="bg-slate-900 rounded-xl border border-slate-700 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-white">
-          <Users className="w-4 h-4 text-blue-400" /> Co-Parenting
+      <div className="bg-surface-card rounded-xl border border-line-subtle p-4 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-medium text-ink-primary">
+          <Users className="w-4 h-4 text-blue-300" /> Co-Parenting
         </div>
-        <div className="text-xs text-slate-400">Loading…</div>
+        <div className="text-xs text-ink-muted">Loading…</div>
       </div>
     );
   }
@@ -233,9 +233,9 @@ export function CoParentingPanel() {
   const pendingMerge = status.initiatedBy && !bothConsented;
 
   return (
-    <div className="bg-slate-900 rounded-xl border border-slate-700 p-4 space-y-3">
-      <div className="flex items-center gap-2 text-sm font-medium text-white">
-        <Users className="w-4 h-4 text-blue-400" /> Co-Parenting
+    <div className="bg-surface-card rounded-xl border border-line-subtle p-4 space-y-3">
+      <div className="flex items-center gap-2 text-sm font-medium text-ink-primary">
+        <Users className="w-4 h-4 text-blue-300" /> Co-Parenting
       </div>
 
       {/* Status banner */}
@@ -246,7 +246,7 @@ export function CoParentingPanel() {
             <span>Two-home mode active — {isPrimary ? 'you are in the primary household' : 'you are in the secondary household'}</span>
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-slate-400">
+          <div className="flex items-center gap-2 text-ink-muted">
             <EyeOff className="w-3.5 h-3.5" />
             <span>Single household — co-parenting not enabled</span>
           </div>
@@ -255,7 +255,7 @@ export function CoParentingPanel() {
 
       {/* Error */}
       {error && (
-        <div className="text-xs text-red-400 bg-red-950/50 rounded px-3 py-2">{error}</div>
+        <div role="alert" className="text-xs text-rose-300 bg-rose-500/15 border border-rose-500/35 rounded-lg px-3 py-2">{error}</div>
       )}
 
       {/* Member picker — required before enabling co-parenting. This person
@@ -263,11 +263,11 @@ export function CoParentingPanel() {
           data follows them there) the next time they sign in. */}
       {!isCoparent && (
         <div className="space-y-1">
-          <label htmlFor={formFieldId + '-who-is-moving-to-1'} className="text-xs text-slate-400">Who is moving to the new home?</label>
+          <label htmlFor={formFieldId + '-who-is-moving-to-1'} className="text-xs text-ink-muted">Who is moving to the new home?</label>
           <select id={formFieldId + '-who-is-moving-to-1'}
             value={transitioningMemberId}
             onChange={(e) => setTransitioningMemberId(e.target.value)}
-            className="w-full text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-white"
+            className="w-full text-xs bg-surface-subtle border border-line-strong rounded-lg px-2.5 py-1.5 text-ink-primary focus-ring [color-scheme:light] dark:[color-scheme:dark]"
           >
             <option value="">Select a household member…</option>
             {members
@@ -287,14 +287,14 @@ export function CoParentingPanel() {
       <button
         onClick={() => toggleCoparenting(isCoparent)}
         disabled={actionLoading !== null}
-        className={`w-full text-xs rounded px-3 py-2 transition flex items-center justify-center gap-2 ${
+        className={`min-h-10 w-full text-xs rounded-lg px-3 py-2 transition flex items-center justify-center gap-2 focus-ring ${
           isCoparent
-            ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-            : 'bg-blue-600 hover:bg-blue-500 text-white'
+            ? 'bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary font-medium'
+            : 'bg-blue-500 hover:bg-blue-400 text-black font-semibold'
         } disabled:opacity-50`}
       >
         {actionLoading === 'toggle' ? (
-          <Loader className="w-3.5 h-3.5 animate-spin" />
+          <Loader className="w-3.5 h-3.5 motion-safe:animate-spin" />
         ) : isCoparent ? (
           <>
             <EyeOff className="w-3.5 h-3.5" />
@@ -310,27 +310,27 @@ export function CoParentingPanel() {
 
       {/* Merge consent section — only visible in co-parent mode */}
       {isCoparent && (
-        <div className="space-y-2 pt-1 border-t border-slate-800">
-          <div className="text-xs text-slate-400 font-medium">Merge back to one household</div>
+        <div className="space-y-2 pt-2 border-t border-line-subtle">
+          <div className="text-xs text-ink-muted font-medium">Merge back to one household</div>
 
           {/* Pending merge indicator */}
           {pendingMerge && (
-            <div className="flex items-start gap-2 text-xs bg-amber-950/50 border border-amber-800/50 rounded px-3 py-2 text-amber-300">
+            <div className="flex items-start gap-2 text-xs bg-amber-500/15 border border-amber-500/35 rounded-lg px-3 py-2 text-amber-300">
               <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
               <div>
                 <div>Merge requested — waiting for the other household to consent.</div>
-                <div className="text-amber-400/70 mt-0.5">
+                <div className="mt-0.5 text-ink-secondary">
                   {isPrimary
                     ? 'The secondary household needs to type the consent phrase.'
                     : 'The primary household needs to type the consent phrase.'}
                 </div>
                 {actionLoading === 'cancel' ? (
-                  <div className="text-amber-400/50 mt-1">Cancelling…</div>
+                  <div className="mt-1 text-ink-muted">Cancelling…</div>
                 ) : (
                   <button
                     onClick={cancelMerge}
                     disabled={actionLoading !== null}
-                    className="mt-1 text-xs text-amber-400 hover:text-amber-300 underline disabled:opacity-50"
+                    className="mt-1 min-h-8 text-xs text-amber-300 hover:text-ink-primary underline disabled:opacity-50 focus-ring rounded"
                   >
                     Cancel request
                   </button>
@@ -342,27 +342,28 @@ export function CoParentingPanel() {
           {/* Consent form */}
           {showConsentForm ? (
             <div className="space-y-2">
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-ink-muted">
                 Type the consent phrase exactly to record your agreement.
               </div>
               <input
                 type="text"
+                aria-label="Consent phrase"
                 value={phrase}
                 onChange={(e) => setPhrase(e.target.value)}
                 placeholder="Make my family whole again"
-                className="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full bg-surface-subtle border border-line-strong rounded-lg px-3 py-2 text-xs text-ink-primary placeholder:text-ink-muted focus-ring"
               />
               <div className="flex gap-2">
                 <button
                   onClick={() => setShowConsentForm(false)}
-                  className="flex-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 rounded px-3 py-1.5"
+                  className="min-h-9 flex-1 text-xs bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-secondary hover:text-ink-primary rounded-lg px-3 py-1.5 transition focus-ring"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={submitConsent}
                   disabled={actionLoading !== null || !phrase.trim()}
-                  className="flex-1 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded px-3 py-1.5 disabled:opacity-50"
+                  className="min-h-9 flex-1 text-xs bg-emerald-500 hover:bg-emerald-400 text-black font-semibold rounded-lg px-3 py-1.5 disabled:opacity-50 transition focus-ring"
                 >
                   {actionLoading === 'consent' ? 'Submitting…' : 'Submit consent'}
                 </button>
@@ -386,14 +387,14 @@ export function CoParentingPanel() {
                   <span>The other household has consented. You need to type the phrase too.</span>
                 </div>
               ) : (
-                <div className="text-slate-400">No merge request yet.</div>
+                <div className="text-ink-muted">No merge request yet.</div>
               )}
 
               {!bothConsented && (
                 <button
                   onClick={() => setShowConsentForm(true)}
                   disabled={actionLoading !== null}
-                  className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded px-3 py-1.5 disabled:opacity-50 w-full"
+                  className="min-h-9 text-xs bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary font-medium rounded-lg px-3 py-1.5 disabled:opacity-50 w-full transition focus-ring"
                 >
                   {hasConsented ? 'Update consent' : 'Type consent phrase'}
                 </button>
