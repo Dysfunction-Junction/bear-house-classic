@@ -13,9 +13,11 @@ Prefer these classes for Light + Dark parity instead of `#090D16`, `bg-slate-900
 - **Legacy note:** `src/index.css` still overrides Tailwind's `--slate-*`, `--amber-*`, `--cyan-*`, etc. with inverted RGB channels in `:root` so unmigrated inner panels keep working. Do NOT delete those overrides until inner sections are moved off `slate-*`.
 - **Keep `text-white`** on saturated buttons/badges (`bg-rose-500`, `bg-gradient-to-r`, etc.).
 - **Contrast guardrails:**
-  - Pair `surface-*`/`ink-*`/`line-*` for neutral structure with calibrated `amber-300`/`emerald-300`/`rose-300`/`sky-300`/`indigo-300`/`violet-300` (`*-500/15` bg) for status and card accents (avoid uncalibrated `cyan-300`, `pink-200`, `pink-300`).
+  - Pair `surface-*`/`ink-*`/`line-*` for neutral structure with calibrated `amber-300`/`orange-300`/`emerald-300`/`teal-300`/`rose-300`/`sky-300`/`blue-300`/`indigo-300`/`violet-300` (`*-500/15` bg) for status and card accents (avoid uncalibrated `cyan-300`, `pink-200`, `pink-300`).
   - Never use `bg-ink-muted` on badges, never use `bg-ink-primary` as a modal scrim (use `bg-black/60 dark:bg-black/75`), and never use `text-slate-950` on bright amber/colored fills (use `text-black` or `text-white`).
   - Use `bg-emerald-500 text-black` (avoid `bg-emerald-600 text-white`, which washes out on Light mode's bright mint `--emerald-600`).
+  - Avoid `text-white` on any inverted `bg-*-600` / `bg-*-700` shade (`orange-600`, `teal-700`, `blue-600`, `indigo-600`, `violet-600`, `purple-600`, `rose-600` all invert to pale pastels in Light mode). Use `bg-*-500` with `text-black` (amber/orange/emerald/sky) or `text-white` (blue/indigo/violet/purple/rose). Note: small white text on `*-500` is borderline WCAG AA (~3.7–4.5:1); future pass can add theme-stable dark-solid button tokens.
+  - Avoid uncalibrated/undefined palette tokens (`sage-300`/`400`/`950`, `honey-300`/`950`, `bark-600`, `via-purple-300`).
 
 Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/AppLayout.tsx`
@@ -26,6 +28,17 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/bento/modules/BentoCustody.tsx`
 - `src/components/bento/modules/BentoLegalPrivacy.tsx`
 - `src/components/bento/modules/BentoLegalTerms.tsx`
+- `src/components/familyos/AlertModal.tsx`
+- `src/components/familyos/HouseholdBrain.tsx`
+- `src/components/familyos/QualityTime.tsx`
+- `src/components/familyos/sections/RunOfShow.tsx`
+- `src/components/familyos/sections/Shopping.tsx`
+- `src/components/familyos/sections/Pantry.tsx`
+- `src/components/familyos/sections/MealPlanner.tsx`
+- `src/components/familyos/sections/BillTracker.tsx`
+- `src/components/familyos/sections/FinanceHub.tsx`
+- `src/components/familyos/sections/TransactionReviewInbox.tsx`
+- `src/components/familyos/sections/ConnectBankGuide.tsx`
 - `src/components/familyos/HermesChat.tsx`
 - `src/components/familyos/HermesPrivateCard.tsx`
 - `src/components/familyos/ThemeToggle.tsx`

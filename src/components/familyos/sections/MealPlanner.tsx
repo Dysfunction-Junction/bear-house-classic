@@ -208,7 +208,7 @@ function addIngredientsToShopping(ingredients: { name: string; quantity: number;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const DIFF_COLOR: Record<string, string> = {
-  Easy: 'text-emerald-400', Medium: 'text-amber-400', Hard: 'text-rose-400',
+  Easy: 'text-emerald-300', Medium: 'text-amber-300', Hard: 'text-rose-300',
 };
 
 const MealPlanner: React.FC = () => {
@@ -398,13 +398,13 @@ const MealPlanner: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              <ChefHat className="w-3.5 h-3.5 text-amber-400" /> Kitchen & Nutrition
+              <ChefHat className="w-3.5 h-3.5 text-amber-300" /> Kitchen & Nutrition
             </span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Meal <span className="bg-gradient-to-r from-amber-400 via-orange-300 to-rose-400 bg-clip-text text-transparent">Planner</span>
+          <h2 className="text-2xl sm:text-3xl font-black font-display text-ink-primary tracking-tight">
+            Meal <span className="bg-gradient-to-r from-amber-500 via-orange-400 to-rose-500 bg-clip-text text-transparent">Planner</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
             Zero dinner paralysis. Smart AI recipes, pantry sync, and serving scaling.
           </p>
         </div>
@@ -412,18 +412,18 @@ const MealPlanner: React.FC = () => {
           <button
             onClick={handleSuggestWeek}
             disabled={loadingWeek}
-            className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all shadow-md shadow-purple-500/20 active:scale-95"
+            className="min-h-11 flex items-center gap-2 bg-gradient-to-r from-violet-500 to-rose-500 hover:from-violet-400 hover:to-rose-400 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition shadow-md shadow-violet-500/20 active:scale-95"
           >
-            {loadingWeek ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {loadingWeek ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" /> : <Sparkles className="w-4 h-4" />}
             Suggest Whole Week
           </button>
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/70 border border-white/10 rounded-xl px-2 py-1.5">
+          <label className="min-h-11 flex items-center gap-1.5 text-xs text-ink-secondary bg-surface-subtle border border-line-subtle rounded-xl px-2.5 py-1.5">
             Next
             <select
               aria-label="Days of meals to shop"
               value={shopDays}
               onChange={(event) => setShopDays(Number(event.target.value))}
-              className="bg-slate-950 border border-white/10 rounded-lg text-xs text-white px-1.5 py-1 outline-none"
+              className="bg-surface-card border border-line-strong rounded-lg text-xs text-ink-primary px-1.5 py-1 outline-none"
             >
               {[1, 2, 3, 4, 5, 6, 7].map((count) => (
                 <option key={count} value={count}>{count}</option>
@@ -433,7 +433,7 @@ const MealPlanner: React.FC = () => {
           </label>
           <button
             onClick={handleShopUpcoming}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-all"
+            className="min-h-11 flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-black font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition-colors"
           >
             <ShoppingCart className="w-4 h-4" />
             Add to shopping
@@ -443,13 +443,13 @@ const MealPlanner: React.FC = () => {
 
       {/* Feedback toasts */}
       {choreFeedback && (
-        <div className="bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs sm:text-sm px-4 py-2.5 rounded-2xl flex items-center gap-2 shadow-lg animate-fade-in">
-          <ClipboardList className="w-4 h-4 text-emerald-400" /> {choreFeedback}
+        <div className="bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs sm:text-sm px-4 py-2.5 rounded-2xl flex items-center gap-2 shadow-sm animate-fade-in">
+          <ClipboardList className="w-4 h-4 text-emerald-300" /> {choreFeedback}
         </div>
       )}
       {shopFeedback && (
-        <div className="bg-purple-950/50 border border-purple-500/40 text-purple-200 text-xs sm:text-sm px-4 py-2.5 rounded-2xl flex items-center gap-2 shadow-lg animate-fade-in">
-          <ShoppingCart className="w-4 h-4 text-purple-400" /> {shopFeedback}
+        <div className="bg-violet-500/15 border border-violet-500/35 text-violet-300 text-xs sm:text-sm px-4 py-2.5 rounded-2xl flex items-center gap-2 shadow-sm animate-fade-in">
+          <ShoppingCart className="w-4 h-4 text-violet-300" /> {shopFeedback}
         </div>
       )}
 
@@ -458,10 +458,10 @@ const MealPlanner: React.FC = () => {
         {Object.entries(cookProfiles).filter(([, p]) => p.skill).map(([name, p]) => (
           <div
             key={name}
-            className="flex items-center gap-1.5 bg-slate-900/60 border border-white/10 rounded-xl px-3 py-1.5 backdrop-blur-sm"
+            className="flex items-center gap-1.5 bg-surface-card border border-line-subtle rounded-xl px-3 py-1.5"
           >
-            <span className="text-slate-200 font-semibold">{name}</span>
-            <span className="text-amber-400 font-bold tracking-wider">{SKILL_LABEL[p.skill!]}</span>
+            <span className="text-ink-primary font-semibold">{name}</span>
+            <span className="text-amber-300 font-bold tracking-wider">{SKILL_LABEL[p.skill!]}</span>
           </div>
         ))}
       </div>
@@ -476,22 +476,22 @@ const MealPlanner: React.FC = () => {
           return (
             <div
               key={day}
-              className={`bg-slate-900/60 backdrop-blur-md border rounded-2xl overflow-hidden transition-all shadow-sm ${
-                isToday ? 'border-emerald-500/50 shadow-lg shadow-emerald-500/5' : 'border-white/10 hover:border-white/20'
+              className={`bg-surface-card border rounded-2xl overflow-hidden transition-colors shadow-sm ${
+                isToday ? 'border-emerald-500/50 shadow-emerald-500/5' : 'border-line-subtle hover:border-line-strong'
               }`}
             >
               {/* Day header */}
               <div
                 className={`px-4 py-3 flex items-center justify-between flex-wrap gap-2 ${
-                  isToday ? 'bg-emerald-500/15 border-b border-emerald-500/20' : 'bg-white/[0.02] border-b border-white/5'
+                  isToday ? 'bg-emerald-500/15 border-b border-emerald-500/25' : 'bg-surface-subtle/60 border-b border-line-subtle'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <span className={`font-bold text-sm tracking-tight ${isToday ? 'text-emerald-300' : 'text-white'}`}>
+                  <span className={`font-bold text-sm tracking-tight ${isToday ? 'text-emerald-300' : 'text-ink-primary'}`}>
                     {day}
                   </span>
                   {isToday && (
-                    <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950 px-2 py-0.5 rounded-full shadow-sm">
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-black px-2 py-0.5 rounded-full shadow-sm">
                       Today
                     </span>
                   )}
@@ -499,13 +499,13 @@ const MealPlanner: React.FC = () => {
 
                 {/* Cook selector */}
                 <div className="flex items-center gap-1.5">
-                  <ChefHat className="w-3.5 h-3.5 text-slate-400" />
+                  <ChefHat className="w-3.5 h-3.5 text-ink-muted" />
                   {editingCook === day ? (
                     <select
                       value={dayPlan.cook}
                       onChange={e => setCook(day, e.target.value)}
                       onBlur={() => setEditingCook(null)}
-                      className="bg-slate-950 border border-white/20 rounded-lg text-xs text-white px-2.5 py-1 outline-none"
+                      className="bg-surface-card border border-line-strong rounded-lg text-xs text-ink-primary px-2.5 py-1 outline-none"
                     >
                       <option value="">Who's cooking?</option>
                       {cooks.map(c => <option key={c} value={c}>{c}</option>)}
@@ -513,7 +513,7 @@ const MealPlanner: React.FC = () => {
                   ) : (
                     <button
                       onClick={() => setEditingCook(day)}
-                      className="text-xs hover:text-white transition flex items-center gap-1 bg-white/5 hover:bg-white/10 border border-white/5 px-2.5 py-1 rounded-lg"
+                      className="text-xs hover:text-ink-primary transition-colors flex items-center gap-1 bg-surface-card hover:bg-surface-elevated border border-line-subtle px-2.5 py-1 rounded-lg"
                     >
                       {dayPlan.cook ? (
                         <>
@@ -521,13 +521,13 @@ const MealPlanner: React.FC = () => {
                             {dayPlan.cook}
                           </span>
                           {cookProfile?.skill && (
-                            <span className="text-amber-400 text-[10px] font-bold">
+                            <span className="text-amber-300 text-[10px] font-bold">
                               {SKILL_LABEL[cookProfile.skill]}
                             </span>
                           )}
                         </>
                       ) : (
-                        <span className="text-slate-400 italic">Assign chef...</span>
+                        <span className="text-ink-muted italic">Assign chef...</span>
                       )}
                     </button>
                   )}
@@ -535,7 +535,7 @@ const MealPlanner: React.FC = () => {
               </div>
 
               {/* Meal slots */}
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-line-subtle">
                 {MEALS.map(meal => {
                   const isEdit = editing?.day === day && editing?.meal === meal;
                   const mealValue = dayPlan[meal];
@@ -550,7 +550,7 @@ const MealPlanner: React.FC = () => {
                     <div key={meal}>
                       <div className="px-4 py-3 flex items-center gap-3">
                         {/* Meal label */}
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 w-16 flex-shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted w-16 flex-shrink-0">
                           {meal}
                         </span>
 
@@ -562,22 +562,22 @@ const MealPlanner: React.FC = () => {
                                 value={editValue}
                                 onChange={e => setEditValue(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') commitEdit(); if (e.key === 'Escape') setEditing(null); }}
-                                className="flex-1 bg-white/[0.05] border border-amber-500/50 rounded-xl px-3 py-1.5 text-white text-sm outline-none"
+                                className="flex-1 bg-surface-subtle border border-amber-500/60 rounded-xl px-3 py-1.5 text-ink-primary text-base sm:text-sm outline-none"
                                 placeholder="Enter meal..."
                               />
-                              <button onClick={commitEdit} className="text-emerald-400 hover:text-emerald-300 p-1.5">
+                              <button onClick={commitEdit} className="text-emerald-300 hover:opacity-80 p-1.5">
                                 <Check className="w-4 h-4" />
                               </button>
-                              <button onClick={() => setEditing(null)} className="text-slate-400 hover:text-white p-1.5">
+                              <button onClick={() => setEditing(null)} className="text-ink-muted hover:text-ink-primary p-1.5">
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
                             <button onClick={() => startEdit(day, meal)} className="group flex items-center gap-1.5 w-full text-left">
-                              <span className={`text-sm font-semibold tracking-tight ${mealValue ? 'text-white' : 'text-slate-500 italic font-normal'}`}>
+                              <span className={`text-sm font-semibold tracking-tight ${mealValue ? 'text-ink-primary' : 'text-ink-muted italic font-normal'}`}>
                                 {mealValue || 'Tap to add…'}
                               </span>
-                              <Edit3 className="w-3 h-3 text-slate-500 group-hover:text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                              <Edit3 className="w-3 h-3 text-ink-muted group-hover:text-ink-secondary opacity-0 group-hover:opacity-100 transition-opacity" />
                             </button>
                           )}
                         </div>
@@ -597,11 +597,11 @@ const MealPlanner: React.FC = () => {
                               }}
                               disabled={isLoadingThis}
                               title={hasStoredRecipe ? `View recipe for ${meal.toLowerCase()}` : `Suggest ${meal.toLowerCase()} for ${dayPlan.cook}`}
-                              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 transition-all disabled:opacity-50 active:scale-95"
+                              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 transition disabled:opacity-50 active:scale-95"
                             >
                               {isLoadingThis
-                                ? <Loader2 className="w-3 h-3 animate-spin" />
-                                : <Sparkles className="w-3 h-3 text-purple-400" />
+                                ? <Loader2 className="w-3 h-3 motion-safe:animate-spin" />
+                                : <Sparkles className="w-3 h-3 text-violet-300" />
                               }
                               {isExpanded ? <ChevronUp className="w-3 h-3" /> : null}
                             </button>
@@ -612,7 +612,7 @@ const MealPlanner: React.FC = () => {
                             <button
                               onClick={() => handleAddChore(mealValue, meal, dayPlan.cook, day)}
                               title="Add cooking as a chore"
-                              className="text-xs px-2 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 transition-all active:scale-95"
+                              className="text-xs px-2 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 transition active:scale-95"
                             >
                               <ClipboardList className="w-3.5 h-3.5" />
                             </button>
@@ -623,7 +623,7 @@ const MealPlanner: React.FC = () => {
                             <button
                               onClick={() => markCooked(day, meal)}
                               title="Mark cooked"
-                              className="text-slate-400 hover:text-emerald-400 hover:scale-110 transition-all p-1.5"
+                              className="text-ink-muted hover:text-emerald-300 hover:scale-110 transition p-1.5"
                             >
                               <Check className="w-4 h-4" />
                             </button>
@@ -633,25 +633,25 @@ const MealPlanner: React.FC = () => {
 
                       {/* Suggestion error */}
                       {expanded === key && !suggestion && suggestError[key] && (
-                        <div className="mx-4 mb-3 bg-rose-950/40 border border-rose-500/30 rounded-xl px-3.5 py-2 text-xs text-rose-300 flex items-center justify-between gap-2">
+                        <div className="mx-4 mb-3 bg-rose-500/15 border border-rose-500/30 rounded-xl px-3.5 py-2 text-xs text-rose-300 flex items-center justify-between gap-2">
                           <span>{suggestError[key]}</span>
-                          <button onClick={() => handleSuggest(day, meal)} className="text-rose-200 hover:text-white underline flex-shrink-0">Retry</button>
+                          <button onClick={() => handleSuggest(day, meal)} className="text-rose-300 hover:text-ink-primary underline flex-shrink-0">Retry</button>
                         </div>
                       )}
 
                       {/* Recipe drawer */}
                       {isExpanded && suggestion && (
-                        <div className="mx-4 mb-3.5 bg-slate-950/80 backdrop-blur-md border border-purple-500/30 rounded-2xl p-4 sm:p-5 text-sm space-y-3.5 shadow-xl">
+                        <div className="mx-4 mb-3.5 bg-surface-elevated border border-violet-500/30 rounded-2xl p-4 sm:p-5 text-sm space-y-3.5 shadow-sm">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <div className="font-bold text-white text-base">{suggestion.name}</div>
-                              <div className="text-slate-400 text-xs mt-0.5">{suggestion.description}</div>
+                              <div className="font-bold text-ink-primary text-base">{suggestion.name}</div>
+                              <div className="text-ink-muted text-xs mt-0.5">{suggestion.description}</div>
                             </div>
                             <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                              <span className={`text-xs font-semibold ${DIFF_COLOR[suggestion.difficulty] || 'text-slate-400'}`}>
+                              <span className={`text-xs font-semibold ${DIFF_COLOR[suggestion.difficulty] || 'text-ink-muted'}`}>
                                 {suggestion.difficulty}
                               </span>
-                              <span className="text-xs text-slate-400 flex items-center gap-1">
+                              <span className="text-xs text-ink-muted flex items-center gap-1">
                                 <Clock className="w-3 h-3" />{suggestion.time}
                               </span>
                             </div>
@@ -659,26 +659,26 @@ const MealPlanner: React.FC = () => {
 
                           {/* Servings */}
                           <div className="flex items-center gap-2.5">
-                            <span className="text-slate-400 text-xs font-medium">Servings:</span>
+                            <span className="text-ink-muted text-xs font-medium">Servings:</span>
                             <button
                               onClick={() => setServingsOverride((prev) => ({ ...prev, [key]: Math.max(1, (prev[key] ?? suggestion.servings) - 1) }))}
-                              className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-white text-sm transition-all"
+                              className="w-8 h-8 rounded-lg bg-surface-card hover:bg-surface-subtle border border-line-strong flex items-center justify-center text-ink-primary text-sm transition-colors"
                             >−</button>
-                            <span className="w-6 text-center text-sm font-bold text-white">
+                            <span className="w-6 text-center text-sm font-bold text-ink-primary">
                               {servingsOverride[key] ?? suggestion.servings}
                             </span>
                             <button
                               onClick={() => setServingsOverride((prev) => ({ ...prev, [key]: (prev[key] ?? suggestion.servings) + 1 }))}
-                              className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-white text-sm transition-all"
+                              className="w-8 h-8 rounded-lg bg-surface-card hover:bg-surface-subtle border border-line-strong flex items-center justify-center text-ink-primary text-sm transition-colors"
                             >+</button>
                           </div>
 
                           {/* Ingredients */}
                           <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Ingredients</div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">Ingredients</div>
                             <div className="flex flex-wrap gap-1.5">
                               {scaleIngredients(suggestion.recipe.ingredients, suggestion.servings, servingsOverride[key] ?? suggestion.servings).map((ing, i) => (
-                                <span key={i} className="text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1 text-slate-200 font-medium">
+                                <span key={i} className="text-xs bg-surface-card border border-line-subtle rounded-lg px-2.5 py-1 text-ink-secondary font-medium">
                                   {ing.quantity} {ing.unit} {ing.name}
                                 </span>
                               ))}
@@ -687,11 +687,11 @@ const MealPlanner: React.FC = () => {
 
                           {/* Steps */}
                           <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Steps</div>
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">Steps</div>
                             <ol className="space-y-1.5">
                               {suggestion.recipe.steps.map((step, i) => (
-                                <li key={i} className="flex gap-2 text-xs text-slate-300">
-                                  <span className="text-purple-400 font-bold flex-shrink-0">{i + 1}.</span>
+                                <li key={i} className="flex gap-2 text-xs text-ink-secondary">
+                                  <span className="text-violet-300 font-bold flex-shrink-0">{i + 1}.</span>
                                   <span>{step}</span>
                                 </li>
                               ))}
@@ -705,7 +705,7 @@ const MealPlanner: React.FC = () => {
                               return scaled.length > 0 && (
                                 <button
                                   onClick={() => handleAddShopping(scaled)}
-                                  className="flex items-center gap-1.5 text-xs bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 font-semibold px-3.5 py-2 rounded-xl transition-all shadow-sm"
+                                  className="min-h-10 flex items-center gap-1.5 text-xs bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 font-semibold px-3.5 py-2 rounded-xl transition-colors"
                                 >
                                   <ShoppingCart className="w-3.5 h-3.5" />
                                   Add {scaled.length} to shopping
@@ -715,7 +715,7 @@ const MealPlanner: React.FC = () => {
                             {dayPlan.cook && (
                               <button
                                 onClick={() => handleAddChore(suggestion.name, meal, dayPlan.cook, day)}
-                                className="flex items-center gap-1.5 text-xs bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold px-3.5 py-2 rounded-xl transition-all shadow-sm"
+                                className="min-h-10 flex items-center gap-1.5 text-xs bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 font-semibold px-3.5 py-2 rounded-xl transition-colors"
                               >
                                 <ClipboardList className="w-3.5 h-3.5" />
                                 Add as chore
@@ -723,7 +723,7 @@ const MealPlanner: React.FC = () => {
                             )}
                             <button
                               onClick={() => setExpanded(null)}
-                              className="ml-auto text-xs text-slate-400 hover:text-white px-3 py-2 transition-colors font-medium"
+                              className="min-h-10 ml-auto text-xs text-ink-muted hover:text-ink-primary px-3 py-2 transition-colors font-medium"
                             >
                               Close
                             </button>

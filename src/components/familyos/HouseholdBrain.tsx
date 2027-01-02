@@ -69,18 +69,18 @@ interface Task {
 export { resolveMemberIdByName };
 
 const PRIORITY_COLORS: Record<string, string> = {
-  High: 'border-rose-500',
-  Medium: 'border-amber-500',
-  Low: 'border-slate-500',
+  High: 'border-l-rose-500',
+  Medium: 'border-l-amber-500',
+  Low: 'border-l-line-strong',
 };
 
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const DUE_TONE: Record<string, string> = {
-  overdue: 'bg-rose-600 text-white',
+  overdue: 'bg-rose-500 text-white',
   today: 'bg-amber-500 text-black', // literal black, not slate-900 — that shade inverts with the theme and this badge always needs dark text on its bright chip
-  soon: 'bg-amber-900/40 text-amber-300 border border-amber-500/30',
-  future: 'bg-slate-700 text-slate-300',
+  soon: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+  future: 'bg-surface-subtle text-ink-secondary border border-line-subtle',
 };
 
 const HouseholdBrain: React.FC = () => {
@@ -455,20 +455,20 @@ const HouseholdBrain: React.FC = () => {
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex-1">
-          <h2 className="text-2xl font-bold text-white">Household Brain</h2>
-          <p className="text-sm text-slate-400">Capture, categorize, and clear what's on your plate.</p>
+          <h2 className="text-2xl font-bold font-display text-ink-primary">Household Brain</h2>
+          <p className="text-sm text-ink-muted">Capture, categorize, and clear what's on your plate.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {/* View Mode Toggle: List vs Floor Plan / Map */}
-          <div className="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-0.5 shrink-0">
+          <div className="flex items-center bg-surface-subtle border border-line-subtle rounded-lg p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="List View"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+              className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                 viewMode === 'list'
-                  ? 'bg-orange-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-orange-500 text-black shadow-sm'
+                  : 'text-ink-muted hover:text-ink-primary'
               }`}
             >
               <LayoutList className="w-3.5 h-3.5" />
@@ -478,10 +478,10 @@ const HouseholdBrain: React.FC = () => {
               type="button"
               onClick={() => setViewMode('map')}
               aria-label="Floor Plan / Map View"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+              className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                 viewMode === 'map'
-                  ? 'bg-orange-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-orange-500 text-black shadow-sm'
+                  : 'text-ink-muted hover:text-ink-primary'
               }`}
             >
               <Map className="w-3.5 h-3.5" />
@@ -489,18 +489,18 @@ const HouseholdBrain: React.FC = () => {
             </button>
           </div>
 
-          <button onClick={() => setShowScanner(true)} className="bg-violet-600 hover:bg-violet-500 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+          <button onClick={() => setShowScanner(true)} className="min-h-10 bg-violet-500 hover:bg-violet-400 text-white px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
             <ScanLine className="w-4 h-4" /> Scan Room
           </button>
           {isParent && hasLayout && (
-            <button onClick={() => setShowStorage(true)} className="bg-teal-700 hover:bg-teal-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+            <button onClick={() => setShowStorage(true)} className="min-h-10 bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300 px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
               <Archive className="w-4 h-4" /> Storage
             </button>
           )}
-          <button onClick={() => setShowExport(true)} className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+          <button onClick={() => setShowExport(true)} className="min-h-10 bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
             <Printer className="w-4 h-4" /> Export
           </button>
-          <button onClick={morningBrief} className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-2 rounded-lg text-sm flex items-center gap-2">
+          <button onClick={morningBrief} className="min-h-10 bg-orange-500 hover:bg-orange-400 text-black px-3 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors">
             <Sparkles className="w-4 h-4" /> Brief
           </button>
         </div>
@@ -515,37 +515,41 @@ const HouseholdBrain: React.FC = () => {
       )}
 
       {/* Presence */}
-      <div className="bg-gradient-to-br from-orange-900/40 to-slate-800 border border-orange-500/30 rounded-2xl p-4 flex items-center gap-4">
+      <div className="bg-gradient-to-br from-orange-500/10 to-surface-card border border-orange-500/30 rounded-2xl p-4 flex items-center gap-4">
         <div className="relative w-16 h-16">
           <svg className="w-16 h-16 -rotate-90">
-            <circle cx="32" cy="32" r="26" stroke="rgb(51,65,85)" strokeWidth="6" fill="none" />
-            <circle cx="32" cy="32" r="26" stroke="rgb(251,146,60)" strokeWidth="6" fill="none" strokeDasharray={`${(presencePct / 100) * 163} 163`} strokeLinecap="round" />
+            <circle cx="32" cy="32" r="26" className="stroke-line-strong" strokeWidth="6" fill="none" />
+            <circle cx="32" cy="32" r="26" stroke="rgb(249,115,22)" strokeWidth="6" fill="none" strokeDasharray={`${(presencePct / 100) * 163} 163`} strokeLinecap="round" />
           </svg>
-          <div className="absolute inset-0 flex items-center justify-center text-white font-bold text-sm">{presencePct}%</div>
+          <div className="absolute inset-0 flex items-center justify-center text-ink-primary font-bold text-sm">{presencePct}%</div>
         </div>
         <div className="flex-1">
-          <div className="text-white font-semibold">Weekly Presence</div>
-          <div className="text-xs text-slate-400">{presentToday.yes} present, {presentToday.no} not present this week</div>
+          <div className="text-ink-primary font-semibold">Weekly Presence</div>
+          <div className="text-xs text-ink-muted">{presentToday.yes} present, {presentToday.no} not present this week</div>
         </div>
-        <button onClick={checkPresence} className="bg-orange-600/30 hover:bg-orange-600/50 border border-orange-500/40 text-orange-200 rounded-lg px-3 py-2 text-xs font-medium flex items-center gap-1">
+        <button onClick={checkPresence} className="min-h-10 bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 rounded-lg px-3 py-2 text-xs font-semibold flex items-center gap-1 transition-colors">
           <Activity className="w-3.5 h-3.5" /> Check-in
         </button>
       </div>
 
       {/* Add task */}
-      <div className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
+      <div className="bg-surface-card border border-line-subtle rounded-2xl p-4 shadow-sm">
         <div className="flex gap-2">
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addTask(text)}
             placeholder="Add a task... (Press N to focus)"
-            className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-white text-sm focus:border-orange-500 outline-none"
+            className="min-h-11 flex-1 bg-surface-subtle/60 border border-line-strong rounded-lg px-4 py-2.5 text-ink-primary placeholder:text-ink-muted text-base sm:text-sm focus:border-orange-500 outline-none"
           />
-          <button onClick={startVoice} className={`p-2.5 rounded-lg ${listening ? 'bg-rose-600' : 'bg-slate-700 hover:bg-slate-600'} text-white`}>
+          <button
+            onClick={startVoice}
+            aria-label={listening ? 'Listening for voice input' : 'Start voice input'}
+            className={`min-h-11 min-w-11 flex items-center justify-center p-2.5 rounded-lg transition-colors ${listening ? 'bg-rose-500 text-white' : 'bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary'}`}
+          >
             {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           </button>
-          <button onClick={() => addTask(text)} className="bg-orange-600 hover:bg-orange-500 text-white px-4 py-2.5 rounded-lg flex items-center gap-2 text-sm">
+          <button onClick={() => addTask(text)} className="min-h-11 bg-orange-500 hover:bg-orange-400 text-black font-semibold px-4 py-2.5 rounded-lg flex items-center gap-2 text-sm transition-colors">
             <Plus className="w-4 h-4" /> Add
           </button>
         </div>
@@ -562,10 +566,10 @@ const HouseholdBrain: React.FC = () => {
                 setHaEntityInput(roomEntities[0]);
               }
             }}
-            className={`text-xs px-2.5 py-1.5 rounded-md border transition outline-none ${
+            className={`text-base sm:text-xs px-2.5 py-1.5 rounded-md border transition-colors outline-none ${
               roomInput
-                ? 'bg-orange-900/40 border-orange-500/40 text-orange-200'
-                : 'bg-slate-900 border-slate-700 text-slate-300'
+                ? 'bg-orange-500/15 border-orange-500/35 text-orange-300'
+                : 'bg-surface-subtle border-line-strong text-ink-secondary'
             }`}
           >
             <option value="">Room (optional)</option>
@@ -573,17 +577,17 @@ const HouseholdBrain: React.FC = () => {
           </select>
 
           <div className="flex items-center gap-1">
-            <Home className="w-3.5 h-3.5 text-slate-400" />
+            <Home className="w-3.5 h-3.5 text-ink-muted" />
             <input
               type="text"
               value={haEntityInput}
               onChange={(e) => setHaEntityInput(e.target.value)}
               placeholder="HA entity (e.g. light.kitchen)"
               list="ha-entity-suggestions"
-              className={`text-xs px-2 py-1.5 rounded-md border transition outline-none w-44 ${
+              className={`text-base sm:text-xs px-2 py-1.5 rounded-md border transition-colors outline-none w-44 ${
                 haEntityInput
-                  ? 'bg-sky-900/40 border-sky-500/40 text-sky-200'
-                  : 'bg-slate-900 border-slate-700 text-slate-300'
+                  ? 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+                  : 'bg-surface-subtle border-line-strong text-ink-secondary placeholder:text-ink-muted'
               }`}
             />
             <datalist id="ha-entity-suggestions">
@@ -593,10 +597,10 @@ const HouseholdBrain: React.FC = () => {
             </datalist>
           </div>
           <label
-            className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition cursor-pointer ${
+            className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition-colors cursor-pointer ${
               dueDateInput
-                ? 'bg-orange-900/40 border-orange-500/40 text-orange-200'
-                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-orange-500/40'
+                ? 'bg-orange-500/15 border-orange-500/35 text-orange-300'
+                : 'bg-surface-subtle border-line-strong text-ink-secondary hover:border-orange-500/40'
             }`}
             title="Set a due date"
           >
@@ -607,7 +611,7 @@ const HouseholdBrain: React.FC = () => {
               value={dueDateInput}
               min={todayStr}
               onChange={(e) => setDueDateInput(e.target.value)}
-              className="bg-transparent border-none outline-none text-xs text-current [color-scheme:dark]"
+              className="bg-transparent border-none outline-none text-base sm:text-xs text-current [color-scheme:light] dark:[color-scheme:dark]"
             />
             {dueDateInput && (
               <button
@@ -616,7 +620,7 @@ const HouseholdBrain: React.FC = () => {
                   e.preventDefault();
                   setDueDateInput('');
                 }}
-                className="ml-1 text-slate-400 hover:text-rose-400"
+                className="ml-1 text-ink-muted hover:text-rose-300"
                 aria-label="Clear due date"
               >
                 <X className="w-3 h-3" />
@@ -626,10 +630,10 @@ const HouseholdBrain: React.FC = () => {
 
           <button
             onClick={() => setShowRecur((s) => !s)}
-            className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition ${
+            className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition-colors ${
               recurType !== 'none'
-                ? 'bg-orange-900/40 border-orange-500/40 text-orange-200'
-                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-orange-500/40'
+                ? 'bg-orange-500/15 border-orange-500/35 text-orange-300'
+                : 'bg-surface-subtle border-line-strong text-ink-secondary hover:border-orange-500/40'
             }`}
             title="Repeat options"
           >
@@ -638,14 +642,14 @@ const HouseholdBrain: React.FC = () => {
             <ChevronDown className={`w-3 h-3 transition ${showRecur ? 'rotate-180' : ''}`} />
           </button>
           {showRecur && (
-            <div className="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 space-y-2">
+            <div className="w-full bg-surface-elevated border border-line-subtle rounded-lg p-3 space-y-2">
               <div className="flex gap-1.5 flex-wrap">
                 {RECURRENCE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
                     onClick={() => setRecurType(opt.id as any)}
-                    className={`px-2.5 py-1 rounded-md text-xs transition ${
-                      recurType === opt.id ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      recurType === opt.id ? 'bg-orange-500 text-black' : 'bg-surface-card border border-line-subtle text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
                     {opt.label}
@@ -658,8 +662,8 @@ const HouseholdBrain: React.FC = () => {
                     <button
                       key={i}
                       onClick={() => toggleCustomDay(i)}
-                      className={`w-8 h-8 rounded-md text-xs font-bold transition ${
-                        customDays.includes(i) ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                      className={`w-10 h-10 rounded-md text-xs font-bold transition-colors ${
+                        customDays.includes(i) ? 'bg-orange-500 text-black' : 'bg-surface-card border border-line-subtle text-ink-muted hover:text-ink-primary'
                       }`}
                     >
                       {lbl}
@@ -671,7 +675,7 @@ const HouseholdBrain: React.FC = () => {
           )}
         </div>
 
-        {aiBusy && <div className="text-xs text-orange-400 mt-2 flex items-center gap-2"><Sparkles className="w-3 h-3 animate-pulse" /> Categorizing...</div>}
+        {aiBusy && <div className="text-xs text-orange-300 mt-2 flex items-center gap-2"><Sparkles className="w-3 h-3 motion-safe:animate-pulse" /> Categorizing...</div>}
       </div>
 
       {viewMode === 'map' ? (
@@ -704,8 +708,8 @@ const HouseholdBrain: React.FC = () => {
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={`px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 shadow-sm ${
-                    tab === t ? 'bg-amber-500 text-slate-950 font-bold shadow-amber-500/25 scale-[1.02]' : 'bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 border border-white/5'
+                  className={`min-h-10 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 shadow-sm ${
+                    tab === t ? 'bg-amber-500 text-black font-bold shadow-amber-500/25 scale-[1.02]' : 'bg-surface-subtle text-ink-secondary hover:text-ink-primary hover:bg-surface-elevated border border-line-subtle'
                   }`}
                 >
                   {t === 'Recurring' && <Repeat className="w-3.5 h-3.5" />}
@@ -716,13 +720,13 @@ const HouseholdBrain: React.FC = () => {
             <button
               onClick={() => setFocusMode((f) => !f)}
               disabled={filteredTasks.length === 0}
-              className={`ml-auto px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed ${
-                focusMode ? 'bg-amber-500 text-slate-950 shadow-amber-500/25' : 'bg-white/10 hover:bg-white/15 text-amber-300 border border-amber-500/30'
+              className={`min-h-10 ml-auto px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed ${
+                focusMode ? 'bg-amber-500 text-black shadow-amber-500/25' : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" /> Sprint
             </button>
-            <button onClick={overdueAlert} className="bg-rose-950/40 border border-rose-500/40 hover:bg-rose-900/50 text-rose-300 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition shadow-sm">
+            <button onClick={overdueAlert} className="min-h-10 bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 text-rose-300 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-colors shadow-sm">
               <AlertTriangle className="w-3.5 h-3.5" /> Overdue
             </button>
           </div>
@@ -738,10 +742,10 @@ const HouseholdBrain: React.FC = () => {
           ) : (
           <div className="space-y-2.5">
             {filteredTasks.length === 0 ? (
-              <div className="bg-white/[0.02] border border-dashed border-white/10 rounded-3xl p-10 text-center text-slate-400">
-                <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-amber-400/60" />
-                <p className="font-bold text-lg text-white font-display">All clear here! 🎉</p>
-                <p className="text-xs text-slate-400 mt-1">Zero chore chaos in this view. Enjoy the dopamine!</p>
+              <div className="bg-surface-subtle/50 border border-dashed border-line-strong rounded-3xl p-10 text-center text-ink-muted">
+                <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-amber-400/70" />
+                <p className="font-bold text-lg text-ink-primary font-display">All clear here! 🎉</p>
+                <p className="text-xs text-ink-muted mt-1">Zero chore chaos in this view. Enjoy the dopamine!</p>
               </div>
             ) : (
               filteredTasks.map((t) => {
@@ -749,14 +753,14 @@ const HouseholdBrain: React.FC = () => {
                 return (
                   <div
                     key={t.id}
-                    className={`bg-white/[0.03] hover:bg-white/[0.06] border-l-4 ${PRIORITY_COLORS[t.priority]} border-r border-y border-white/10 rounded-2xl p-4 flex items-start gap-3.5 transition-all duration-200 hover:scale-[1.01] shadow-lg`}
+                    className={`bg-surface-card hover:bg-surface-elevated/80 border-l-4 ${PRIORITY_COLORS[t.priority]} border-r border-y border-line-subtle rounded-2xl p-4 flex items-start gap-3.5 transition-all duration-200 hover:scale-[1.01] shadow-sm`}
                   >
-                    <button onClick={() => completeTask(t.id)} className="text-slate-500 hover:text-emerald-400 mt-0.5 transition-transform hover:scale-110 active:scale-95" title="Mark chore done">
+                    <button onClick={() => completeTask(t.id)} className="text-ink-muted hover:text-emerald-300 mt-0.5 transition-transform hover:scale-110 active:scale-95" title="Mark chore done">
                       <CheckCircle2 className="w-5 h-5" />
                     </button>
                     <div className="flex-1 min-w-0">
-                      <div className="text-white text-sm font-medium flex items-center gap-1.5">
-                        {t.recurrence && <Repeat className="w-3.5 h-3.5 text-orange-400 shrink-0" aria-label="Recurring" />}
+                      <div className="text-ink-primary text-sm font-medium flex items-center gap-1.5">
+                        {t.recurrence && <Repeat className="w-3.5 h-3.5 text-orange-300 shrink-0" aria-label="Recurring" />}
                         {editingId === t.id ? (
                           <input
                             value={editText}
@@ -764,7 +768,7 @@ const HouseholdBrain: React.FC = () => {
                             onBlur={saveEditTask}
                             onKeyDown={e => { if (e.key === 'Enter') saveEditTask(); if (e.key === 'Escape') setEditingId(null); }}
                             onClick={e => e.stopPropagation()}
-                            className="flex-1 bg-slate-900 border border-emerald-500 rounded px-1.5 py-0.5 text-white text-sm outline-none"
+                            className="flex-1 bg-surface-subtle border border-emerald-500 rounded px-1.5 py-0.5 text-ink-primary text-sm outline-none"
                           />
                         ) : (
                           <button onClick={() => startEditTask(t)} className="text-left hover:underline focus-ring" title="Click to edit">
@@ -773,13 +777,13 @@ const HouseholdBrain: React.FC = () => {
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span className="text-[10px] uppercase tracking-wide bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">{t.person}</span>
-                        <span className="text-[10px] uppercase tracking-wide bg-orange-900/40 text-orange-300 px-1.5 py-0.5 rounded">{t.category}</span>
+                        <span className="text-[10px] uppercase tracking-wide bg-surface-subtle border border-line-subtle text-ink-secondary px-1.5 py-0.5 rounded">{t.person}</span>
+                        <span className="text-[10px] uppercase tracking-wide bg-orange-500/15 border border-orange-500/30 text-orange-300 px-1.5 py-0.5 rounded">{t.category}</span>
                         {t.room && (
-                          <span className="text-[10px] uppercase tracking-wide bg-teal-900/40 text-teal-300 px-1.5 py-0.5 rounded">{t.room}</span>
+                          <span className="text-[10px] uppercase tracking-wide bg-teal-500/15 border border-teal-500/30 text-teal-300 px-1.5 py-0.5 rounded">{t.room}</span>
                         )}
                         {t.properStorage && (
-                          <span className="text-[10px] bg-slate-700 text-teal-300 px-1.5 py-0.5 rounded">Goes in {t.properStorage}</span>
+                          <span className="text-[10px] bg-surface-subtle border border-line-subtle text-teal-300 px-1.5 py-0.5 rounded">Goes in {t.properStorage}</span>
                         )}
                         {t.haEntityId && (
                           <button
@@ -790,11 +794,11 @@ const HouseholdBrain: React.FC = () => {
                             }}
                             disabled={haBusyId === t.haEntityId}
                             title={`Trigger ${t.haEntityId} in Home Assistant`}
-                            className="text-[10px] uppercase tracking-wide bg-sky-900/40 border border-sky-500/40 text-sky-200 hover:bg-sky-800/60 px-1.5 py-0.5 rounded flex items-center gap-1 transition"
+                            className="text-[10px] uppercase tracking-wide bg-sky-500/15 border border-sky-500/30 text-sky-300 hover:bg-sky-500/25 px-1.5 py-0.5 rounded flex items-center gap-1 transition-colors"
                           >
-                            <Home className="w-2.5 h-2.5 text-sky-400" />
+                            <Home className="w-2.5 h-2.5 text-sky-300" />
                             <span>{t.haEntityId}</span>
-                            {haBusyId === t.haEntityId ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Power className="w-2.5 h-2.5 text-emerald-400" />}
+                            {haBusyId === t.haEntityId ? <Loader2 className="w-2.5 h-2.5 motion-safe:animate-spin" /> : <Power className="w-2.5 h-2.5 text-emerald-300" />}
                           </button>
                         )}
                         {!t.haEntityId && t.room && getHaEntitiesForRoom(t.room).length > 0 && (
@@ -808,14 +812,14 @@ const HouseholdBrain: React.FC = () => {
                               );
                             }}
                             title={`Link device for ${t.room}`}
-                            className="text-[10px] uppercase tracking-wide bg-slate-800 border border-dashed border-slate-600 hover:border-sky-500/60 text-slate-400 hover:text-sky-300 px-1.5 py-0.5 rounded flex items-center gap-1 transition"
+                            className="text-[10px] uppercase tracking-wide bg-surface-subtle border border-dashed border-line-strong hover:border-sky-500/60 text-ink-muted hover:text-sky-300 px-1.5 py-0.5 rounded flex items-center gap-1 transition-colors"
                           >
-                            <Home className="w-2.5 h-2.5 text-slate-400" />
+                            <Home className="w-2.5 h-2.5 text-ink-muted" />
                             <span>+ Link HA</span>
                           </button>
                         )}
                         {t.steps && t.steps.length > 0 && (
-                          <span className="text-[10px] uppercase tracking-wide bg-violet-900/40 text-violet-300 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] uppercase tracking-wide bg-violet-500/15 border border-violet-500/30 text-violet-300 px-1.5 py-0.5 rounded">
                             {t.stepsCompleted?.filter(Boolean).length ?? 0}/{t.steps.length} steps
                           </span>
                         )}
@@ -826,23 +830,23 @@ const HouseholdBrain: React.FC = () => {
                           </span>
                         ) : (
                           t.dueEstimate && t.dueEstimate !== 'No Deadline' && (
-                            <span className="text-[10px] uppercase tracking-wide bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">{t.dueEstimate}</span>
+                            <span className="text-[10px] uppercase tracking-wide bg-surface-subtle border border-line-subtle text-ink-secondary px-1.5 py-0.5 rounded">{t.dueEstimate}</span>
                           )
                         )}
                         {t.recurrence && (
-                          <span className="text-[10px] uppercase tracking-wide bg-orange-600/30 border border-orange-500/40 text-orange-200 px-1.5 py-0.5 rounded flex items-center gap-1">
+                          <span className="text-[10px] uppercase tracking-wide bg-orange-500/15 border border-orange-500/30 text-orange-300 px-1.5 py-0.5 rounded flex items-center gap-1">
                             <Repeat className="w-2.5 h-2.5" /> {describeRecurrence(t.recurrence)}
                           </span>
                         )}
-                        <span className="text-[10px] text-slate-500 ml-auto">{formatDate(t.createdAt)}</span>
+                        <span className="text-[10px] text-ink-muted ml-auto">{formatDate(t.createdAt)}</span>
                       </div>
                     </div>
                     {tab !== 'All' && (
-                      <button onClick={() => snoozeTask(t.id)} title="Snooze until tomorrow" className="text-slate-500 hover:text-amber-400">
+                      <button onClick={() => snoozeTask(t.id)} title="Snooze until tomorrow" className="text-ink-muted hover:text-amber-300 transition-colors">
                         <Clock className="w-4 h-4" />
                       </button>
                     )}
-                    <button onClick={() => deleteTask(t.id)} className="text-slate-500 hover:text-rose-400">
+                    <button onClick={() => deleteTask(t.id)} aria-label="Delete task" className="text-ink-muted hover:text-rose-300 transition-colors">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>

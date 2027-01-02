@@ -40,24 +40,24 @@ const ConnectBankGuide: React.FC<Props> = ({ connecting, onConnect }) => {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="flex items-center justify-center gap-2 w-full bg-honey-500 hover:bg-honey-400 text-white text-sm font-semibold px-4 py-3 rounded-xl focus-ring">
+      <button onClick={() => setOpen(true)} className="min-h-11 flex items-center justify-center gap-2 w-full bg-amber-500 hover:bg-amber-400 text-black text-sm font-semibold px-4 py-3 rounded-xl transition-colors focus-ring">
         <Landmark className="w-4 h-4" /> Connect your bank
       </button>
     );
   }
 
   const step = 'flex gap-3 items-start';
-  const num = 'flex-shrink-0 w-6 h-6 rounded-full bg-honey-500/20 text-honey-400 text-xs font-bold flex items-center justify-center';
+  const num = 'flex-shrink-0 w-6 h-6 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-center';
 
   return (
-    <div className="space-y-3 bg-bark-800/50 border border-cream-400/10 rounded-xl p-3">
+    <div className="space-y-3 bg-surface-subtle/60 border border-line-subtle rounded-xl p-3">
       <div className={step}>
         <span className={num}>1</span>
         <div className="space-y-1.5">
-          <div className="text-white text-sm">Pick your bank</div>
-          <p className="text-cream-400/60 text-xs">SimpleFIN is our secure, read-only bank connector. Choose your bank from their list and sign in to it there.</p>
+          <div className="text-ink-primary text-sm font-medium">Pick your bank</div>
+          <p className="text-ink-muted text-xs">SimpleFIN is our secure, read-only bank connector. Choose your bank from their list and sign in to it there.</p>
           <a href={SIMPLEFIN_CREATE_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}
-            className="inline-flex items-center gap-1.5 bg-bark-700 hover:bg-bark-600 border border-cream-400/10 text-white text-xs px-3 py-1.5 rounded-lg">
+            className="inline-flex items-center gap-1.5 bg-surface-card hover:bg-surface-elevated border border-line-strong text-ink-primary text-xs px-3 py-1.5 rounded-lg transition-colors">
             Open SimpleFIN <ExternalLink className="w-3 h-3" />
           </a>
         </div>
@@ -65,29 +65,29 @@ const ConnectBankGuide: React.FC<Props> = ({ connecting, onConnect }) => {
       <div className={step}>
         <span className={num}>2</span>
         <div>
-          <div className="text-white text-sm">Copy your setup token</div>
-          <p className="text-cream-400/60 text-xs">When SimpleFIN shows a long code, copy all of it.</p>
+          <div className="text-ink-primary text-sm font-medium">Copy your setup token</div>
+          <p className="text-ink-muted text-xs">When SimpleFIN shows a long code, copy all of it.</p>
         </div>
       </div>
       <div className={step}>
         <span className={num}>{opened ? <Check className="w-3 h-3" /> : '3'}</span>
         <div className="flex-1 space-y-1.5">
-          <div className="text-white text-sm">Paste it here</div>
+          <div className="text-ink-primary text-sm font-medium">Paste it here</div>
           <div className="flex gap-2">
             <input value={token} onChange={(e) => { setToken(e.target.value); setError(''); }} placeholder="Setup token"
-              className="flex-1 min-w-0 bg-bark-800 border border-cream-400/10 rounded px-2 py-1.5 text-white text-xs outline-none" />
+              className="min-h-10 flex-1 min-w-0 bg-surface-card border border-line-strong rounded px-2 py-1.5 text-ink-primary text-base sm:text-xs placeholder:text-ink-muted focus-ring" />
             <button onClick={pasteFromClipboard} title="Paste from clipboard"
-              className="flex items-center gap-1 bg-bark-700 hover:bg-bark-600 border border-cream-400/10 text-white text-xs px-2.5 rounded-lg">
+              className="min-h-10 flex items-center gap-1 bg-surface-card hover:bg-surface-elevated border border-line-strong text-ink-primary text-xs px-2.5 rounded-lg transition-colors">
               <ClipboardPaste className="w-3.5 h-3.5" /> Paste
             </button>
           </div>
-          {error && <div className="text-xs text-rose-300 bg-rose-950/40 rounded px-2 py-1.5">{error}</div>}
+          {error && <div className="text-xs text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded px-2 py-1.5">{error}</div>}
           <div className="flex gap-2 pt-1">
             <button onClick={submit} disabled={connecting || !token.trim()}
-              className="bg-honey-500 hover:bg-honey-400 disabled:opacity-60 text-white text-xs px-3 py-2 rounded-lg focus-ring">
+              className="min-h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-black font-semibold text-xs px-3 py-2 rounded-lg transition-colors focus-ring">
               {connecting ? 'Connecting…' : 'Connect'}
             </button>
-            <button onClick={() => { setOpen(false); setError(''); }} className="text-cream-400/60 hover:text-white text-xs px-3 py-2">Cancel</button>
+            <button onClick={() => { setOpen(false); setError(''); }} className="min-h-10 text-ink-muted hover:text-ink-primary text-xs px-3 py-2 transition-colors">Cancel</button>
           </div>
         </div>
       </div>
