@@ -44,13 +44,13 @@ export const BentoHermesChatPreview: React.FC = () => {
         </span>
       </div>
 
-      <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-1.5">
-        <div className="text-[11px] text-slate-400 font-medium">Recent Stream Fragment:</div>
-        <div className="text-xs text-slate-200 line-clamp-2 leading-relaxed italic">
+      <div className="p-3 rounded-2xl bg-surface-subtle/60 border border-line-subtle space-y-1.5">
+        <div className="text-[11px] text-ink-muted font-medium">Recent Stream Fragment:</div>
+        <div className="text-xs text-ink-secondary line-clamp-2 leading-relaxed italic">
           {latestMsg ? (
             <span>&ldquo;{latestMsg.text}&rdquo;</span>
           ) : (
-            <span className="text-slate-500">
+            <span className="text-ink-muted">
               &ldquo;Hey! I&apos;m Hermes, your family copilot. Ask what&apos;s for dinner, check chores, or summarize tasks.&rdquo;
             </span>
           )}
@@ -61,7 +61,7 @@ export const BentoHermesChatPreview: React.FC = () => {
         {["What's on my plate?", "Any overdue chores?", "Dinner ideas"].map((chip) => (
           <span
             key={chip}
-            className="text-[10px] px-2 py-1 rounded-xl bg-violet-500/10 border border-violet-500/20 text-violet-200 font-medium"
+            className="text-[10px] px-2 py-1 rounded-xl bg-violet-500/10 border border-violet-500/25 text-violet-300 font-medium"
           >
             {chip}
           </span>
@@ -244,16 +244,16 @@ export const BentoHermesChatExpanded: React.FC = () => {
   return (
     <div className="flex flex-col h-[70vh] max-h-[700px] space-y-4">
       {/* Control Strip */}
-      <div className="flex items-center justify-between pb-3 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <Bot className="w-5 h-5 text-violet-400" />
-          <span className="text-sm font-bold text-white">Triad Fusion Copilot Stream</span>
-          <span className="text-xs text-slate-400">({messages.length} messages scoped)</span>
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-line-subtle">
+        <div className="flex items-center gap-2 min-w-0">
+          <Bot className="w-5 h-5 shrink-0 text-violet-300" />
+          <span className="text-sm font-bold text-ink-primary truncate">Triad Fusion Copilot Stream</span>
+          <span className="hidden sm:inline text-xs text-ink-muted">({messages.length} messages scoped)</span>
         </div>
         <button
           onClick={handleClearChat}
           title="Triad Clear-Chat Protocol"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10 text-xs font-semibold transition"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-surface-subtle/60 hover:bg-rose-500/15 text-ink-secondary hover:text-rose-300 border border-line-subtle hover:border-rose-500/30 text-xs font-semibold transition"
         >
           <Trash2 className="w-3.5 h-3.5" />
           <span>Clear Chat</span>
@@ -269,15 +269,15 @@ export const BentoHermesChatExpanded: React.FC = () => {
             className={`flex items-start gap-2.5 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             {m.role === 'assistant' && (
-              <div className="w-7 h-7 rounded-full bg-violet-500/20 border border-violet-500/40 text-violet-300 flex items-center justify-center flex-shrink-0 mt-1">
+              <div className="w-7 h-7 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 flex items-center justify-center flex-shrink-0 mt-1">
                 <Bot className="w-4 h-4" />
               </div>
             )}
             <div
               className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 m.role === 'user'
-                  ? 'bg-amber-500 text-slate-950 font-medium'
-                  : 'bg-white/5 border border-white/10 text-slate-100'
+                  ? 'bg-amber-500 text-black font-medium'
+                  : 'bg-surface-subtle/60 border border-line-subtle text-ink-primary'
               }`}
             >
               <div className="whitespace-pre-wrap">{m.text}</div>
@@ -286,8 +286,8 @@ export const BentoHermesChatExpanded: React.FC = () => {
         ))}
 
         {loading && (
-          <div className="flex items-center gap-2 text-violet-300 text-xs animate-pulse p-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
+          <div className="flex items-center gap-2 text-violet-300 text-xs motion-safe:animate-pulse p-2">
+            <Loader2 className="w-4 h-4 motion-safe:animate-spin" />
             <span>Hermes is thinking...</span>
           </div>
         )}
@@ -307,19 +307,19 @@ export const BentoHermesChatExpanded: React.FC = () => {
           e.preventDefault();
           void handleSend();
         }}
-        className="flex items-center gap-2 pt-2 border-t border-white/10"
+        className="flex items-center gap-2 pt-2 border-t border-line-subtle"
       >
         <input
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask Hermes anything or give an action..."
-          className="flex-1 bg-white/5 border border-white/15 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/20 transition"
+          className="min-h-11 flex-1 min-w-0 bg-surface-subtle/60 border border-line-strong rounded-2xl px-4 py-3 text-base sm:text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 transition"
         />
         <button
           type="submit"
           disabled={!input.trim() || loading}
-          className="flex items-center justify-center p-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-40 transition font-bold"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center p-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black disabled:opacity-40 transition font-bold"
         >
           <Send className="w-4 h-4" />
         </button>
