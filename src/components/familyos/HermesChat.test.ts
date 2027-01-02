@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { createElement } from 'react';
+import { createElement, act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HermesChat from './HermesChat';
+import { OPEN_HERMES_EVENT } from '@/lib/smartStack';
 import {
   buttonByText, click, hasButton, renderEl, setupHarness, teardownHarness, typeInto, type Harness,
 } from '@/test/renderHarness';
@@ -359,5 +360,27 @@ describe('HermesChat activity failures', () => {
     await click(buttonByText(h.host, 'Approve'));
     expect(h.host.querySelector('[role="alert"]')).toBeNull();
     expect(approvals).toBe(2);
+  });
+});
+
+describe('HermesChat composer bridge', () => {
+  it('hides the floating launcher when hideLauncher is true and opens via open-hermes event', async () => {
+    deps.request.mockResolvedValue(Response.json({ text: 'Tacos are on the plan tonight.' }));
+    await renderEl(h, createElement(HermesChat, { hideLauncher: true }));
+    expect(h.host.querySelector('button[aria-label^="Ask Hermes"]')).toBeNull();
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(OPEN_HERMES_EVENT, { detail: { prompt: 'What is for dinner?' } }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(h.host.textContent).toContain('What is for dinner?');
+    expect(h.host.textContent).toContain('Tacos are on the plan tonight.');
+    expect(h.host.innerHTML).toContain('bottom-[max(0.75rem,env(safe-area-inset-bottom))]');
+    expect(h.host.innerHTML).not.toContain('bottom-[calc(5.25rem+env(safe-area-inset-bottom))]');
+
+    // Re-render with launcher visible and confirm no stale unread badge was incremented
+    await renderEl(h, createElement(HermesChat, { hideLauncher: false }));
+    expect(h.host.querySelector('button[aria-label^="Ask Hermes"]')?.getAttribute('aria-label')).toBe('Ask Hermes');
   });
 });

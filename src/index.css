@@ -1,5 +1,5 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -211,6 +211,21 @@
     --ink-muted: 100 116 139;
     --line-subtle: 226 232 240;
     --line-strong: 203 213 225;
+
+    /* Option C — Hermes Stack tokens (Warm Alabaster & Brass, Light mode). */
+    --stack-canvas: 246 243 236;
+    --stack-card: 255 255 255;
+    --stack-card-alt: 250 247 240;
+    --stack-whisper: 255 253 249;
+    --stack-back1: 248 244 236;
+    --stack-back2: 237 232 221;
+    --stack-ink: 27 25 23;
+    --stack-secondary: 87 83 78;
+    --stack-muted: 120 113 108;
+    --stack-brass: 154 97 8;
+    --stack-brass-fill: 232 168 56;
+    --stack-brass-ink: 16 18 16;
+    --stack-line: 226 219 207;
   }
 
   .dark {
@@ -397,6 +412,21 @@
     --ink-muted: 148 163 184;
     --line-subtle: 30 41 59;
     --line-strong: 51 65 85;
+
+    /* Option C — Hermes Stack tokens (Warm Charcoal & Brass, Dark mode). */
+    --stack-canvas: 16 18 16;
+    --stack-card: 34 35 30;
+    --stack-card-alt: 23 24 21;
+    --stack-whisper: 25 27 24;
+    --stack-back1: 26 28 25;
+    --stack-back2: 20 22 20;
+    --stack-ink: 250 248 242;
+    --stack-secondary: 194 188 176;
+    --stack-muted: 159 154 141;
+    --stack-brass: 232 168 56;
+    --stack-brass-fill: 232 168 56;
+    --stack-brass-ink: 16 18 16;
+    --stack-line: 52 54 48;
   }
 }
 
@@ -466,5 +496,22 @@
 
   .bento-spring {
     transition-timing-function: var(--bento-spring, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+
+  @keyframes stackCardIn {
+    from {
+      opacity: 0.55;
+      transform: translateY(8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stack-card-enter {
+      animation: stackCardIn 180ms ease-out;
+    }
   }
 }

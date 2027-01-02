@@ -27,6 +27,7 @@ import { loadHermesWeather } from '@/lib/hermesWeather';
 import { buildMorningBrief } from '@/lib/morningBrief';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import { detectCalmReplyIntent, extractDraftFromChatPrompt } from '@/lib/calmReplyIntent';
+import { OPEN_HERMES_EVENT, type OpenHermesDetail } from '@/lib/smartStack';
 import CalmReplyModal from '@/components/calm-reply/CalmReplyModal';
 import BiffToneCheckModal from './sections/BiffToneCheckModal';
 
@@ -233,7 +234,11 @@ function followUpsFor(lastMsg: Message | undefined): string[] {
   return base.slice(0, 4);
 }
 
-const HermesChat: React.FC = () => {
+export interface HermesChatProps {
+  hideLauncher?: boolean;
+}
+
+const HermesChat: React.FC<HermesChatProps> = ({ hideLauncher = false }) => {
   const { currentUser, currentRole, householdMembers, voiceUnlocked, hermesModelTier } = useAppContext();
   const bentoContext = useOptionalBentoGrid();
   const isAdult = currentRole === 'admin' || currentRole === 'superadmin';
@@ -285,6 +290,11 @@ const HermesChat: React.FC = () => {
   };
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const sendRef = useRef<(override?: string) => Promise<void>>(async () => {});
+  const toggleListeningRef = useRef<() => void>(() => {});
+  const listeningRef = useRef(false);
   const voice = getVoiceProvider(voiceUnlocked, getAccessToken, apiUrl);
 
   useEffect(() => {
@@ -427,7 +437,7 @@ const HermesChat: React.FC = () => {
     };
 
     setMessages(prev => [...prev, assistantMsg]);
-    if (!open) setUnread(n => n + 1);
+    if (!openRef.current) setUnread(n => n + 1);
     if (voiceOutput) {
       try { voice.speak(assistantMsg.text); } catch { /* speaking is optional */ }
     }
@@ -455,6 +465,28 @@ const HermesChat: React.FC = () => {
       () => setListening(false)
     );
   };
+
+  useEffect(() => {
+    sendRef.current = send;
+    toggleListeningRef.current = toggleListening;
+    listeningRef.current = listening;
+  });
+
+  useEffect(() => {
+    const onOpenHermes = (e: Event) => {
+      const detail = (e as CustomEvent<OpenHermesDetail>).detail;
+      openRef.current = true;
+      setOpen(true);
+      if (detail?.prompt && detail.prompt.trim()) {
+        void sendRef.current(detail.prompt.trim());
+      } else if (detail?.startVoice && voice.supported && !listeningRef.current) {
+        listeningRef.current = true;
+        toggleListeningRef.current();
+      }
+    };
+    window.addEventListener(OPEN_HERMES_EVENT, onOpenHermes);
+    return () => window.removeEventListener(OPEN_HERMES_EVENT, onOpenHermes);
+  }, [voice.supported]);
 
   const toggleVoiceOutput = () => {
     setVoiceOutput(v => {
@@ -508,25 +540,31 @@ const HermesChat: React.FC = () => {
   return (
     <>
       {/* Floating button */}
-      <button
-        onClick={() => setOpen(o => !o)}
-        aria-label={unread > 0 ? `Ask Hermes, ${unread} unread` : 'Ask Hermes'}
-        aria-expanded={open}
-        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-6 z-40 w-14 h-14 rounded-2xl bg-amber-500 hover:bg-amber-400 shadow-xl shadow-amber-500/25 flex items-center justify-center transition active:scale-95 border border-amber-400/50 group focus-ring"
-        title="Ask Hermes"
-      >
-        <Bot className="w-6 h-6 text-black group-hover:scale-110 transition-transform" />
-        {unread > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 rounded-full text-[10px] text-white flex items-center justify-center font-bold shadow-md">
-            {unread}
-          </span>
-        )}
-      </button>
+      {!hideLauncher && (
+        <button
+          onClick={() => setOpen(o => !o)}
+          aria-label={unread > 0 ? `Ask Hermes, ${unread} unread` : 'Ask Hermes'}
+          aria-expanded={open}
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-6 z-40 w-14 h-14 rounded-2xl bg-amber-500 hover:bg-amber-400 shadow-xl shadow-amber-500/25 flex items-center justify-center transition active:scale-95 border border-amber-400/50 group focus-ring"
+          title="Ask Hermes"
+        >
+          <Bot className="w-6 h-6 text-black group-hover:scale-110 transition-transform" />
+          {unread > 0 && (
+            <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 rounded-full text-[10px] text-white flex items-center justify-center font-bold shadow-md">
+              {unread}
+            </span>
+          )}
+        </button>
+      )}
 
       {/* Panel */}
       {open && (
         <div
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 right-3 sm:left-auto sm:right-6 sm:w-full sm:max-w-md z-50 h-[min(540px,calc(100vh-6.5rem))] supports-[height:100dvh]:h-[min(540px,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] flex flex-col bg-surface-card backdrop-blur-xl border border-line-strong rounded-2xl shadow-2xl overflow-hidden"
+          className={`fixed ${
+            hideLauncher
+              ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] h-[min(560px,calc(100vh-4.5rem))] supports-[height:100dvh]:h-[min(560px,calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))]'
+              : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] h-[min(540px,calc(100vh-6.5rem))] supports-[height:100dvh]:h-[min(540px,calc(100dvh-6.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top)))]'
+          } left-3 right-3 sm:left-auto sm:right-6 sm:w-full sm:max-w-md z-50 flex flex-col bg-surface-card backdrop-blur-xl border border-line-strong rounded-2xl shadow-2xl overflow-hidden`}
         >
           {/* Header */}
           <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-3 bg-surface-header/90 border-b border-line-subtle flex-shrink-0">
