@@ -134,14 +134,14 @@ export const BentoCard: React.FC<BentoCardProps> = ({
       className={`
         @container bento-card relative group flex flex-col justify-between
         rounded-3xl p-5 sm:p-6
-        bg-slate-900/85 hover:bg-slate-900/98
+        bg-surface-card/85 hover:bg-surface-card
         border ${style.border} ${style.glow}
         shadow-xl hover:shadow-2xl
         backdrop-blur-xl
         transition-all duration-300 bento-spring
         cursor-pointer select-none
         hover:scale-[1.015] active:scale-[0.99]
-        outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950
+        outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas
         ${rowSpan === 2 ? 'min-h-[380px]' : 'min-h-[220px]'}
         ${spanClass}
         ${className}
@@ -157,11 +157,11 @@ export const BentoCard: React.FC<BentoCardProps> = ({
             <Icon className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-white font-bold text-base tracking-tight truncate flex items-center gap-2">
+            <h3 className="text-ink-primary font-bold text-base tracking-tight truncate flex items-center gap-2">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-slate-400 text-xs truncate mt-0.5">
+              <p className="text-ink-muted text-xs truncate mt-0.5">
                 {subtitle}
               </p>
             )}
@@ -172,7 +172,7 @@ export const BentoCard: React.FC<BentoCardProps> = ({
           {badge}
           <div
             title="Expand inline (ESC to close)"
-            className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity p-1.5 rounded-xl bg-white/10 text-slate-300 hover:text-white hover:bg-white/20"
+            className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity p-1.5 rounded-xl bg-surface-subtle/70 text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </div>
@@ -180,12 +180,12 @@ export const BentoCard: React.FC<BentoCardProps> = ({
       </div>
 
       {/* Card Body: Dynamic High-Level Glanceable Stream */}
-      <div className="flex-1 my-2 relative z-10 text-slate-200">
+      <div className="flex-1 my-2 relative z-10 text-ink-secondary">
         {children}
       </div>
 
       {/* Card Footer: Glanceable Action Cue */}
-      <div className="pt-3 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400 relative z-10">
+      <div className="pt-3 border-t border-line-subtle flex items-center justify-between text-[11px] text-ink-muted relative z-10">
         <span className="flex items-center gap-1.5 font-medium">
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
           Live stream

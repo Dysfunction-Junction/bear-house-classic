@@ -178,14 +178,14 @@ const AppLayout: React.FC = () => {
 
   return (
     <BentoGridProvider>
-      <div className="min-h-screen bg-[#090D16] text-slate-100 relative selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden font-sans">
+      <div className="min-h-screen bg-surface-canvas text-ink-primary relative selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden font-sans">
         {/* Warm playful ambient lighting */}
         <div className="fixed -top-40 -right-40 w-[28rem] h-[28rem] rounded-full bg-amber-500/[0.07] blur-[140px] pointer-events-none" />
         <div className="fixed top-1/3 -left-40 w-[28rem] h-[28rem] rounded-full bg-fuchsia-600/[0.06] blur-[140px] pointer-events-none" />
         <div className="fixed -bottom-40 right-1/3 w-[28rem] h-[28rem] rounded-full bg-cyan-500/[0.06] blur-[140px] pointer-events-none" />
 
         {/* HEADER */}
-        <header className="sticky top-0 z-30 bg-[#090D16]/85 backdrop-blur-xl border-b border-white/10 shadow-lg shadow-black/20">
+        <header className="sticky top-0 z-30 bg-surface-header/85 backdrop-blur-xl border-b border-line-subtle shadow-lg shadow-black/20">
           <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600 flex items-center justify-center font-display font-extrabold text-base text-slate-950 shadow-md shadow-pink-500/25 ring-2 ring-white/15">
@@ -193,10 +193,10 @@ const AppLayout: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-display font-black text-sm tracking-tight text-white">HotMessExpress</span>
+                  <span className="font-display font-black text-sm tracking-tight text-ink-primary">HotMessExpress</span>
                   <span className="text-[11px] bg-gradient-to-r from-amber-300 to-pink-300 bg-clip-text text-transparent font-bold hidden sm:inline tracking-tight">— The Family OS</span>
                 </div>
-                <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <div className="text-[11px] text-ink-muted flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${dotColor} ring-2 ring-white/10`} />
                   <span>{currentUser?.name || 'Guest'}</span>
                 </div>
@@ -214,22 +214,22 @@ const AppLayout: React.FC = () => {
             </button>
 
             <div className="flex-1 max-w-md mx-auto hidden md:block relative">
-              <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-ink-muted" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search chores, promises..."
-                className="w-full bg-white/5 border border-white/10 rounded-full pl-9 pr-4 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 outline-none transition"
+                className="w-full bg-surface-subtle/60 border border-line-subtle rounded-full pl-9 pr-4 py-2 text-xs sm:text-sm text-ink-primary placeholder-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 outline-none transition"
               />
               {searchResults && (searchResults.tasks.length > 0 || searchResults.promises.length > 0) && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-slate-900/95 border border-white/10 rounded-2xl shadow-2xl backdrop-blur-xl max-h-80 overflow-y-auto z-40 p-2">
+                <div className="absolute top-full left-0 right-0 mt-2 bg-surface-card/95 border border-line-subtle rounded-2xl shadow-2xl backdrop-blur-xl max-h-80 overflow-y-auto z-40 p-2">
                   {searchResults.tasks.length > 0 && (
                     <div className="p-1">
                       <div className="text-[10px] uppercase font-bold text-cyan-400 px-2 py-1">Chores</div>
                       {searchResults.tasks.map((t) => (
                         <button type="button"
                           key={t.id}
-                          className="block w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-white/10 rounded-xl cursor-pointer transition"
+                          className="block w-full text-left px-3 py-2 text-sm text-ink-secondary hover:bg-surface-subtle/60 rounded-xl cursor-pointer transition"
                           onClick={() => setSearch('')}
                         >
                           {t.text}
@@ -238,12 +238,12 @@ const AppLayout: React.FC = () => {
                     </div>
                   )}
                   {searchResults.promises.length > 0 && (
-                    <div className="p-1 border-t border-white/10">
+                    <div className="p-1 border-t border-line-subtle">
                       <div className="text-[10px] uppercase font-bold text-sky-400 px-2 py-1">Promises</div>
                       {searchResults.promises.map((p) => (
                         <button type="button"
                           key={p.id}
-                          className="block w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-white/10 rounded-xl cursor-pointer transition"
+                          className="block w-full text-left px-3 py-2 text-sm text-ink-secondary hover:bg-surface-subtle/60 rounded-xl cursor-pointer transition"
                           onClick={() => setSearch('')}
                         >
                           <span className="text-sky-400 mr-2 font-semibold">{p.person}</span>{p.text}
@@ -334,13 +334,13 @@ const AppLayout: React.FC = () => {
 
               <button
                 onClick={() => setBatteryModalOpen(true)}
-                className="sm:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-sm"
+                className="sm:hidden p-2 rounded-xl bg-surface-subtle/60 border border-line-subtle text-sm"
                 title="Brain Battery"
               >
                 {BATTERY_LEVELS[batteryLevel].emoji}
               </button>
 
-              <button onClick={() => setHistoryOpen(true)} title="History" className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-white/5 transition">
+              <button onClick={() => setHistoryOpen(true)} title="History" className="text-ink-muted hover:text-ink-primary p-2 rounded-xl hover:bg-surface-subtle/60 transition">
                 <History className="w-4 h-4" />
               </button>
 
@@ -351,7 +351,7 @@ const AppLayout: React.FC = () => {
                     setSettingsNonce((n) => n + 1);
                     setSettingsOpen(true);
                   }}
-                  className="relative text-slate-400 hover:text-white p-2 rounded-xl hover:bg-white/5 transition"
+                  className="relative text-ink-muted hover:text-ink-primary p-2 rounded-xl hover:bg-surface-subtle/60 transition"
                 >
                   <SettingsIcon className="w-4 h-4" />
                   {totals.overdue > 0 && (
@@ -361,7 +361,7 @@ const AppLayout: React.FC = () => {
                   )}
                 </button>
               )}
-              <button onClick={logout} title="Sign Out" className="text-slate-400 hover:text-rose-400 p-2 rounded-xl hover:bg-white/5 transition">
+              <button onClick={logout} title="Sign Out" className="text-ink-muted hover:text-rose-400 p-2 rounded-xl hover:bg-surface-subtle/60 transition">
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
@@ -387,7 +387,7 @@ const AppLayout: React.FC = () => {
         )}
 
         {(!syncStatus.online || syncStatus.syncing || syncStatus.pendingWrites > 0 || syncStatus.unassignedWrites > 0) && (
-          <div role="status" aria-live="polite" className="bg-slate-900/90 border-b border-white/10 text-slate-300 text-xs px-4 py-2 text-center">
+          <div role="status" aria-live="polite" className="bg-surface-elevated/90 border-b border-line-subtle text-ink-secondary text-xs px-4 py-2 text-center">
             {!syncStatus.online
               ? 'Offline. Changes are saved on this device and will sync when connected.'
               : syncStatus.syncing

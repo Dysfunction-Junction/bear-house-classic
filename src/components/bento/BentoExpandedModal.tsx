@@ -43,7 +43,7 @@ export const BentoExpandedModal: React.FC<BentoExpandedModalProps> = ({
         ref={modalRef}
         className={`
           relative z-10 w-full max-w-6xl max-h-[92vh] flex flex-col
-          rounded-3xl bg-slate-900/98 border border-slate-700/80 ring-1 ring-cyan-500/30
+          rounded-3xl bg-surface-card/98 border border-line-strong ring-1 ring-cyan-500/30
           shadow-[0_25px_70px_rgba(0,0,0,0.85)]
           backdrop-blur-2xl overflow-hidden
           transition-all duration-300 bento-spring
@@ -51,7 +51,7 @@ export const BentoExpandedModal: React.FC<BentoExpandedModalProps> = ({
         `}
       >
         {/* Modal Navigation Header */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-white/10 bg-slate-950/60 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-line-subtle bg-surface-header/80 flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {Icon && (
               <div className="p-2.5 rounded-2xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30 flex-shrink-0">
@@ -60,7 +60,7 @@ export const BentoExpandedModal: React.FC<BentoExpandedModalProps> = ({
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-white font-extrabold text-lg sm:text-xl tracking-tight truncate">
+                <h2 className="text-ink-primary font-extrabold text-lg sm:text-xl tracking-tight truncate">
                   {title}
                 </h2>
                 <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 text-[11px] font-bold border border-cyan-500/30">
@@ -68,7 +68,7 @@ export const BentoExpandedModal: React.FC<BentoExpandedModalProps> = ({
                 </span>
               </div>
               {subtitle && (
-                <p className="text-slate-400 text-xs sm:text-sm truncate mt-0.5">
+                <p className="text-ink-muted text-xs sm:text-sm truncate mt-0.5">
                   {subtitle}
                 </p>
               )}
@@ -82,18 +82,18 @@ export const BentoExpandedModal: React.FC<BentoExpandedModalProps> = ({
               onClick={collapseModule}
               aria-label="Collapse module and return to bento grid"
               title="Close module (ESC)"
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-rose-500/20 text-slate-200 hover:text-rose-200 border border-white/15 hover:border-rose-500/40 text-xs font-bold transition-all shadow-sm active:scale-95 focus-ring"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-surface-subtle/70 hover:bg-rose-500/20 text-ink-primary hover:text-rose-200 border border-line-strong hover:border-rose-500/40 text-xs font-bold transition-all shadow-sm active:scale-95 focus-ring"
             >
               <CornerUpLeft className="w-3.5 h-3.5" />
               <span>Back to Grid</span>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-white/10 border border-white/15 text-[10px] font-mono text-amber-300">
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-surface-elevated border border-line-subtle text-[10px] font-mono text-amber-300">
                 ESC
               </kbd>
             </button>
             <button
               onClick={collapseModule}
               aria-label="Close"
-              className="p-2 rounded-2xl bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white transition sm:hidden"
+              className="p-2 rounded-2xl bg-surface-subtle/60 hover:bg-surface-subtle text-ink-muted hover:text-ink-primary transition sm:hidden"
             >
               <X className="w-5 h-5" />
             </button>

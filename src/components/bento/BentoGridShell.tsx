@@ -226,7 +226,7 @@ export const BentoGridShell: React.FC = () => {
             <div className="text-xs text-slate-400">Next Scheduled Milestone:</div>
             {scheduleStats.nextItem ? (
               <div className="p-3 rounded-2xl bg-sky-950/30 border border-sky-500/25 space-y-1">
-                <div className="text-sm font-bold text-white flex items-center gap-1.5">
+                <div className="text-sm font-bold text-ink-primary flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-sky-400" />
                   <span>{scheduleStats.nextItem.name}</span>
                 </div>
@@ -277,7 +277,7 @@ export const BentoGridShell: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/20 space-y-1">
               <div className="text-[10px] uppercase font-bold text-emerald-400">Tonight&apos;s Dinner</div>
-              <div className="text-xs font-bold text-white truncate">Home Cooked Dinner</div>
+              <div className="text-xs font-bold text-ink-primary truncate">Home Cooked Dinner</div>
               <div className="text-[10px] text-slate-400">Recipes synced</div>
             </div>
             <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
@@ -308,12 +308,12 @@ export const BentoGridShell: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-gradient-to-br from-pink-950/40 via-purple-950/30 to-amber-950/20 border border-pink-500/25 space-y-1">
               <div className="text-[10px] uppercase font-bold text-pink-300">🏰 Clubhouse &amp; Arcade</div>
-              <div className="text-xs font-bold text-white truncate">Monster Den &amp; Kid Rooms</div>
+              <div className="text-xs font-bold text-ink-primary truncate">Monster Den &amp; Kid Rooms</div>
               <div className="text-[10px] text-pink-200/75">Gacha wheel, streaks &amp; Bear Bucks</div>
             </div>
             <div className="p-2.5 rounded-xl bg-amber-950/20 border border-amber-500/20 space-y-1">
               <div className="text-[10px] uppercase font-bold text-amber-300">⭐ Routines &amp; Promises</div>
-              <div className="text-xs font-bold text-white truncate">
+              <div className="text-xs font-bold text-ink-primary truncate">
                 {householdMembers.length} {householdMembers.length === 1 ? 'member' : 'members'} in squad
               </div>
               <div className="text-[10px] text-slate-300 truncate">
@@ -347,7 +347,7 @@ export const BentoGridShell: React.FC = () => {
             <div className="p-3 rounded-2xl bg-indigo-950/30 border border-indigo-500/25 flex items-center justify-between">
               <div>
                 <div className="text-[10px] text-indigo-300 font-semibold uppercase">Unpaid Total:</div>
-                <div className="text-xl font-extrabold text-white font-mono">${billStats.totalAmount.toFixed(2)}</div>
+                <div className="text-xl font-extrabold text-ink-primary font-mono">${billStats.totalAmount.toFixed(2)}</div>
               </div>
               <div className="text-right text-[11px] text-slate-400">
                 {billStats.nextDue ? `Next due: ${billStats.nextDue}` : 'No bills due'}
@@ -378,14 +378,14 @@ export const BentoGridShell: React.FC = () => {
       </div>
 
       {/* Comprehensive Site Map Directory */}
-      <section className="mt-12 pt-8 pb-4 border-t border-slate-800" aria-label="Site Map Directory">
+      <section className="mt-12 pt-8 pb-4 border-t border-line-subtle" aria-label="Site Map Directory">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
           <div>
-            <h3 className="text-sm font-bold tracking-wide uppercase text-slate-200 flex items-center gap-2">
+            <h3 className="text-sm font-bold tracking-wide uppercase text-ink-primary flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-cyan-400" />
               Family OS Directory &amp; Navigation
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               Instant access to all modules, routines, tools and household documentation
             </p>
           </div>
@@ -394,10 +394,10 @@ export const BentoGridShell: React.FC = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8 p-5 sm:p-6 rounded-2xl bg-slate-900/80 border border-slate-800 backdrop-blur-md">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8 p-5 sm:p-6 rounded-2xl bg-surface-card/85 border border-line-subtle backdrop-blur-md">
           {DIRECTORY_GROUPS.map(({ name, HeaderIcon }) => (
             <div key={name} className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-cyan-400 uppercase tracking-wider pb-1.5 border-b border-slate-800">
+              <div className="flex items-center gap-2 text-xs font-bold text-cyan-400 uppercase tracking-wider pb-1.5 border-b border-line-subtle">
                 <HeaderIcon className="w-3.5 h-3.5" />
                 <span>{name}</span>
               </div>
@@ -409,13 +409,13 @@ export const BentoGridShell: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => expandModule(module.directoryActionId!)}
-                        className="w-full text-left py-1.5 px-2 -mx-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/60 transition flex items-center justify-between group"
+                        className="w-full text-left py-1.5 px-2 -mx-2 rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle/70 transition flex items-center justify-between group"
                       >
                         <span className="flex items-center gap-2">
-                          <Icon className="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-300 transition" />
+                          <Icon className="w-3.5 h-3.5 text-ink-muted group-hover:text-cyan-300 transition" />
                           <span className="font-medium">{module.title}</span>
                         </span>
-                        <span className="text-[10px] text-slate-500 group-hover:text-slate-300">{module.directoryTag}</span>
+                        <span className="text-[10px] text-ink-muted group-hover:text-ink-secondary">{module.directoryTag}</span>
                       </button>
                     </li>
                   );
@@ -425,15 +425,15 @@ export const BentoGridShell: React.FC = () => {
           ))}
         </div>
         {/* Quiet Clean Footer */}
-        <footer className="mt-6 pt-4 border-t border-white/5 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
+        <footer className="mt-6 pt-4 border-t border-line-subtle flex flex-wrap items-center justify-between gap-4 text-xs text-ink-muted">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-300">HotMessExpress</span>
+            <span className="font-bold text-ink-secondary">HotMessExpress</span>
             <span>&bull;</span>
             <span>Zero-Friction Family OS</span>
             <span>&bull;</span>
-            <span className="text-[11px] text-slate-500">v2.1.0</span>
+            <span className="text-[11px] text-ink-muted">v2.1.0</span>
           </div>
-          <div className="flex items-center gap-4 text-slate-400 text-[11px]">
+          <div className="flex items-center gap-4 text-ink-muted text-[11px]">
             <span>Triad Fusion Architecture</span>
             <span>&bull;</span>
             <span>Local State</span>

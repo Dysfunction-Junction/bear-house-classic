@@ -382,3 +382,11 @@ entries referencing the original date. Metrics are tool-reported or `not metered
 **Metrics:** Opus 5.6 · tokens `not metered` · wall time `not metered` · 3 files
 - `findNamed` in `src/lib/hermesActionExecutor.ts` finds the row with the given id, or else rows that contain the text. Delete, complete and reopen a chore, complete a shopping item or promise, and mark a bill paid all use it.
 - Deleting a chore that is not found now reports a failure.
+
+## 2027-01-02 — Antigravity — Pre-UI-redesign cleanup, semantic shell tokens, and Codex UI map
+**Metrics:** Antigravity (execution mode) · tokens `not metered` · wall time `not metered` · 44 files (34 deleted, 9 modified, 1 added)
+- Branch `feat/ui-redesign-prep` created from `master` (`054ea5a`); `feat/hold-old-edits` untouched.
+- Removed 34 zero-reference dead UI files (`src/App.css`, `src/hooks/use-mobile.tsx`, `QuickCapture.tsx`, `MagicTrail.tsx`, `KitchenHub.tsx`, and 29 unused `src/components/ui/*` boilerplate files); kept all 9 active UI primitives plus 9 reusable layout primitives and all tested/feature-bearing legacy files.
+- Added semantic `surface-*`, `ink-*`, and `line-*` RGB channel tokens to `src/index.css` (`:root` light, `.dark` dark) and `tailwind.config.ts`; migrated `AppLayout.tsx`, `BentoCard.tsx`, `BentoExpandedModal.tsx`, `BentoGridShell.tsx`, `Privacy.tsx`, and `Terms.tsx` off hardcoded `#090D16` / dark-only neutral surfaces while preserving legacy `--slate-*` overrides for unmigrated inner panels.
+- Added `docs/UI_REDESIGN_MAP.md` (compact Codex context sheet covering tokens, live mounts, out-of-scope files, security/test contracts, and Node 26/22 test commands).
+- Verified: targeted UI tests 6/6 files (63/63), `typecheck`, `lint`, `check:api`, `build` (15.85s), and full Node 22 Vitest 228/228 files (2,747/2,747) all exit 0. Not checked visually in a browser.
