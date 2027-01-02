@@ -208,7 +208,7 @@ const AppLayout: React.FC = () => {
               <span>{BATTERY_LEVELS[batteryLevel].label}</span>
             </button>
 
-            <div className="flex-1 max-w-md mx-auto hidden md:block min-w-0 relative">
+            <div className="flex-1 min-w-0 lg:min-w-[14rem] max-w-md mx-auto hidden md:block relative">
               <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-ink-muted" />
               <input
                 value={search}
@@ -288,7 +288,7 @@ const AppLayout: React.FC = () => {
               {/* Quick Jump to Kids World Monster Den */}
               <button
                 onClick={() => setKidsWorldOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-extrabold transition shadow-sm active:scale-95"
+                className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-extrabold transition shadow-sm active:scale-95"
                 title="Open Kids World Monster Den"
               >
                 <span>👹</span>
@@ -298,7 +298,7 @@ const AppLayout: React.FC = () => {
               {/* Family Popup Bulletin Board */}
               <button
                 onClick={() => setBulletinOpen(true)}
-                className="flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold transition shadow-sm active:scale-95"
+                className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold transition shadow-sm active:scale-95"
                 title="Family Bulletin Board — Quick sticky notes & announcements"
               >
                 <span>📌</span>
@@ -321,7 +321,7 @@ const AppLayout: React.FC = () => {
                   setCalmReplyInitialText('');
                   setCalmReplyOpen(true);
                 }}
-                className="flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition shadow-sm active:scale-95"
+                className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition shadow-sm active:scale-95"
                 title="Calm Reply — Rewrite a tense draft calmly"
               >
                 <span>🕊️</span>

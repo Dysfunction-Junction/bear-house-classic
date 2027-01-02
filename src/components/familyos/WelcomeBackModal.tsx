@@ -87,16 +87,16 @@ const WelcomeBackModal: React.FC<Props> = ({ days, reason, miles, onClose }) => 
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center px-4">
-      <div className="bg-slate-900 border border-violet-500/40 rounded-2xl max-w-md w-full shadow-2xl shadow-violet-900/40 overflow-hidden">
+    <div className="fixed inset-0 z-[60] bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center px-4">
+      <div className="bg-surface-card border border-line-strong rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
 
         {/* Header */}
-        <div className="bg-gradient-to-r from-violet-950 to-slate-900 px-5 py-4 flex items-center gap-3 border-b border-violet-500/20">
-          <div className="w-10 h-10 rounded-full bg-violet-600 flex items-center justify-center ring-2 ring-violet-400/30 flex-shrink-0">
+        <div className="bg-surface-header/90 px-5 py-4 flex items-center gap-3 border-b border-line-subtle">
+          <div className="w-10 h-10 rounded-full bg-violet-500 flex items-center justify-center ring-2 ring-violet-400/30 flex-shrink-0">
             <Bot className="w-5 h-5 text-white" />
           </div>
-          <div className="flex-1">
-            <div className="text-white font-bold">Welcome back, Michael</div>
+          <div className="flex-1 min-w-0">
+            <div className="text-ink-primary font-display font-bold">Welcome back, Michael</div>
             <div className="text-xs text-violet-300 flex items-center gap-1.5 mt-0.5">
               {reason === 'location'
                 ? <><MapPin className="w-3 h-3" /> Away {days} day{days !== 1 ? 's' : ''} · {miles} miles from home</>
@@ -104,7 +104,7 @@ const WelcomeBackModal: React.FC<Props> = ({ days, reason, miles, onClose }) => 
               }
             </div>
           </div>
-          <button onClick={handleClose} className="text-slate-400 hover:text-white p-1">
+          <button onClick={handleClose} aria-label="Close" className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface-subtle/60 p-1">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -112,12 +112,12 @@ const WelcomeBackModal: React.FC<Props> = ({ days, reason, miles, onClose }) => 
         {/* Brief */}
         <div className="px-5 py-5">
           {loading ? (
-            <div className="flex items-center gap-3 text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
+            <div className="flex items-center gap-3 text-ink-muted">
+              <Loader2 className="w-4 h-4 motion-safe:animate-spin text-violet-300" />
               <span className="text-sm">Hermes is catching you up…</span>
             </div>
           ) : (
-            <p className="text-slate-200 text-sm leading-relaxed">{brief}</p>
+            <p className="text-ink-secondary text-sm leading-relaxed">{brief}</p>
           )}
         </div>
 
@@ -125,7 +125,7 @@ const WelcomeBackModal: React.FC<Props> = ({ days, reason, miles, onClose }) => 
         <div className="px-5 pb-5">
           <button
             onClick={handleClose}
-            className="w-full bg-violet-600 hover:bg-violet-500 text-white rounded-xl py-2.5 font-semibold text-sm transition"
+            className="min-h-11 w-full bg-violet-500 hover:bg-violet-400 text-white rounded-xl py-2.5 font-semibold text-sm transition-colors"
           >
             Let's go →
           </button>

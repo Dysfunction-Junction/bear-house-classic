@@ -37,12 +37,12 @@ export const CalmReplyModal: React.FC<CalmReplyModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl bg-slate-900 border-slate-800 text-white max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-xl bg-surface-card border-line-strong text-ink-primary max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-black text-white">
+          <DialogTitle className="text-xl font-black font-display text-ink-primary">
             {variant === 'coparent' ? 'BIFF Co-Parent Tone Assistant' : 'Calm Reply'}
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-400">
+          <DialogDescription className="text-xs text-ink-muted">
             {variant === 'coparent'
               ? 'Check your co-parent message draft against BIFF standards (Brief, Informative, Friendly, Firm) to eliminate conflict and keep the focus on the kids.'
               : 'Turn a heated or tricky draft into a calm, clear message you can copy and send.'}
@@ -57,12 +57,12 @@ export const CalmReplyModal: React.FC<CalmReplyModalProps> = ({
           onApplyText={handleApply}
         />
 
-        <DialogFooter className="border-t border-slate-800 pt-3">
+        <DialogFooter className="border-t border-line-subtle pt-3">
           <Button
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="text-xs border-slate-700 hover:bg-slate-800"
+            className="min-h-11 text-xs border-line-strong bg-surface-subtle/60 text-ink-primary hover:bg-surface-subtle"
           >
             Close
           </Button>

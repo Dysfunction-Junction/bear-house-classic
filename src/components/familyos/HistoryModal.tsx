@@ -110,41 +110,41 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
       <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
       <div
-        className="relative bg-slate-800 border border-slate-700 rounded-2xl max-w-3xl w-full mx-auto my-8 shadow-2xl"
+        className="relative bg-surface-card border border-line-strong rounded-2xl max-w-3xl w-full mx-auto my-8 shadow-2xl overflow-hidden"
         role="dialog" aria-label="History"
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-700 sticky top-0 bg-slate-800 rounded-t-2xl z-10">
+        <div className="flex items-center justify-between p-5 sm:p-6 border-b border-line-subtle sticky top-0 bg-surface-header/95 backdrop-blur-md z-10">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-emerald-500/20">
-              <History className="w-5 h-5 text-emerald-400" />
+            <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/25">
+              <History className="w-5 h-5 text-emerald-300" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">Completed History</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-xl font-bold font-display text-ink-primary">Completed History</h2>
+              <p className="text-xs text-ink-muted">
                 {stats.total} items · {stats.taskCount} tasks · {stats.promiseCount} promises
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button onClick={onClose} aria-label="Close" className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface-subtle/60 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Filters */}
-        <div className="p-4 border-b border-slate-700 space-y-3">
+        <div className="p-4 border-b border-line-subtle space-y-3 bg-surface-elevated/60">
           <div>
-            <div className="text-[10px] uppercase text-slate-500 mb-1.5 tracking-wide">Date Range</div>
+            <div className="text-[10px] uppercase text-ink-muted mb-1.5 tracking-wide">Date Range</div>
             <div className="flex gap-2 flex-wrap">
               {RANGES.map((r) => (
                 <button
                   key={r.id}
                   onClick={() => setRangeId(r.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                    rangeId === r.id ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'
+                  className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                    rangeId === r.id ? 'bg-emerald-500 text-black font-semibold' : 'bg-surface-subtle text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
                   {r.label}
@@ -153,14 +153,14 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
             </div>
           </div>
           <div>
-            <div className="text-[10px] uppercase text-slate-500 mb-1.5 tracking-wide">Person</div>
+            <div className="text-[10px] uppercase text-ink-muted mb-1.5 tracking-wide">Person</div>
             <div className="flex gap-2 flex-wrap">
               {PERSONS.map((p) => (
                 <button
                   key={p}
                   onClick={() => setPersonFilter(p)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                    personFilter === p ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-700'
+                  className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                    personFilter === p ? 'bg-indigo-500 text-white font-semibold' : 'bg-surface-subtle text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
                   {p}
@@ -171,29 +171,29 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
         </div>
 
         {/* Timeline */}
-        <div className="p-6 max-h-[60vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 max-h-[60vh] overflow-y-auto overscroll-contain">
           {grouped.length === 0 ? (
-            <div className="text-center py-12 text-slate-400">
-              <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-emerald-400/40" />
-              <p className="font-medium text-white">No completed items yet</p>
+            <div className="text-center py-12 text-ink-muted">
+              <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-emerald-300/60" />
+              <p className="font-medium text-ink-primary">No completed items yet</p>
               <p className="text-sm mt-1">Finish a task or keep a promise to see it here.</p>
             </div>
           ) : (
             <div className="relative">
-              <div className="absolute left-4 top-0 bottom-0 w-px bg-gradient-to-b from-emerald-500/40 via-slate-700 to-transparent" />
+              <div className="absolute left-4 top-0 bottom-0 w-px bg-line-strong" />
               <div className="space-y-6">
                 {grouped.map(([dateKey, dayItems]) => (
                   <div key={dateKey} className="relative pl-12">
-                    <div className="absolute left-2 top-1 w-5 h-5 rounded-full bg-slate-800 border-2 border-emerald-500 flex items-center justify-center">
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <div className="absolute left-2 top-1 w-5 h-5 rounded-full bg-surface-card border-2 border-emerald-500 flex items-center justify-center">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     </div>
-                    <div className="text-xs uppercase tracking-wide text-emerald-400 font-semibold mb-2">
+                    <div className="text-xs uppercase tracking-wide text-emerald-300 font-semibold mb-2">
                       {new Date(dayItems[0].completedAt).toLocaleDateString([], {
                         weekday: 'long',
                         month: 'short',
                         day: 'numeric',
                       })}
-                      <span className="text-slate-500 font-normal ml-2">{dayItems.length} done</span>
+                      <span className="text-ink-muted font-normal ml-2">{dayItems.length} done</span>
                     </div>
                     <div className="space-y-2">
                       {dayItems.map((item) => {
@@ -201,38 +201,38 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
                         return (
                           <div
                             key={`${item.type}-${item.id}`}
-                            className={`bg-slate-900 border rounded-lg p-3 flex items-start gap-3 group hover:border-slate-600 transition ${
-                              isTask ? 'border-orange-500/20' : 'border-blue-500/20'
+                            className={`bg-surface-subtle/60 border rounded-xl p-3 flex items-start gap-3 group hover:border-line-strong transition-colors ${
+                              isTask ? 'border-amber-500/25' : 'border-sky-500/25'
                             }`}
                           >
                             <div
                               className={`mt-0.5 p-1.5 rounded-md ${
-                                isTask ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
+                                isTask ? 'bg-amber-500/15 text-amber-300' : 'bg-sky-500/15 text-sky-300'
                               }`}
                             >
                               {isTask ? <ListChecks className="w-3.5 h-3.5" /> : <Handshake className="w-3.5 h-3.5" />}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-white text-sm font-medium line-through decoration-slate-600 decoration-1">
+                              <div className="text-ink-primary text-sm font-medium line-through decoration-line-strong decoration-1">
                                 {item.text}
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                <span className="text-[10px] uppercase tracking-wide bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] uppercase tracking-wide bg-surface-card border border-line-subtle text-ink-secondary px-1.5 py-0.5 rounded">
                                   {item.person}
                                 </span>
                                 {item.category && (
                                   <span
                                     className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${
-                                      isTask ? 'bg-orange-900/40 text-orange-300' : 'bg-blue-900/40 text-blue-300'
+                                      isTask ? 'bg-amber-500/15 text-amber-300' : 'bg-sky-500/15 text-sky-300'
                                     }`}
                                   >
                                     {item.category}
                                   </span>
                                 )}
-                                <span className="text-[10px] uppercase tracking-wide bg-emerald-900/40 text-emerald-300 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] uppercase tracking-wide bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 rounded">
                                   {isTask ? 'Task' : 'Promise'}
                                 </span>
-                                <span className="text-[10px] text-slate-500 ml-auto">
+                                <span className="text-[10px] text-ink-muted ml-auto">
                                   Created {formatDate(item.createdAt)}
                                 </span>
                               </div>
@@ -240,7 +240,8 @@ const HistoryModal: React.FC<Props> = ({ open, onClose }) => {
                             <button
                               onClick={() => restore(item)}
                               title="Restore to active"
-                              className="opacity-60 group-hover:opacity-100 text-slate-400 hover:text-emerald-400 p-1.5 transition"
+                              aria-label="Restore to active"
+                              className="min-h-11 min-w-11 flex items-center justify-center rounded-lg opacity-70 group-hover:opacity-100 text-ink-muted hover:text-emerald-300 hover:bg-surface-card p-1.5 transition-colors"
                             >
                               <RotateCcw className="w-4 h-4" />
                             </button>

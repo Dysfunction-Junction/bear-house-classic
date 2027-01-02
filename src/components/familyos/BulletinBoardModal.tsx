@@ -116,43 +116,44 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
     >
       <button type="button" tabIndex={-1} aria-label="Close dialog" className="absolute inset-0" onClick={onClose} />
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-[#111625] border-2 border-amber-500/30 rounded-3xl shadow-2xl shadow-black/80 overflow-hidden"
+        className="relative w-full max-w-4xl max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col bg-surface-card border border-line-strong rounded-2xl shadow-2xl overflow-hidden"
         role="dialog" aria-label="Bulletin board"
       >
         {/* Board Frame Header */}
-        <div className="p-4 sm:p-5 border-b border-white/10 bg-slate-900/90 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center font-bold text-lg shadow-sm">
+        <div className="p-4 sm:p-5 border-b border-line-subtle bg-surface-header/90 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 shrink-0 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center font-bold text-lg shadow-sm">
               📌
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">Family Bulletin Board</h2>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-black font-display text-ink-primary tracking-tight">Family Bulletin Board</h2>
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
                   {notes.length} Active Notes
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 Quick sticky notes, urgent school alerts & household memos for the family.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <button
               onClick={() => setIsAdding((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-md shadow-amber-500/20 transition active:scale-95"
+              className="min-h-11 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-black shadow-sm transition active:scale-95"
             >
               {isAdding ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
               <span>{isAdding ? 'Cancel' : 'Post Note'}</span>
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition"
+              aria-label="Close"
+              className="min-h-11 min-w-11 flex items-center justify-center p-2 rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface-subtle/60 transition-colors"
               title="Close (ESC)"
             >
               <X className="w-5 h-5" />
@@ -161,13 +162,13 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
         </div>
 
         {/* Filter Pills Bar */}
-        <div className="px-4 py-2.5 bg-slate-950/60 border-b border-white/5 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+        <div className="px-4 py-2.5 bg-surface-elevated/80 border-b border-line-subtle flex items-center gap-1.5 overflow-x-auto scrollbar-none">
           <button
             onClick={() => setActiveFilter('all')}
-            className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+            className={`min-h-9 px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
               activeFilter === 'all'
-                ? 'bg-amber-500 text-slate-950 font-bold'
-                : 'bg-white/5 text-slate-400 hover:text-white'
+                ? 'bg-amber-500 text-black font-bold'
+                : 'bg-surface-subtle/60 text-ink-secondary hover:text-ink-primary'
             }`}
           >
             All Notes ({notes.length})
@@ -179,10 +180,10 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
               <button
                 key={cat.id}
                 onClick={() => setActiveFilter(cat.id)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                className={`min-h-9 flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                   isActive
-                    ? 'bg-amber-500 text-slate-950 font-bold'
-                    : 'bg-white/5 text-slate-400 hover:text-white'
+                    ? 'bg-amber-500 text-black font-bold'
+                    : 'bg-surface-subtle/60 text-ink-secondary hover:text-ink-primary'
                 }`}
               >
                 <span>{cat.iconEmoji}</span>
@@ -194,18 +195,18 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
         </div>
 
         {/* Main Board Content (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#0a0e19]">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 bg-surface-canvas">
           {/* Slide-down New Note Composer */}
           {isAdding && (
             <form
               onSubmit={handleCreateNote}
-              className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-amber-500/40 shadow-xl space-y-4 animate-in slide-in-from-top-4 duration-200"
+              className="p-4 sm:p-5 rounded-2xl bg-surface-card border border-amber-500/35 shadow-lg space-y-4 animate-in slide-in-from-top-4 duration-200"
             >
-              <div className="flex items-center justify-between text-xs font-bold text-amber-400">
+              <div className="flex items-center justify-between text-xs font-bold text-amber-300">
                 <span className="flex items-center gap-1.5">
                   <Pin className="w-3.5 h-3.5" /> New Family Sticky Note
                 </span>
-                <span className="text-slate-400 text-[11px]">Instant live sync to all devices</span>
+                <span className="text-ink-muted text-[11px]">Instant live sync to all devices</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -214,15 +215,15 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Note Title / Headline (optional)..."
-                  className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 outline-none"
+                  className="min-h-11 w-full bg-surface-subtle/60 border border-line-strong rounded-xl px-3.5 py-2 text-base sm:text-xs text-ink-primary placeholder:text-ink-muted focus:border-amber-500 outline-none"
                 />
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 whitespace-nowrap">For:</span>
+                  <span className="text-xs text-ink-muted whitespace-nowrap">For:</span>
                   <select
                     value={targetName}
                     onChange={(e) => setTargetName(e.target.value)}
-                    className="flex-1 bg-slate-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400"
+                    className="min-h-11 flex-1 bg-surface-subtle/60 border border-line-strong rounded-xl px-3 py-2 text-base sm:text-xs text-ink-primary outline-none focus:border-amber-500"
                   >
                     <option value="Everyone">Everyone</option>
                     {householdMembers.map((m) => (
@@ -240,23 +241,23 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                 placeholder="What does the family need to know? (e.g. Early dismissal Friday, lunchbox on counter, gear packed...)"
                 rows={3}
                 required
-                className="w-full bg-slate-950/80 border border-white/10 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:border-amber-400 outline-none resize-none"
+                className="w-full bg-surface-subtle/60 border border-line-strong rounded-xl p-3 text-base sm:text-xs text-ink-primary placeholder:text-ink-muted focus:border-amber-500 outline-none resize-none"
               />
 
               {/* Tag and Color pickers */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 {/* Category select */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-slate-400 mr-1">Tag:</span>
+                  <span className="text-xs text-ink-muted mr-1">Tag:</span>
                   {BULLETIN_CATEGORIES.map((cat) => (
                     <button
                       key={cat.id}
                       type="button"
                       onClick={() => setCategory(cat.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors ${
                         category === cat.id
-                          ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
-                          : 'bg-white/5 text-slate-400 hover:text-white'
+                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/35'
+                          : 'bg-surface-subtle/60 text-ink-secondary hover:text-ink-primary'
                       }`}
                     >
                       <span>{cat.iconEmoji}</span>
@@ -267,32 +268,32 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
 
                 {/* Color swatches */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-slate-400 mr-1">Paper:</span>
+                  <span className="text-xs text-ink-muted mr-1">Paper:</span>
                   {BULLETIN_COLORS.map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => setColor(c.id)}
                       className={`w-6 h-6 rounded-full border-2 transition active:scale-95 flex items-center justify-center ${
-                        color === c.id ? 'border-white scale-110 shadow-sm' : 'border-transparent opacity-75'
+                        color === c.id ? 'border-ink-primary scale-110 shadow-sm' : 'border-transparent opacity-75'
                       }`}
                       style={{ backgroundColor: c.pinColor }}
                       title={c.label}
                     >
-                      {color === c.id && <Check className="w-3 h-3 text-slate-950 stroke-[3]" />}
+                      {color === c.id && <Check className="w-3 h-3 text-black stroke-[3]" />}
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Pin to Top toggle & Submit button */}
-              <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+              <div className="flex items-center justify-between pt-2 border-t border-line-subtle">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-ink-secondary">
                   <input
                     type="checkbox"
                     checked={pinned}
                     onChange={(e) => setPinned(e.target.checked)}
-                    className="rounded bg-slate-950 border-white/20 text-amber-500 focus:ring-0"
+                    className="rounded bg-surface-subtle border-line-strong text-amber-500 focus:ring-0"
                   />
                   <span>📌 Pin to top of board</span>
                 </label>
@@ -301,13 +302,13 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                   <button
                     type="button"
                     onClick={() => setIsAdding(false)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition"
+                    className="min-h-11 px-3 py-1.5 rounded-xl text-xs font-semibold text-ink-muted hover:text-ink-primary transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20 transition active:scale-95"
+                    className="min-h-11 px-4 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-black shadow-sm transition-colors active:scale-95"
                   >
                     Stick Note 📌
                   </button>
@@ -328,7 +329,7 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                 return (
                   <div
                     key={note.id}
-                    className={`relative p-4 rounded-2xl border ${colorConfig.borderClass} ${colorConfig.bgClass} shadow-lg backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[160px]`}
+                    className={`relative p-4 rounded-2xl border ${colorConfig.borderClass} ${colorConfig.bgClass} shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between min-h-[160px]`}
                   >
                     {/* Top Pin Graphic */}
                     <div className="flex items-center justify-between mb-2">
@@ -343,7 +344,7 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                           <span>{catConfig.label}</span>
                         </span>
                         {note.pinned && (
-                          <span className="text-[10px] text-amber-300 font-bold flex items-center gap-0.5 bg-amber-500/20 border border-amber-500/30 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] text-amber-300 font-bold flex items-center gap-0.5 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded">
                             <Pin className="w-2.5 h-2.5" /> Pinned
                           </span>
                         )}
@@ -352,10 +353,10 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => handleTogglePin(note.id)}
-                          className={`p-1 rounded-lg text-xs transition ${
+                          className={`p-1.5 rounded-lg text-xs transition-colors ${
                             note.pinned
-                              ? 'text-amber-400 bg-amber-500/10'
-                              : 'text-slate-400 hover:text-white hover:bg-white/10'
+                              ? 'text-amber-300 bg-amber-500/15'
+                              : 'text-ink-muted hover:text-ink-primary hover:bg-surface-subtle/60'
                           }`}
                           title={note.pinned ? 'Unpin note' : 'Pin note to top'}
                         >
@@ -363,7 +364,7 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                         </button>
                         <button
                           onClick={() => handleDelete(note.id)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                          className="p-1.5 rounded-lg text-ink-muted hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
                           title="Remove note"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -374,7 +375,7 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                     {/* Note Title & Content */}
                     <div className="space-y-1.5 flex-1">
                       {note.title && (
-                        <h4 className="text-sm font-bold text-white tracking-tight">{note.title}</h4>
+                        <h4 className="text-sm font-bold text-ink-primary tracking-tight">{note.title}</h4>
                       )}
                       <p className={`text-xs ${colorConfig.textClass} leading-relaxed whitespace-pre-wrap font-normal`}>
                         {note.content}
@@ -382,9 +383,9 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
                     </div>
 
                     {/* Note Footer: Author & Target */}
-                    <div className="mt-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+                    <div className="mt-4 pt-2.5 border-t border-line-subtle flex items-center justify-between text-[11px] text-ink-muted">
                       <div className="flex items-center gap-1">
-                        <span className="font-semibold text-white">{note.authorName}</span>
+                        <span className="font-semibold text-ink-primary">{note.authorName}</span>
                         {note.targetName && note.targetName !== 'Everyone' && (
                           <span className="text-amber-300 font-medium"> &rarr; {note.targetName}</span>
                         )}
@@ -401,15 +402,15 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
               })}
             </div>
           ) : (
-            <div className="p-12 text-center rounded-2xl border border-white/5 bg-white/[0.02] space-y-3">
+            <div className="p-12 text-center rounded-2xl border border-line-subtle bg-surface-card space-y-3">
               <div className="text-3xl">📌</div>
-              <h3 className="text-sm font-bold text-white">No sticky notes in this category</h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <h3 className="text-sm font-bold text-ink-primary">No sticky notes in this category</h3>
+              <p className="text-xs text-ink-muted max-w-sm mx-auto">
                 Stick a quick memo or announcement to keep everyone on the same page.
               </p>
               <button
                 onClick={() => setIsAdding(true)}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition"
+                className="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-black hover:bg-amber-400 transition-colors"
               >
                 Post First Note 📌
               </button>
@@ -418,11 +419,11 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({ open, on
         </div>
 
         {/* Board Footer Esc hint */}
-        <div className="px-4 py-2.5 bg-slate-950/80 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="px-4 py-2.5 bg-surface-elevated/80 border-t border-line-subtle flex items-center justify-between text-[11px] text-ink-muted">
           <span>Tip: Pinned notes stay at the top across all family phones.</span>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white underline underline-offset-2"
+            className="text-ink-muted hover:text-ink-primary underline underline-offset-2"
           >
             Close Board [ESC]
           </button>

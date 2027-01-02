@@ -74,7 +74,7 @@ export default function HermesPrivateCard({ memberId }: { memberId?: string }) {
   };
 
   return (
-    <details className="rounded-xl border border-white/10 bg-slate-900/70 px-3 py-2 text-sm text-slate-100">
+    <details className="rounded-xl border border-line-subtle bg-surface-subtle/60 px-3 py-2 text-sm text-ink-primary">
       <summary className="flex cursor-pointer items-center gap-2 font-semibold">
         <Lock className="h-4 w-4 text-amber-300" aria-hidden="true" />
         Private to you ({rows.length})
@@ -103,15 +103,15 @@ export default function HermesPrivateCard({ memberId }: { memberId?: string }) {
                       if (e.key === 'Escape') cancelEdit();
                     }}
                     aria-label={`New name for ${name}`}
-                    className="min-w-0 flex-1 rounded-lg border border-white/20 bg-slate-800 px-2 py-1 text-sm text-slate-100 outline-none focus:border-amber-300"
+                    className="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-card px-2 py-1 text-sm text-ink-primary outline-none focus:border-amber-400"
                   />
                   <button type="button" disabled={isBusy} onClick={() => void saveEdit(rowKey, list, item.id)}
-                    className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-50" aria-label={`Save: ${name}`}>
+                    className="rounded-lg p-1.5 hover:bg-surface-subtle disabled:opacity-50" aria-label={`Save: ${name}`}>
                     <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
                     <span className="sr-only">Save</span>
                   </button>
                   <button type="button" disabled={isBusy} onClick={cancelEdit}
-                    className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-50" aria-label={`Cancel: ${name}`}>
+                    className="rounded-lg p-1.5 hover:bg-surface-subtle disabled:opacity-50" aria-label={`Cancel: ${name}`}>
                     <X className="h-4 w-4" aria-hidden="true" />
                     <span className="sr-only">Cancel</span>
                   </button>
@@ -119,23 +119,23 @@ export default function HermesPrivateCard({ memberId }: { memberId?: string }) {
               ) : (
                 <>
                   <span className="min-w-0 flex-1">
-                    <span className={item.completed ? 'line-through text-slate-400' : ''}>{name}</span>
-                    <span className="block text-xs text-slate-400">{[label, item.date, sharing].filter(Boolean).join(' · ')}</span>
+                    <span className={item.completed ? 'line-through text-ink-muted' : ''}>{name}</span>
+                    <span className="block text-xs text-ink-muted">{[label, item.date, sharing].filter(Boolean).join(' · ')}</span>
                   </span>
                   <button type="button" disabled={isBusy} onClick={() => startEdit(rowKey, name)}
-                    className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-50" aria-label={`Rename: ${name}`}>
+                    className="rounded-lg p-1.5 hover:bg-surface-subtle disabled:opacity-50" aria-label={`Rename: ${name}`}>
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                     <span className="sr-only">Rename</span>
                   </button>
                   {canFinish && !item.completed && (
                     <button type="button" disabled={isBusy} onClick={() => void change('complete', list, item.id)}
-                      className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-50" aria-label={`Done: ${name}`}>
+                      className="rounded-lg p-1.5 hover:bg-surface-subtle disabled:opacity-50" aria-label={`Done: ${name}`}>
                       <Check className="h-4 w-4" aria-hidden="true" />
                       <span className="sr-only">Done</span>
                     </button>
                   )}
                   <button type="button" disabled={isBusy} onClick={() => void change('delete', list, item.id)}
-                    className="rounded-lg p-1.5 hover:bg-white/10 disabled:opacity-50" aria-label={`Delete: ${name}`}>
+                    className="rounded-lg p-1.5 hover:bg-surface-subtle disabled:opacity-50" aria-label={`Delete: ${name}`}>
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     <span className="sr-only">Delete</span>
                   </button>

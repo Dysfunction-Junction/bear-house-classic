@@ -15,6 +15,7 @@ Prefer these classes for Light + Dark parity instead of `#090D16`, `bg-slate-900
 - **Contrast guardrails:**
   - Pair `surface-*`/`ink-*`/`line-*` for neutral structure with calibrated `amber-300`/`emerald-300`/`rose-300`/`sky-300`/`indigo-300`/`violet-300` (`*-500/15` bg) for status and card accents (avoid uncalibrated `cyan-300`, `pink-200`, `pink-300`).
   - Never use `bg-ink-muted` on badges, never use `bg-ink-primary` as a modal scrim (use `bg-black/60 dark:bg-black/75`), and never use `text-slate-950` on bright amber/colored fills (use `text-black` or `text-white`).
+  - Use `bg-emerald-500 text-black` (avoid `bg-emerald-600 text-white`, which washes out on Light mode's bright mint `--emerald-600`).
 
 Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/AppLayout.tsx`
@@ -25,6 +26,16 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/bento/modules/BentoCustody.tsx`
 - `src/components/bento/modules/BentoLegalPrivacy.tsx`
 - `src/components/bento/modules/BentoLegalTerms.tsx`
+- `src/components/familyos/HermesChat.tsx`
+- `src/components/familyos/HermesPrivateCard.tsx`
+- `src/components/familyos/ThemeToggle.tsx`
+- `src/components/familyos/BrainBatteryModal.tsx`
+- `src/components/familyos/BulletinBoardModal.tsx`
+- `src/components/familyos/HistoryModal.tsx`
+- `src/components/familyos/WelcomeBackModal.tsx`
+- `src/components/familyos/SettingsModal.tsx`
+- `src/lib/bulletinBoard.ts` (note paper colors)
+- `src/components/calm-reply/CalmReplyModal.tsx`, `src/components/calm-reply/CalmReplyChecker.tsx`
 - `src/pages/Privacy.tsx`, `src/pages/Terms.tsx`
 
 ## 2. Live UI Map (Read/Edit Only What Is Mounted)
