@@ -300,12 +300,12 @@ export const RoutinesHub: React.FC = () => {
   const getRoutineIcon = (type: Routine['type']) => {
     switch (type) {
       case 'bedtime':
-        return <Moon className="w-5 h-5 text-indigo-400" />;
+        return <Moon className="w-5 h-5 text-indigo-300" />;
       case 'morning':
       case 'school_prep':
-        return <Sun className="w-5 h-5 text-amber-400" />;
+        return <Sun className="w-5 h-5 text-amber-300" />;
       default:
-        return <Sparkles className="w-5 h-5 text-emerald-400" />;
+        return <Sparkles className="w-5 h-5 text-emerald-300" />;
     }
   };
 
@@ -315,12 +315,12 @@ export const RoutinesHub: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs uppercase font-bold tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+            <span className="text-xs uppercase font-bold tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
               <Sun className="w-3.5 h-3.5" /> Daily Rhythm & Routines
             </span>
           </div>
-          <h2 className="text-2xl font-black text-white mt-1">Shared Daily Routines</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <h2 className="text-2xl font-black font-display text-ink-primary mt-1">Shared Daily Routines</h2>
+          <p className="text-xs text-ink-muted mt-0.5">
             Morning school-prep, bedtime wind-downs, Home Assistant triggers, and squad XP.
           </p>
         </div>
@@ -334,14 +334,15 @@ export const RoutinesHub: React.FC = () => {
               return (
                 <button
                   key={m.id}
+                  aria-pressed={isSelected}
                   onClick={() => {
                     setSelectedMemberId(m.id);
                     setActiveRunId(null);
                   }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                  className={`min-h-9 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border focus-ring ${
                     isSelected
-                      ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 shadow-md shadow-amber-500/10'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-amber-500/15 border-amber-500/45 text-amber-300 shadow-sm'
+                      : 'bg-surface-subtle border-line-subtle text-ink-secondary hover:text-ink-primary'
                   }`}
                 >
                   <span
@@ -357,53 +358,53 @@ export const RoutinesHub: React.FC = () => {
       </div>
 
       {/* Selected Member Streak Banner */}
-      <div className="bg-gradient-to-r from-amber-500/10 via-slate-900/70 to-slate-950/90 border border-amber-500/20 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div className="bg-surface-card border border-amber-500/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-            <Flame className="w-5 h-5 animate-pulse" />
+          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-300">
+            <Flame className="w-5 h-5 motion-safe:animate-pulse" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+            <div className="text-xs font-semibold text-ink-muted flex items-center gap-1.5 flex-wrap">
               <span>{selectedMember.name}’s Streak Status</span>
               {memberStreak.activeToday ? (
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 rounded-md">
+                <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-md">
                   Active Today 🔥
                 </span>
               ) : memberStreak.currentStreak > 0 ? (
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.2 rounded-md">
+                <span className="text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded-md">
                   At Risk Today ⚠️
                 </span>
               ) : (
-                <span className="text-[10px] font-bold text-slate-400 bg-slate-800 px-1.5 py-0.2 rounded-md">
+                <span className="text-[10px] font-bold text-ink-secondary bg-surface-subtle border border-line-subtle px-1.5 py-0.5 rounded-md">
                   Ready to Start 🚀
                 </span>
               )}
             </div>
-            <div className="text-lg font-black text-white">
+            <div className="text-lg font-black text-ink-primary">
               {memberStreak.currentStreak} Day{memberStreak.currentStreak === 1 ? '' : 's'}{' '}
-              <span className="text-xs font-normal text-slate-400">
+              <span className="text-xs font-normal text-ink-muted">
                 (Best: {memberStreak.longestStreak}d)
               </span>
             </div>
           </div>
         </div>
 
-        <div className="text-xs text-slate-400 text-right">
+        <div className="text-xs text-ink-muted text-right">
           Finish today’s routine to keep the family streak ablaze!
         </div>
       </div>
 
       {/* Active Routine Runner (if running) */}
       {activeRun && activeRoutine && (
-        <div className="bg-gradient-to-b from-slate-900 via-slate-900/90 to-slate-950 border-2 border-amber-500/40 rounded-3xl p-6 shadow-2xl space-y-6 relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
-            <Sun className="w-48 h-48 text-amber-400" />
+        <div className="bg-surface-card border-2 border-amber-500/45 rounded-3xl p-6 shadow-xl space-y-6 relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-8 opacity-10 dark:opacity-5 pointer-events-none">
+            <Sun className="w-48 h-48 text-amber-300" />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle pb-4 relative z-10">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs uppercase font-extrabold tracking-wider text-amber-400 bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs uppercase font-extrabold tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/35 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
                   <Play className="w-3 h-3 fill-current" /> Active Routine
                 </span>
                 {activeRoutine.haTriggerEntityId && (
@@ -412,16 +413,16 @@ export const RoutinesHub: React.FC = () => {
                   </span>
                 )}
               </div>
-              <h3 className="text-2xl font-black text-white mt-1">
+              <h3 className="text-2xl font-black font-display text-ink-primary mt-1">
                 {activeRoutine.title}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-ink-muted">
                 Runner:{' '}
                 <span className="text-amber-300 font-bold">
                   {activeRun.memberName}
                 </span>{' '}
                 • Earn{' '}
-                <span className="text-amber-400 font-bold">
+                <span className="text-amber-300 font-bold">
                   +{activeRoutine.completionPoints} XP
                 </span>{' '}
                 upon completion
@@ -432,14 +433,14 @@ export const RoutinesHub: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => setActiveRunId(null)}
-              className="text-xs border-slate-700 hover:bg-slate-800"
+              className="text-xs border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary"
             >
               Minimize Runner
             </Button>
           </div>
 
           {/* Progress bar */}
-          <div>
+          <div className="relative z-10">
             {(() => {
               const totalSteps = activeRoutine.steps.length;
               const completedCount = activeRun.completedStepIds.length;
@@ -447,14 +448,14 @@ export const RoutinesHub: React.FC = () => {
               return (
                 <div>
                   <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-semibold text-slate-300">
+                    <span className="font-semibold text-ink-secondary">
                       Step Progress: {completedCount} of {totalSteps} done
                     </span>
-                    <span className="font-mono font-bold text-amber-400">{pct}%</span>
+                    <span className="font-mono font-bold text-amber-300">{pct}%</span>
                   </div>
-                  <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden p-0.5">
+                  <div className="w-full h-3 bg-surface-subtle border border-line-subtle rounded-full overflow-hidden p-0.5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300"
+                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -464,7 +465,7 @@ export const RoutinesHub: React.FC = () => {
           </div>
 
           {/* Step List */}
-          <div className="space-y-3">
+          <div className="space-y-3 relative z-10">
             {activeRoutine.steps.map((step, idx) => {
               const isDone = activeRun.completedStepIds.includes(step.id);
               return (
@@ -472,8 +473,8 @@ export const RoutinesHub: React.FC = () => {
                   key={step.id}
                   className={`relative flex items-start justify-between gap-3.5 p-4 rounded-2xl border transition-all cursor-pointer ${
                     isDone
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-slate-300'
-                      : 'bg-white/[0.03] border-white/10 hover:border-amber-500/30 text-white'
+                      ? 'bg-emerald-500/10 border-emerald-500/35 text-ink-secondary'
+                      : 'bg-surface-subtle border-line-subtle hover:border-amber-500/40 text-ink-primary'
                   }`}
                 >
                   <button type="button" aria-label={step.title} aria-pressed={isDone} className="absolute inset-0 rounded-[inherit] focus-ring" onClick={() => handleToggleStep(step.id)} />
@@ -482,14 +483,14 @@ export const RoutinesHub: React.FC = () => {
                       aria-hidden="true"
                       className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center border transition-all ${
                         isDone
-                          ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-sm'
-                          : 'border-slate-600 bg-slate-800/80 hover:border-amber-400'
+                          ? 'bg-emerald-500 border-emerald-500 text-black shadow-sm'
+                          : 'border-line-strong bg-surface-card'
                       }`}
                     >
                       {isDone ? (
                         <Check className="w-4 h-4 stroke-[3]" />
                       ) : (
-                        <span className="text-[11px] font-bold text-slate-400">
+                        <span className="text-[11px] font-bold text-ink-muted">
                           {idx + 1}
                         </span>
                       )}
@@ -497,18 +498,18 @@ export const RoutinesHub: React.FC = () => {
                     <div>
                       <div
                         className={`text-sm font-bold ${
-                          isDone ? 'line-through text-slate-400' : 'text-white'
+                          isDone ? 'line-through text-ink-muted' : 'text-ink-primary'
                         }`}
                       >
                         {step.title}
                       </div>
                       {step.description && (
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-ink-muted mt-0.5">
                           {step.description}
                         </p>
                       )}
                       {step.haEntityId && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-md mt-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md mt-1.5">
                           <Lightbulb className="w-3 h-3" /> Smart Home:{' '}
                           {step.haEntityId} ({step.haAction || 'turn_on'})
                         </span>
@@ -517,7 +518,7 @@ export const RoutinesHub: React.FC = () => {
                   </div>
 
                   {Boolean(step.durationMinutes) && (
-                    <div className="flex items-center gap-1 text-xs text-slate-400 bg-white/5 border border-white/5 px-2.5 py-1 rounded-lg shrink-0">
+                    <div className="flex items-center gap-1 text-xs text-ink-secondary bg-surface-card border border-line-subtle px-2.5 py-1 rounded-lg shrink-0">
                       <Clock className="w-3 h-3" />
                       <span>{step.durationMinutes}m</span>
                     </div>
@@ -528,12 +529,12 @@ export const RoutinesHub: React.FC = () => {
           </div>
 
           {/* Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line-subtle relative z-10">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setActiveRunId(null)}
-              className="text-xs border-slate-700"
+              className="text-xs border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary"
             >
               Save & Exit
             </Button>
@@ -544,7 +545,7 @@ export const RoutinesHub: React.FC = () => {
                 activeRoutine.steps.length === 0 ||
                 activeRun.completedStepIds.length < activeRoutine.steps.length
               }
-              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold px-6 shadow-lg shadow-amber-500/20 transition-all hover:scale-[1.02]"
+              className="bg-amber-500 hover:bg-amber-400 text-black font-bold px-6 shadow-sm transition-all motion-safe:hover:scale-[1.02]"
             >
               <Trophy className="w-4 h-4 mr-2" />
               Finish Routine & Claim +{activeRoutine.completionPoints} XP
@@ -556,9 +557,9 @@ export const RoutinesHub: React.FC = () => {
       {/* Routine Cards Grid */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
+          <h3 className="text-lg font-bold font-display text-ink-primary flex items-center gap-2">
             <span>Household Routines</span>
-            <span className="text-xs text-slate-400 font-normal">
+            <span className="text-xs text-ink-muted font-normal">
               ({activeRoutines.length} active)
             </span>
           </h3>
@@ -567,7 +568,7 @@ export const RoutinesHub: React.FC = () => {
             <Button
               size="sm"
               onClick={() => setShowCreateDialog(true)}
-              className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/20 text-xs font-bold gap-1.5"
+              className="bg-surface-subtle hover:bg-surface-elevated text-amber-300 border border-amber-500/35 text-xs font-bold gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" /> Create Routine
             </Button>
@@ -587,28 +588,29 @@ export const RoutinesHub: React.FC = () => {
             return (
               <div
                 key={routine.id}
-                className={`bg-gradient-to-br from-slate-900/80 to-slate-950/90 border rounded-3xl p-5 flex flex-col justify-between shadow-xl transition-all ${
+                className={`bg-surface-card border rounded-3xl p-5 flex flex-col justify-between shadow-sm transition-all ${
                   isCompletedToday
-                    ? 'border-emerald-500/30'
+                    ? 'border-emerald-500/35'
                     : isInProgress
-                    ? 'border-amber-500/40 shadow-amber-500/5'
-                    : 'border-white/10 hover:border-white/20'
+                    ? 'border-amber-500/45 shadow-md'
+                    : 'border-line-subtle hover:border-line-strong'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <div className="w-10 h-10 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-2xl bg-surface-subtle border border-line-subtle flex items-center justify-center">
                       {getRoutineIcon(routine.type)}
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                      <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
                         +{routine.completionPoints} XP
                       </span>
                       {isAdm && (
                         <button
                           onClick={() => handleDeleteRoutine(routine.id, routine.title)}
-                          className="text-slate-500 hover:text-rose-400 p-1 rounded-lg transition"
+                          aria-label={`Delete ${routine.title}`}
+                          className="min-h-8 min-w-8 inline-flex items-center justify-center text-ink-muted hover:text-rose-300 p-1 rounded-lg transition focus-ring"
                           title="Delete routine"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -617,19 +619,19 @@ export const RoutinesHub: React.FC = () => {
                     </div>
                   </div>
 
-                  <h4 className="text-base font-bold text-white mb-1">
+                  <h4 className="text-base font-bold text-ink-primary mb-1">
                     {routine.title}
                   </h4>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mb-4">
-                    <span className="flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded-md">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted mb-4">
+                    <span className="flex items-center gap-1 bg-surface-subtle border border-line-subtle px-2 py-0.5 rounded-md">
                       <Clock className="w-3 h-3" /> ~{totalDuration} min
                     </span>
-                    <span className="bg-white/5 px-2 py-0.5 rounded-md">
+                    <span className="bg-surface-subtle border border-line-subtle px-2 py-0.5 rounded-md">
                       {routine.steps.length} steps
                     </span>
                     {routine.haTriggerEntityId && (
-                      <span className="text-sky-300 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-md flex items-center gap-1">
+                      <span className="text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md flex items-center gap-1">
                         <Home className="w-3 h-3" /> HA Scene
                       </span>
                     )}
@@ -639,14 +641,14 @@ export const RoutinesHub: React.FC = () => {
                     {routine.steps.slice(0, 3).map((s, idx) => (
                       <div
                         key={s.id}
-                        className="text-xs text-slate-300 flex items-center gap-2"
+                        className="text-xs text-ink-secondary flex items-center gap-2"
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400/60" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500/70" />
                         <span className="truncate">{s.title}</span>
                       </div>
                     ))}
                     {routine.steps.length > 3 && (
-                      <div className="text-[11px] text-slate-500 pl-3.5">
+                      <div className="text-[11px] text-ink-muted pl-3.5">
                         +{routine.steps.length - 3} more steps...
                       </div>
                     )}
@@ -655,7 +657,7 @@ export const RoutinesHub: React.FC = () => {
 
                 <div>
                   {isCompletedToday ? (
-                    <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-xs text-emerald-400 font-bold">
+                    <div className="flex items-center justify-between bg-emerald-500/15 border border-emerald-500/35 rounded-xl px-3 py-2 text-xs text-emerald-300 font-bold">
                       <span className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4" /> Completed Today
                       </span>
@@ -663,7 +665,7 @@ export const RoutinesHub: React.FC = () => {
                         size="sm"
                         variant="ghost"
                         onClick={() => handleStartRoutine(routine.id)}
-                        className="text-[11px] h-6 px-2 text-emerald-300 hover:text-white"
+                        className="text-[11px] h-7 px-2 text-emerald-300 hover:text-ink-primary"
                       >
                         Run Again
                       </Button>
@@ -671,7 +673,7 @@ export const RoutinesHub: React.FC = () => {
                   ) : isInProgress ? (
                     <Button
                       onClick={() => handleStartRoutine(routine.id)}
-                      className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs py-2 rounded-xl flex items-center justify-center gap-2"
+                      className="w-full bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs py-2 rounded-xl flex items-center justify-center gap-2"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       Resume Routine ({todayRun?.completedStepIds.length || 0}/
@@ -680,9 +682,9 @@ export const RoutinesHub: React.FC = () => {
                   ) : (
                     <Button
                       onClick={() => handleStartRoutine(routine.id)}
-                      className="w-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs py-2 rounded-xl flex items-center justify-center gap-2 border border-white/10"
+                      className="w-full bg-surface-subtle hover:bg-surface-elevated text-ink-primary font-bold text-xs py-2 rounded-xl flex items-center justify-center gap-2 border border-line-strong"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current text-amber-400" />
+                      <Play className="w-3.5 h-3.5 fill-current text-amber-300" />
                       Start Routine
                     </Button>
                   )}
@@ -695,29 +697,29 @@ export const RoutinesHub: React.FC = () => {
 
       {/* Create Custom Routine Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-md bg-slate-900 border-slate-800 text-white">
+        <DialogContent className="max-w-md bg-surface-card border-line-strong text-ink-primary">
           <DialogHeader>
-            <DialogTitle className="text-white">Create Custom Routine</DialogTitle>
+            <DialogTitle className="text-ink-primary font-display">Create Custom Routine</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div>
-              <Label className="text-xs text-slate-300">Routine Title</Label>
+              <Label className="text-xs text-ink-secondary">Routine Title</Label>
               <Input
                 placeholder="e.g. After-School Backpack Dump"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                className="bg-slate-950 border-slate-800 text-white mt-1 text-sm"
+                className="bg-surface-subtle border-line-strong text-ink-primary placeholder:text-ink-muted mt-1 text-sm"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs text-slate-300">Category</Label>
+                <Label className="text-xs text-ink-secondary">Category</Label>
                 <select
                   value={newType}
                   onChange={(e) => setNewType(e.target.value as any)}
-                  className="w-full bg-slate-950 border border-slate-800 text-white rounded-md px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                  className="w-full bg-surface-subtle border border-line-strong text-ink-primary rounded-md px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-1 focus:ring-amber-500 [color-scheme:light] dark:[color-scheme:dark]"
                 >
                   <option value="school_prep">School Prep</option>
                   <option value="morning">Morning</option>
@@ -727,35 +729,35 @@ export const RoutinesHub: React.FC = () => {
               </div>
 
               <div>
-                <Label className="text-xs text-slate-300">Reward XP</Label>
+                <Label className="text-xs text-ink-secondary">Reward XP</Label>
                 <Input
                   type="number"
                   value={newXp}
                   onChange={(e) => setNewXp(Number.parseInt(e.target.value) || 25)}
-                  className="bg-slate-950 border-slate-800 text-white mt-1 text-sm font-mono"
+                  className="bg-surface-subtle border-line-strong text-ink-primary mt-1 text-sm font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <Label className="text-xs text-slate-300">
+              <Label className="text-xs text-ink-secondary">
                 Home Assistant Scene / Light (Optional)
               </Label>
               <Input
                 placeholder="e.g. scene.bedtime_wind_down or light.kitchen"
                 value={newHaEntity}
                 onChange={(e) => setNewHaEntity(e.target.value)}
-                className="bg-slate-950 border-slate-800 text-white mt-1 text-sm font-mono"
+                className="bg-surface-subtle border-line-strong text-ink-primary placeholder:text-ink-muted mt-1 text-sm font-mono"
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-xs text-slate-300">Routine Steps</Label>
+                <Label className="text-xs text-ink-secondary">Routine Steps</Label>
                 <button
                   type="button"
                   onClick={handleAddStepField}
-                  className="text-xs text-amber-400 hover:underline flex items-center gap-1"
+                  className="text-xs text-amber-300 hover:underline flex items-center gap-1 focus-ring rounded"
                 >
                   <Plus className="w-3 h-3" /> Add Step
                 </button>
@@ -772,7 +774,7 @@ export const RoutinesHub: React.FC = () => {
                         updated[idx].title = e.target.value;
                         setNewSteps(updated);
                       }}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-8 flex-1"
+                      className="bg-surface-subtle border-line-strong text-ink-primary placeholder:text-ink-muted text-xs h-8 flex-1"
                     />
                     <Input
                       type="number"
@@ -783,7 +785,7 @@ export const RoutinesHub: React.FC = () => {
                         updated[idx].durationMinutes = Number.parseInt(e.target.value) || 5;
                         setNewSteps(updated);
                       }}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-8 w-16 font-mono text-center"
+                      className="bg-surface-subtle border-line-strong text-ink-primary text-xs h-8 w-16 font-mono text-center"
                     />
                   </div>
                 ))}
@@ -795,13 +797,13 @@ export const RoutinesHub: React.FC = () => {
             <Button
               variant="outline"
               onClick={() => setShowCreateDialog(false)}
-              className="text-xs border-slate-700"
+              className="text-xs border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary"
             >
               Cancel
             </Button>
             <Button
               onClick={handleCreateRoutine}
-              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs"
+              className="bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
             >
               Create Routine
             </Button>

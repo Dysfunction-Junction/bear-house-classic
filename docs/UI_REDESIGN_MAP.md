@@ -50,6 +50,17 @@ Already migrated to `surface-*` / `ink-*` / `line-*`:
 - `src/components/familyos/sections/CustodyCalendar.tsx`
 - `src/components/familyos/sections/HealthHub.tsx`
 - `src/components/familyos/sections/BiffToneCheckModal.tsx` (wraps `CalmReplyModal`)
+- `src/components/familyos/FocusMode.tsx`
+- `src/components/familyos/ExportChoresModal.tsx`
+- `src/components/familyos/HouseLayoutPanel.tsx`
+- `src/components/familyos/HermesChatActivityList.tsx`
+- `src/components/familyos/CameraViewer.tsx`
+- `src/components/familyos/ChoreScanner.tsx`
+- `src/components/familyos/ReceiptScanner.tsx`
+- `src/components/familyos/RoomMapView.tsx`
+- `src/components/familyos/sections/KidRoom.tsx` (empty state; custom room themes preserved)
+- `src/components/familyos/sections/SchoolStuffModal.tsx`
+- `src/components/familyos/sections/RoutinesHub.tsx`
 - `src/components/familyos/HermesChat.tsx`
 - `src/components/familyos/HermesPrivateCard.tsx`
 - `src/components/familyos/ThemeToggle.tsx`

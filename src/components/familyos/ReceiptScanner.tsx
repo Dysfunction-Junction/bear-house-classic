@@ -186,11 +186,11 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
         )}
 
         {!scannedItems && uploadedImage && (
-          <div className="w-full h-full bg-slate-900 flex items-center justify-center p-4">
+          <div className="w-full h-full bg-black flex items-center justify-center p-4">
             <img
               src={`data:image/jpeg;base64,${uploadedImage}`}
               alt="Uploaded scan preview"
-              className="max-h-full max-w-full object-contain rounded-lg shadow-xl border border-slate-700"
+              className="max-h-full max-w-full object-contain rounded-lg shadow-xl border border-white/20"
             />
           </div>
         )}
@@ -206,27 +206,29 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
 
         {/* Header Bar */}
         <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 to-transparent z-10">
-          <button onClick={onClose} className="text-white/80 hover:text-white p-1 rounded-lg">
+          <button onClick={onClose} aria-label="Close receipt scanner" className="min-h-9 min-w-9 inline-flex items-center justify-center text-white/80 hover:text-white p-1 rounded-lg focus-ring">
             <X className="w-6 h-6" />
           </button>
           
-          <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
+          <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/15">
             <button
               onClick={() => setScanMode('receipt')}
-              className={`text-xs font-bold px-2.5 py-1 rounded-full transition ${
+              aria-pressed={scanMode === 'receipt'}
+              className={`min-h-8 text-xs font-bold px-2.5 py-1 rounded-full transition focus-ring ${
                 scanMode === 'receipt'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-violet-500 text-black shadow-sm'
+                  : 'text-white/75 hover:text-white'
               }`}
             >
               🧾 Receipt
             </button>
             <button
               onClick={() => setScanMode('shelf')}
-              className={`text-xs font-bold px-2.5 py-1 rounded-full transition ${
+              aria-pressed={scanMode === 'shelf'}
+              className={`min-h-8 text-xs font-bold px-2.5 py-1 rounded-full transition focus-ring ${
                 scanMode === 'shelf'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-emerald-500 text-black shadow-sm'
+                  : 'text-white/75 hover:text-white'
               }`}
             >
               🥫 Pantry Shelf
@@ -255,16 +257,17 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
       </div>
 
       {/* Control & Item Ingest Area */}
-      <div className="flex-1 flex flex-col bg-slate-950 overflow-hidden">
+      <div className="flex-1 flex flex-col bg-surface-card border-t border-line-subtle overflow-hidden">
         {!scannedItems && (
-          <div className="px-4 py-3 flex items-center gap-2 border-b border-slate-800 flex-wrap">
-            <div className="flex rounded-lg overflow-hidden border border-slate-700">
+          <div className="px-4 py-3 flex items-center gap-2 border-b border-line-subtle flex-wrap">
+            <div className="flex rounded-lg overflow-hidden border border-line-strong bg-surface-subtle p-0.5">
               {(['gemini', 'claude'] as Provider[]).map((p) => (
                 <button
                   key={p}
                   onClick={() => setProvider(p)}
-                  className={`text-xs px-2.5 py-1.5 font-medium transition ${
-                    provider === p ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-white'
+                  aria-pressed={provider === p}
+                  className={`min-h-8 text-xs px-2.5 py-1.5 rounded-md font-medium transition focus-ring ${
+                    provider === p ? 'bg-surface-card text-ink-primary font-semibold shadow-sm' : 'text-ink-muted hover:text-ink-primary'
                   }`}
                 >
                   {p === 'gemini' ? 'Gemini ✦' : 'Claude'}
@@ -273,18 +276,18 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
             </div>
 
             {lastSource && (
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-ink-muted">
                 {lastSource === 'on-device' ? '⚡ Local' : '☁️ Cloud'}
               </span>
             )}
 
             {provider === 'gemini' && (
-              <span className="text-[11px] text-slate-500 font-mono" title="Daily Gemini API quota">
+              <span className="text-[11px] text-ink-muted font-mono" title="Daily Gemini API quota">
                 {geminiUsage.count}/{geminiUsage.limit}
               </span>
             )}
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 flex-wrap">
               {uploadedImage && (
                 <button
                   onClick={() => {
@@ -292,9 +295,9 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
                     void startCamera();
                   }}
                   disabled={analyzing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+                  className="min-h-9 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface-subtle hover:bg-surface-elevated text-ink-primary border border-line-strong transition focus-ring"
                 >
-                  <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                  <Camera className="w-3.5 h-3.5 text-emerald-300" />
                   <span>Use Camera</span>
                 </button>
               )}
@@ -302,20 +305,20 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={analyzing}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+                className="min-h-9 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface-subtle hover:bg-surface-elevated text-ink-primary border border-line-strong transition focus-ring"
               >
-                <Upload className="w-3.5 h-3.5 text-sky-400" />
+                <Upload className="w-3.5 h-3.5 text-sky-300" />
                 <span>Upload Photo</span>
               </button>
 
               <button
                 onClick={analyzeFrame}
                 disabled={analyzing || (cameraFailed && !uploadedImage)}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-40 text-white transition shadow-md shadow-purple-500/20"
+                className="min-h-9 flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-500 to-indigo-500 hover:from-violet-400 hover:to-indigo-400 disabled:opacity-40 text-black transition shadow-sm focus-ring"
               >
                 {analyzing ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />
                     <span>Analyzing…</span>
                   </>
                 ) : (
@@ -332,9 +335,9 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
         {/* Results List */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
           {!scannedItems && (
-            <div className="text-center text-slate-500 text-xs pt-8 space-y-2">
+            <div className="text-center text-ink-muted text-xs pt-8 space-y-2">
               <p>Point camera at a grocery receipt or a pantry shelf, then tap Capture.</p>
-              <p className="text-[11px] text-slate-600">You can also upload an image directly from your photos or camera roll.</p>
+              <p className="text-[11px] text-ink-muted">You can also upload an image directly from your photos or camera roll.</p>
             </div>
           )}
 
@@ -342,43 +345,53 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
             scannedItems.map((item) => (
               <div
                 key={item.id}
-                className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all ${
+                className={`flex items-center gap-2 p-2.5 rounded-xl border transition-all ${
                   item.selected
-                    ? 'bg-emerald-900/20 border-emerald-500/40'
-                    : 'bg-slate-800/40 border-slate-700 opacity-50'
+                    ? 'bg-emerald-500/10 border-emerald-500/35'
+                    : 'bg-surface-subtle border-line-subtle'
                 }`}
               >
                 <button
+                  role="checkbox"
+                  aria-checked={item.selected}
+                  aria-label={item.name}
                   onClick={() => toggleItem(item.id)}
-                  className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                    item.selected ? 'bg-emerald-500 border-emerald-500' : 'border-slate-500'
-                  }`}
+                  className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-md flex-shrink-0 focus-ring"
                 >
-                  {item.selected && <Check className="w-3 h-3 text-white" />}
+                  <span
+                    className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors ${
+                      item.selected ? 'bg-emerald-500 border-emerald-500 text-black' : 'border-line-strong'
+                    }`}
+                  >
+                    {item.selected && <Check className="w-3 h-3" />}
+                  </span>
                 </button>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm text-white truncate">{item.name}</p>
-                  <p className="text-xs text-slate-400 capitalize">{item.category}</p>
+                  <p className={`font-semibold text-sm truncate ${item.selected ? 'text-ink-primary' : 'text-ink-muted line-through'}`}>{item.name}</p>
+                  <p className="text-xs text-ink-muted capitalize">{item.category}</p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <button
                     onClick={() => updateQty(item.id, item.quantity - 1)}
-                    className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm"
+                    aria-label={`Decrease quantity of ${item.name}`}
+                    className="w-7 h-7 rounded-lg bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary text-sm focus-ring"
                   >
                     −
                   </button>
-                  <span className="w-8 text-center text-sm font-bold text-white">{item.quantity}</span>
+                  <span className="w-8 text-center text-sm font-bold text-ink-primary">{item.quantity}</span>
                   <button
                     onClick={() => updateQty(item.id, item.quantity + 1)}
-                    className="w-6 h-6 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm"
+                    aria-label={`Increase quantity of ${item.name}`}
+                    className="w-7 h-7 rounded-lg bg-surface-subtle hover:bg-surface-elevated border border-line-strong text-ink-primary text-sm focus-ring"
                   >
                     +
                   </button>
-                  <span className="text-xs text-slate-500 ml-1 w-10 truncate">{item.unit}</span>
+                  <span className="text-xs text-ink-muted ml-1 w-10 truncate">{item.unit}</span>
                 </div>
                 <button
                   onClick={() => removeItem(item.id)}
-                  className="text-slate-600 hover:text-rose-400 flex-shrink-0 p-1"
+                  aria-label={`Remove ${item.name}`}
+                  className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-rose-300 flex-shrink-0 p-1 focus-ring"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -388,21 +401,21 @@ const ReceiptScanner: React.FC<Props> = ({ onClose, onSave }) => {
 
         {/* Footer Confirmation Bar */}
         {scannedItems && (
-          <div className="p-4 border-t border-slate-800 flex gap-2">
+          <div className="p-4 border-t border-line-subtle flex gap-2">
             <button
               onClick={() => {
                 setScannedItems(null);
                 setUploadedImage(null);
                 void startCamera();
               }}
-              className="flex-1 py-2.5 text-xs font-semibold text-slate-400 border border-slate-700 rounded-xl hover:bg-slate-800"
+              className="min-h-10 flex-1 py-2.5 text-xs font-semibold text-ink-secondary border border-line-strong rounded-xl hover:bg-surface-subtle transition focus-ring"
             >
               Scan Another
             </button>
             <button
               onClick={confirmSave}
               disabled={selectedCount === 0}
-              className="flex-1 py-2.5 text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 text-white rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20"
+              className="min-h-10 flex-1 py-2.5 text-xs font-bold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-black rounded-xl flex items-center justify-center gap-2 shadow-sm transition focus-ring"
             >
               <ScanLine className="w-4 h-4" /> Add {selectedCount} to Pantry
             </button>

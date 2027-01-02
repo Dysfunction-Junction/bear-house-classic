@@ -220,20 +220,20 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl bg-slate-900 border-slate-800 text-white max-h-[90vh] flex flex-col p-6 overflow-hidden">
+      <DialogContent className="max-w-2xl bg-surface-card border-line-strong text-ink-primary max-h-[90vh] max-h-[90dvh] flex flex-col p-6 overflow-hidden">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-300">
               <GraduationCap className="w-4 h-4" />
             </div>
             <div>
-              <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <DialogTitle className="text-lg font-bold font-display text-ink-primary flex items-center gap-2">
                 School Stuff Adder
-                <span className="text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">
+                <span className="text-[10px] bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">
                   AI Triage
                 </span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-400">
+              <DialogDescription className="text-xs text-ink-muted">
                 Paste teacher emails, flyers, or newsletters to automatically extract homework, picture days, and permission slips.
               </DialogDescription>
             </div>
@@ -242,13 +242,14 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
 
         <div className="space-y-4 overflow-y-auto flex-1 pr-1 scrollbar-thin">
           {/* Target Kid Selector & OCR Upload Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-subtle p-3 rounded-xl border border-line-subtle">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 font-medium">Default Student:</span>
+              <span className="text-xs text-ink-muted font-medium">Default Student:</span>
               <select
+                aria-label="Default student"
                 value={effectiveKid}
                 onChange={(e) => setSelectedKid(e.target.value)}
-                className="bg-slate-800 text-xs text-slate-200 border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500 font-semibold"
+                className="bg-surface-card text-xs text-ink-primary border border-line-strong rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-sky-500 font-semibold [color-scheme:light] dark:[color-scheme:dark]"
               >
                 {kids.map((name) => (
                   <option key={name} value={name}>
@@ -272,16 +273,16 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={ocrLoading}
-                className="text-xs border-slate-700 hover:bg-slate-800 text-slate-200 gap-1.5"
+                className="text-xs border-line-strong bg-surface-card hover:bg-surface-elevated text-ink-primary gap-1.5"
               >
                 {ocrLoading ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
+                    <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin text-sky-300" />
                     <span>Reading Photo...</span>
                   </>
                 ) : (
                   <>
-                    <Upload className="w-3.5 h-3.5 text-sky-400" />
+                    <Upload className="w-3.5 h-3.5 text-sky-300" />
                     <span>Scan Flyer / Photo</span>
                   </>
                 )}
@@ -296,7 +297,7 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
               onChange={(e) => setRawText(e.target.value)}
               placeholder="Paste email text, school announcement, or flyer notes here...&#10;&#10;e.g. 'Science fair project outline due next Friday Oct 16. Also please return the zoo permission slip with $10 cash by Tuesday.'"
               rows={4}
-              className="w-full bg-slate-950/80 border-slate-800 text-slate-200 placeholder:text-slate-500 text-xs rounded-xl focus:border-sky-500/50"
+              className="w-full bg-surface-subtle border-line-strong text-ink-primary placeholder:text-ink-muted text-xs rounded-xl focus:border-sky-500/60"
             />
           </div>
 
@@ -304,11 +305,11 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
             <Button
               onClick={handleParse}
               disabled={!rawText.trim() || parsing || ocrLoading}
-              className="bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-slate-950 font-bold text-xs gap-1.5 shadow-md shadow-sky-500/20"
+              className="bg-sky-500 hover:bg-sky-400 text-black font-bold text-xs gap-1.5 shadow-sm"
             >
               {parsing ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />
                   <span>Analyzing School Announcement...</span>
                 </>
               ) : (
@@ -321,7 +322,7 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
           </div>
 
           {isFallbackNotice && (
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 text-xs text-amber-300 flex items-center gap-2">
+            <div className="bg-amber-500/15 border border-amber-500/30 rounded-xl p-2.5 text-xs text-amber-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>Offline parsing heuristics used. Please verify dates and details.</span>
             </div>
@@ -330,9 +331,9 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
           {/* Extracted Items Section */}
           {parsedItems.length > 0 && (
             <div className="space-y-3 pt-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-300">
+              <div className="flex items-center justify-between text-xs font-bold text-ink-secondary">
                 <span>Extracted Actionable Items ({parsedItems.length})</span>
-                <span className="text-[11px] text-slate-400 font-normal">
+                <span className="text-[11px] text-ink-muted font-normal">
                   Checked items will be added to the household schedule
                 </span>
               </div>
@@ -343,8 +344,8 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
                     key={item.id}
                     className={`p-3.5 rounded-xl border transition-all ${
                       item.selected !== false
-                        ? 'bg-slate-950/80 border-slate-700/80'
-                        : 'bg-slate-950/40 border-slate-800/40 opacity-50'
+                        ? 'bg-surface-subtle border-line-strong'
+                        : 'bg-surface-subtle/50 border-line-subtle opacity-60'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -353,20 +354,20 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
                           type="checkbox"
                           checked={item.selected !== false}
                           onChange={() => toggleItemSelection(item.id)}
-                          className="mt-1 rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500"
+                          className="mt-1 rounded border-line-strong accent-sky-500 focus-ring"
                         />
                         <div className="space-y-1 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-sm text-white">
+                            <span className="font-bold text-sm text-ink-primary">
                               {item.title}
                             </span>
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider border ${
                                 item.type === 'homework'
-                                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                                   : item.type === 'event'
-                                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                  ? 'bg-violet-500/15 text-violet-300 border-violet-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                               }`}
                             >
                               {item.type === 'action_item'
@@ -374,32 +375,32 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
                                 : item.type}
                             </span>
                             {item.requiresParentSignoff && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30">
                                 ✍️ Sign-off
                               </span>
                             )}
                             {item.requiresPayment && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                                 💵 {item.paymentAmount ? `$${item.paymentAmount}` : 'Payment'}
                               </span>
                             )}
                           </div>
 
                           {item.notes && (
-                            <p className="text-xs text-slate-400 line-clamp-2">
+                            <p className="text-xs text-ink-muted line-clamp-2">
                               {item.notes}
                             </p>
                           )}
 
-                          <div className="flex items-center gap-3 text-xs text-slate-400 pt-1 flex-wrap">
+                          <div className="flex items-center gap-3 text-xs text-ink-muted pt-1 flex-wrap">
                             {item.dueDate && (
-                              <span className="flex items-center gap-1 text-slate-300">
-                                <Calendar className="w-3.5 h-3.5 text-sky-400" />
+                              <span className="flex items-center gap-1 text-ink-secondary">
+                                <Calendar className="w-3.5 h-3.5 text-sky-300" />
                                 {item.dueDate} {item.dueTime || ''}
                               </span>
                             )}
                             {item.subject && item.type === 'homework' && (
-                              <span className="flex items-center gap-1 text-slate-400">
+                              <span className="flex items-center gap-1 text-ink-muted">
                                 <BookOpen className="w-3.5 h-3.5" />
                                 {item.subject}
                               </span>
@@ -410,9 +411,10 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
 
                       <div className="flex items-center gap-1.5">
                         <select
+                          aria-label={`Assign ${item.title} to child`}
                           value={item.kid}
                           onChange={(e) => updateItemKid(item.id, e.target.value)}
-                          className="bg-slate-800 text-[11px] text-slate-300 border border-slate-700 rounded px-2 py-1 focus:outline-none"
+                          className="bg-surface-card text-[11px] text-ink-primary border border-line-strong rounded px-2 py-1 focus:outline-none [color-scheme:light] dark:[color-scheme:dark]"
                         >
                           {kids.map((k) => (
                             <option key={k} value={k}>
@@ -421,11 +423,12 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
                           ))}
                         </select>
                         <select
+                          aria-label={`Item type for ${item.title}`}
                           value={item.type}
                           onChange={(e) =>
                             updateItemType(item.id, e.target.value as SchoolItemType)
                           }
-                          className="bg-slate-800 text-[11px] text-slate-300 border border-slate-700 rounded px-2 py-1 focus:outline-none"
+                          className="bg-surface-card text-[11px] text-ink-primary border border-line-strong rounded px-2 py-1 focus:outline-none [color-scheme:light] dark:[color-scheme:dark]"
                         >
                           <option value="homework">Homework</option>
                           <option value="event">Event</option>
@@ -433,7 +436,8 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
                         </select>
                         <button
                           onClick={() => removeItem(item.id)}
-                          className="text-slate-500 hover:text-rose-400 p-1"
+                          aria-label={`Remove ${item.title}`}
+                          className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-rose-300 p-1 focus-ring"
                           title="Remove item"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -447,8 +451,8 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
           )}
         </div>
 
-        <DialogFooter className="border-t border-slate-800 pt-3 flex items-center justify-between">
-          <div className="text-xs text-slate-400">
+        <DialogFooter className="border-t border-line-subtle pt-3 flex items-center justify-between">
+          <div className="text-xs text-ink-muted">
             {parsedItems.length > 0 && (
               <span>
                 {selectedCount} of {parsedItems.length} items ready to save
@@ -459,7 +463,7 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
             <Button
               variant="outline"
               onClick={handleClose}
-              className="text-xs border-slate-700 hover:bg-slate-800"
+              className="text-xs border-line-strong bg-surface-subtle hover:bg-surface-elevated text-ink-primary"
             >
               Cancel
             </Button>
@@ -467,7 +471,7 @@ export const SchoolStuffModal: React.FC<SchoolStuffModalProps> = ({
               <Button
                 onClick={handleSave}
                 disabled={selectedCount === 0}
-                className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs gap-1.5 shadow-md shadow-emerald-500/20"
+                className="bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs gap-1.5 shadow-sm"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Save to Kids Hub ({selectedCount})</span>

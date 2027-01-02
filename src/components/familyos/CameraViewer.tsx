@@ -46,52 +46,57 @@ const CameraViewer: React.FC = () => {
 
   if (error && !cameras) {
     return (
-      <div className="bg-slate-800/40 border border-slate-700 rounded-xl p-4 text-slate-500 text-xs flex items-center gap-2">
+      <div className="bg-surface-card border border-line-subtle rounded-xl p-4 text-ink-muted text-xs flex items-center gap-2">
         <Camera className="w-4 h-4" /> {error}
       </div>
     );
   }
   if (!cameras) {
-    return <div className="bg-slate-800/40 border border-slate-700 rounded-xl p-4 animate-pulse h-40" />;
+    return <div className="bg-surface-card border border-line-subtle rounded-xl p-4 motion-safe:animate-pulse h-40" />;
   }
   if (cameras.length === 0) {
     return (
-      <div className="bg-slate-800/40 border border-slate-700 rounded-xl p-4 text-slate-500 text-xs flex items-center gap-2">
+      <div className="bg-surface-card border border-line-subtle rounded-xl p-4 text-ink-muted text-xs flex items-center gap-2">
         <Camera className="w-4 h-4" /> No cameras found on Home Assistant.
       </div>
     );
   }
 
   return (
-    <div className="bg-slate-800/40 border border-slate-700 rounded-xl p-4 space-y-3">
+    <div className="bg-surface-card border border-line-subtle rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-white text-sm font-medium">
-          <Camera className="w-4 h-4 text-orange-400" /> Cameras
+        <div className="flex items-center gap-2 text-ink-primary text-sm font-medium">
+          <Camera className="w-4 h-4 text-orange-300" /> Cameras
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
             <select
+              aria-label="Select camera"
               value={selected}
               onChange={e => setSelected(e.target.value)}
-              className="appearance-none bg-slate-900 border border-slate-600 rounded-lg pl-3 pr-7 py-1.5 text-white text-xs focus:border-orange-500 outline-none"
+              className="appearance-none bg-surface-subtle border border-line-strong rounded-lg pl-3 pr-7 py-1.5 text-ink-primary text-xs focus:border-orange-500 outline-none focus-ring [color-scheme:light] dark:[color-scheme:dark]"
             >
               {cameras.map(c => <option key={c.entityId} value={c.entityId}>{c.name}</option>)}
             </select>
-            <ChevronDown className="w-3 h-3 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3 h-3 text-ink-muted absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
-          <button onClick={() => loadSnapshot(selected)} className="text-slate-400 hover:text-white transition">
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          <button
+            onClick={() => loadSnapshot(selected)}
+            aria-label="Refresh camera snapshot"
+            className="min-h-8 min-w-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink-primary transition focus-ring"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'motion-safe:animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      <div className="rounded-lg overflow-hidden bg-slate-950 aspect-video flex items-center justify-center">
+      <div className="rounded-lg overflow-hidden bg-black aspect-video flex items-center justify-center">
         {error ? (
-          <div className="text-rose-400 text-xs p-4 text-center">{error}</div>
+          <div className="text-white text-xs p-4 text-center">{error}</div>
         ) : image ? (
           <img src={image} alt="Camera snapshot" className="w-full h-full object-cover" />
         ) : (
-          <div className="text-slate-600 text-xs">Loading snapshot...</div>
+          <div className="text-white/70 text-xs">Loading snapshot...</div>
         )}
       </div>
     </div>
